@@ -44,11 +44,11 @@ dotnet test Jaunt.Core.Tests
 
 CI runs these tests on Linux for pushes and PRs to `main`.
 
-Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in code or tests the PR changed; label the PR `mutation` for a full run, e.g. when it deletes tests. It is advisory only, with no score threshold. To run it locally (about a minute and a half):
+Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in code or tests the PR changed; label the PR `mutation` for a full run, e.g. when it deletes tests. It is advisory only, with no score threshold. To run it locally (about a minute and a half), through `dotnet buildingway stryker`, which caps Stryker's concurrency and memory to fit the machine:
 
 ```bash
 dotnet tool restore
-cd Jaunt.Core.Tests && dotnet stryker
+cd Jaunt.Core.Tests && dotnet buildingway stryker
 ```
 
 `--since:main` limits a local run to your changes like on PRs, but only in a regular clone: in a git worktree Stryker diffs the main checkout instead.
@@ -65,17 +65,17 @@ dotnet buildingway mutant-triage diff before after
 dotnet buildingway mutant-triage summary before after   # outcome table for the PR description
 ```
 
-It reads its commands from `.claude/checks` (key=value):
+It reads its commands from `.claude/checks` (key=value), and refuses a Stryker command that doesn't go through `dotnet buildingway stryker` or `stryker-guard`:
 
 ```
-mutation_run=cd Jaunt.Core.Tests && dotnet stryker
-mutation_rerun=cd Jaunt.Core.Tests && dotnet stryker --mutate "**/{name}"
+mutation_run=cd Jaunt.Core.Tests && dotnet buildingway stryker
+mutation_rerun=cd Jaunt.Core.Tests && dotnet buildingway stryker --mutate "**/{name}"
 spec=docs/design.md
 ```
 
 Triage each one:
 
-1. **Look for an input that tells the mutant apart from the code.** Read the mutant's change and think of an input on which the two give different results. Add it as a plain example test, as a new `InlineData` row where one fits; a throwaway script may try many inputs, but commit only the one that kills the mutant. For a no-coverage mutant, first write a test that reaches its line. Confirm the kill on that file alone: `dotnet buildingway mutant-triage rerun Jaunt.Core/ConfigurationBase.cs` (or `dotnet stryker --mutate "**/ConfigurationBase.cs"`).
+1. **Look for an input that tells the mutant apart from the code.** Read the mutant's change and think of an input on which the two give different results. Add it as a plain example test, as a new `InlineData` row where one fits; a throwaway script may try many inputs, but commit only the one that kills the mutant. For a no-coverage mutant, first write a test that reaches its line. Confirm the kill on that file alone: `dotnet buildingway mutant-triage rerun Jaunt.Core/ConfigurationBase.cs` (or `dotnet buildingway stryker --mutate "**/ConfigurationBase.cs"`).
 2. **No such input means the mutant is probably equivalent.** That can't be proven in general, so say why in a suppression just before the code, naming only the mutator involved: `// Stryker disable once Equality : words are never empty, so space is never 0`. The reviewer confirms each reason.
 3. **Check the behaviour against [the design](docs/design.md):**
    - stated there: a real gap, so the test stays;
@@ -98,7 +98,7 @@ Every test should catch a fault no other test catches, or pin behaviour that [th
 - **Add** a test only when it kills a mutant no existing test kills, such as a survivor, or pins behaviour named in the design.
 - **Simplify instead** when the mutant sits in code the design doesn't need: remove or simplify that code rather than writing a test to hold it in place.
 - **Prefer a row** in an existing theory to a new method.
-- **Drop** a test when it kills no mutant that another test doesn't also kill, and another test already pins the behaviour it checks. Find these with the per-test kill data (each mutant's `killedBy`) in a full run's JSON report. A test that kills nothing is not chaff yet: its mutants may not compile, so check them first. Label a PR that drops tests `mutation`, so its run covers everything the dropped tests killed.
+- **Drop** a test when it kills no mutant that another test doesn't also kill, and another test already pins the behaviour it checks. Find these with `dotnet buildingway mutant-triage redundant`, which reads the per-test kill data (each mutant's `killedBy`) in a full run's JSON report. A test that kills nothing is not chaff yet: its mutants may not compile, so check them first. Label a PR that drops tests `mutation`, so its run covers everything the dropped tests killed.
 
 ## Per-frame code
 
