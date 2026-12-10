@@ -176,6 +176,8 @@ public class ListingTagsTests
     [InlineData("Lounge 18, + bar", 0)] // but not after other punctuation
     [InlineData("Lounge  + bar", 0)]
     [InlineData("Lounge W18 + bar", 0)] // nor after a word that isn't a number
+    [InlineData("FESTIVAL Dec 18 + 19, 5 PM ST", 0)] // nor before a number
+    [InlineData("Lounge 18 +", 18)]
     public void AgeWordsGiveTheAge(string text, int age) => Assert.Equal(age, ListingTags.Read(text).MinAge);
 
     [Theory]

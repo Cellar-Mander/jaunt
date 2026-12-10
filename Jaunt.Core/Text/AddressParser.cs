@@ -132,7 +132,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 k += 2;
             }
             else if (Number(k) is int plot and >= 1 and <= MaxPlot && !Is(k + 1, Gazetteer.Keyword.RoomSuffix) && !LooksLikeTime(k + 1)
-                && (core.WardExplicit || IsDashOrSpace(t[k].Gap) || IsSlashOrBar(t[k].Gap)))
+                && (core.WardExplicit || IsDashOrSpace(t[k].Gap) || (IsSlashOrBar(t[k].Gap) && !(ward == 24 && plot == 7))))
             {
                 core.Plot = plot;
                 k++;
@@ -487,7 +487,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
             }
 
             var entry = g.Find(Gazetteer.Key(t.Skip(s).Take(length).Select(x => x.Text)));
-            var world = entry?.Worlds.FirstOrDefault(w => w.Region == listing?.Region) ?? entry?.Worlds.FirstOrDefault();
+            var world = entry?.Worlds.FirstOrDefault(w => w.Region == listing?.Region)
+                ?? (entry is { RegionOnly: true } && listing is not null ? null : entry?.Worlds.FirstOrDefault());
             if (world is null && length == 1 && t[s].Kind == TokenKind.Word)
                 world = g.WorldByPrefix(t[s].Text, listing?.Region);
             if (entry is null && world is null)

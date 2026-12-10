@@ -16,10 +16,11 @@ public static partial class OpeningTimes
         ["sun"] = DayOfWeek.Sunday, ["sunday"] = DayOfWeek.Sunday,
     };
 
-    // Words naming a district, after which a/b is a ward and plot ("Mist 3/31", "Shiro-9/24"), not a date
+    // Words naming a district, after which a/b is a ward and plot ("Mist 3/31", "Shiro-9/24"), not a date.
+    // "Em" is left out: it is also 'em.
     private static readonly HashSet<string> DistrictWords = new(
         Enum.GetNames<District>().Concat(CommunityAliases.Districts.Select(d => d.Value.Split(' ')[^1]))
-            .Where(w => w.Length >= 2 && w.All(char.IsAsciiLetter)),
+            .Where(w => w.Length >= 2 && w != "Em" && w.All(char.IsAsciiLetter)),
         StringComparer.OrdinalIgnoreCase);
 
     private const string JapaneseWeekdays = "日月火水木金土"; // in DayOfWeek order
@@ -150,7 +151,7 @@ public static partial class OpeningTimes
         var sep = At(tokens, i + 1);
         var b = At(tokens, i + 2);
         if (JoinedToPrevious(tokens, i) || !(IsSymbol(sep, '/') || IsSymbol(sep, '.')) || !Adjacent(a, sep.Value)
-            || b is not { Kind: Kind.Number } || !Adjacent(sep.Value, b.Value) || AfterDistrict(tokens, i))
+            || b is not { Kind: Kind.Number } || !Adjacent(sep.Value, b.Value) || AfterDistrict(tokens, i, b.Value))
         {
             return null;
         }
@@ -182,9 +183,15 @@ public static partial class OpeningTimes
         return NumberedDate(int.Parse(a.Text, CultureInfo.InvariantCulture), int.Parse(second.Text, CultureInfo.InvariantCulture), seen);
     }
 
-    /// <summary>Whether a district's name comes just before <paramref name="i"/>, with only "-", "|", ".", "," or ":" between.</summary>
-    private static bool AfterDistrict(List<Token> tokens, int i)
+    /// <summary>
+    /// Whether a/b at <paramref name="i"/> is a ward (1-30) and plot (1-60) with a district's name just before
+    /// it and only "-", "|", ".", "," or ":" between, as the address parser reads it.
+    /// </summary>
+    private static bool AfterDistrict(List<Token> tokens, int i, Token b)
     {
+        if (tokens[i].Text.Length > 2 || b.Text.Length > 2
+            || int.Parse(tokens[i].Text, CultureInfo.InvariantCulture) is < 1 or > 30 || int.Parse(b.Text, CultureInfo.InvariantCulture) is < 1 or > 60)
+            return false;
         var j = i - 1;
         while (j >= 0 && tokens[j].Kind == Kind.Symbol && tokens[j].Text[0] is '-' or '|' or '.' or ',' or ':')
             j--;

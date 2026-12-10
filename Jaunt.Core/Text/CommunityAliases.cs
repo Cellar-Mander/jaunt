@@ -25,8 +25,17 @@ internal static class CommunityAliases
         ("ベリアス", "Belias"), ("ベリ", "Belias"), ("マンドラゴラ", "Mandragora"), ("マンドラ", "Mandragora"),
         ("ラムウ", "Ramuh"), ("神竜", "Shinryu"), ("ユニコーン", "Unicorn"), ("ユニ", "Unicorn"), ("ゆに", "Unicorn"),
         ("ヴァルファーレ", "Valefor"), ("ヴァル", "Valefor"), ("用心棒", "Yojimbo"), ("ゼロムス", "Zeromus"),
-        // Latin abbreviations that aren't prefixes, and misspellings seen in ads
-        ("Exl", "Excalibur"), ("Excl", "Excalibur"), ("Gobby", "Goblin"), ("Crl", "Coeurl"), ("Middy", "Midgardsormr"),
+        // Latin abbreviations that aren't prefixes
+        ("Exl", "Excalibur"), ("Gobby", "Goblin"),
+    ];
+
+    /// <summary>
+    /// Abbreviations and misspellings seen in ads, some of them also words or venue names ("Pandemonium"),
+    /// so they name their world only in the listing world's region.
+    /// </summary>
+    public static readonly (string Name, string World)[] RegionalWorlds =
+    [
+        ("Excl", "Excalibur"), ("Crl", "Coeurl"), ("Middy", "Midgardsormr"),
         ("Matues", "Mateus"), ("Mateaus", "Mateus"), ("Cu Chu", "Cuchulainn"), ("Cuchi", "Cuchulainn"),
         ("Cucho", "Cuchulainn"), ("Cucu", "Cuchulainn"), ("Cuchuliann", "Cuchulainn"), ("Saggi", "Sagittarius"),
         ("Saggitarius", "Sagittarius"), ("Sagitarius", "Sagittarius"), ("Omgea", "Omega"), ("Spriggin", "Spriggan"),

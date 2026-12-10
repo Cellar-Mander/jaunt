@@ -32,6 +32,9 @@ public sealed class Gazetteer
 
         public bool DataCenter { get; set; }
 
+        /// <summary>Names its worlds only for a listing in their region, or one on an unknown world.</summary>
+        public bool RegionOnly { get; set; }
+
         public Keyword Keyword { get; set; }
     }
 
@@ -59,6 +62,15 @@ public sealed class Gazetteer
         {
             if (worldsByName.TryGetValue(world, out var w))
                 AddWorld(name, w, fullName: CommunityAliases.FullJapaneseNames.Contains(name));
+        }
+
+        foreach (var (name, world) in CommunityAliases.RegionalWorlds)
+        {
+            if (worldsByName.TryGetValue(world, out var w))
+            {
+                AddWorld(name, w, fullName: false);
+                Add(name).RegionOnly = true;
+            }
         }
 
         foreach (var name in CommunityAliases.DataCenters)

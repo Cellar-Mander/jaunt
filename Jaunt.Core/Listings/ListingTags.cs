@@ -446,13 +446,20 @@ public static class ListingTags
         return words;
     }
 
-    /// <summary>Whether the "+" at <paramref name="i"/> follows the last word, all digits, after only spaces.</summary>
+    /// <summary>
+    /// Whether the "+" at <paramref name="i"/> follows the last word, all digits, after only spaces, and
+    /// no number follows it: "Dec 18 + 19" adds two dates.
+    /// </summary>
     private static bool SpacedPlus(string text, int i, List<string> words)
     {
         var j = i - 1;
         while (j >= 0 && text[j] == ' ')
             j--;
-        return j < i - 1 && j >= 0 && char.IsAsciiDigit(text[j]) && words[^1].All(char.IsAsciiDigit);
+        var k = i + 1;
+        while (k < text.Length && text[k] == ' ')
+            k++;
+        return j < i - 1 && j >= 0 && char.IsAsciiDigit(text[j]) && words[^1].All(char.IsAsciiDigit)
+            && !(k < text.Length && char.IsAsciiDigit(text[k]));
     }
 
     private static bool InWord(string text, int i)

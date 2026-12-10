@@ -49,6 +49,14 @@ public class OpeningTimesDayTests
     [InlineData("Twin Lavender Beds 3/3", "")]
     [InlineData("Party 3/3", "2027-03-03")] // after another word, a date
     [InlineData("Party at Mist, 8pm 3/3", "2027-03-03 20:00-")]
+    [InlineData("NYE party Goblet 31/12", "2026-12-31")] // no ward 31, so a date
+    [InlineData("Goblet 12/0", "")]
+    [InlineData("Goblet 30/12", "")]
+    [InlineData("Goblet 1/1", "")]
+    [InlineData("Goblet 12/31", "")]
+    [InlineData("Come see em 12/5", "2026-12-05")] // em is also 'em
+    [InlineData("Goblet 012/5", "2026-12-05")] // three digits are no ward
+    [InlineData("Goblet 12/005", "2026-12-05")]
     [InlineData("13/13 8pm", "20:00-")] // no such date
     [InlineData("Nov 31 8pm", "20:00-")]
     [InlineData("Novel 3 8pm", "20:00-")] // only the month's name or its first three letters
