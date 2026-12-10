@@ -91,17 +91,19 @@ public sealed class ImageStoreTests : IDisposable
     {
         network.Image(Banner);
         network.Image(Other);
-        using var store = NewStore(saveDelay: TimeSpan.FromSeconds(5));
+        // Not the 5 s default, so a store that ignores the delay it is given saves too early
+        using var store = NewStore(saveDelay: TimeSpan.FromSeconds(10));
         var save = store.NextSave;
         await Fetched(store, ImageKind.Icon, Pictures(Banner));
+        time.Advance(TimeSpan.FromSeconds(9));
         Assert.False(save.IsCompleted); // not before the delay, so a burst of fetches saves once
-        time.Advance(TimeSpan.FromSeconds(5));
+        time.Advance(TimeSpan.FromSeconds(1));
         await Saved(save);
 
         // A later fetch is saved too, not only the first
         save = store.NextSave;
         await Fetched(store, ImageKind.Icon, Pictures(Other));
-        time.Advance(TimeSpan.FromSeconds(5));
+        time.Advance(TimeSpan.FromSeconds(10));
         await Saved(save);
 
         // Copied while the store still runs, as if the game then crashed
