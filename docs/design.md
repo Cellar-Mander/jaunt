@@ -531,7 +531,7 @@ again.
   stage, comedy and theatre), Games (contests and giveaways too), Gambling, Roleplay, Spa (and baths), Art, Photography, Tarot,
   and Chill (AFK, open house, 24/7). A listing has any number of them; the median venue ad has two.
 - **Keywords**: developer-maintained lists in `ListingTags`, read from an ad's text, an event's
-  title or a venue's name after Party Finder glyphs are decoded (boxed letters read as letters) and
+  title, a venue's name or an FFXIV RP Event Calendar event's description after Party Finder glyphs are decoded (boxed letters read as letters) and
   case is folded. A word is a run of letters and digits, keeping `/` between digits (`24/7`,
   `50/50`) and `+` next to a digit (`18+`, or `18 +` with spaces unless a number follows, as in
   `Dec 18 + 19`); a `+` inside a word ends it, so
@@ -548,7 +548,7 @@ again.
   "DJs", where a digit or the word's capitals set it apart (`DJSeikat`, `4DJs`, `SyncDJs`, but not `Djinn`,
   `DJINN` or a Discord invite's `kDjYBkjbQ`).
   "Club" counts as Clubs only when the text names no other kind of club (social, host, hostess,
-  gentleman's, strip, book, fight, supper or members club): "The Wildwood Club ... bathhouse and
+  gentleman's, strip, book, fight, supper, members or criminal club): "The Wildwood Club ... bathhouse and
   social club" is a social club, so its bare "club" doesn't count either; "nightclub" always counts. On the labelled corpus's 274 venue ads, 254 get at least one interest; the
   lists were tuned on those ads.
 - **Source tags**: FFXIV Venues' owner-chosen tags and Partake's event tags map to interests,
@@ -556,6 +556,14 @@ again.
   Inns" → Cafes and Bars). Tags with no matching interest (Courtesans, VIP, LGBTQIA+) add none. A
   venue's or event's interests are its tags' and its name's or title's keywords together.
   FFXIV RP Event Calendar events are always Roleplay.
+- **Descriptions**: an FFXIV RP Event Calendar event's keywords in its description count too, since the
+  calendar has no tags; the other sources' descriptions aren't read for tags. Prose says what a venue
+  isn't and who runs it, so these don't count there: the word after "no" ("no bard to be seen"); the rest
+  of the clause after "not" or "n't" and "a", "an" or "another" ("This isn't a club"), but not "isn't just
+  a club"; the rest of the clause after "managed", "run", "ran" or "owned by" ("Managed by the Miqo'te
+  Bard"); and "food", "drink", "quiet", "dances" and "in game", as taverns serve food, cafes serve drinks and "music
+  dances in these rafters". A clause ends at a line's end, a bracket, a dash or `.` `,` `;` `:` `!` `?`. SFW, NSFW and ages in a
+  description don't count, as the event has a rating and "no NSFW" is how descriptions use the word.
 - **SFW or NSFW**: the browser's safety filter is SFW only. A listing that marks itself neither
   SFW nor NSFW but has an age restriction or, in an ad or shout, an adult term counts as NSFW. An
   explicit word in the text means the word `NSFW` (NSFW, even if it also says SFW) or `SFW`; an age

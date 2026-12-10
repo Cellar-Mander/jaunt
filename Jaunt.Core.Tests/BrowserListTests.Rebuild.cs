@@ -324,6 +324,19 @@ public partial class BrowserListTests
     }
 
     [Fact]
+    public void RetagsACalendarEventWhenItsDescriptionChanges()
+    {
+        var calendar = Event(ListingSource.RpEventCalendar, "e", "Gala", "Siren Empyreum W16 P20");
+        var list = Refreshed(List());
+        Assert.Equal(Interests.Roleplay, Assert.Single(Rows(list)).Tagging.Interests);
+
+        calendar.About = new ListingAbout("Live bard music", false, []);
+        list.Invalidate();
+        list.Refresh(Now);
+        Assert.Equal(Interests.Roleplay | Interests.LiveShows, Assert.Single(Rows(list)).Tagging.Interests);
+    }
+
+    [Fact]
     public void SearchFindsAnEntryByItsTagsLabel()
     {
         Venue("v", "Gala", tags: ["Bar"]);

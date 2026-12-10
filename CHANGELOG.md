@@ -10,6 +10,7 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 - An "open now" Party Finder ad or shout and an ad for the same address that opened in the last 3 hours without a closing time now show as one listing, not two.
 - Party Finder ads and shouts that name adult services, such as courts, strip games or a lingerie night, now count as NSFW even without "NSFW" or an age such as "18+". An ad that says SFW still counts as SFW.
 - Listings that run "DJ" into a name or number, such as "DJSeikat" or "4DJs", are now tagged Clubs.
+- FFXIV RP Event Calendar events are now tagged from their description as well as their name, so an event that mentions its open stage, bathhouse or dancing shows up under those tags.
 
 ## 0.1.0.0 - 2026-11-25
 

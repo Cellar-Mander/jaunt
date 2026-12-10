@@ -27,13 +27,22 @@ public class ListingTagsTests
         SourceTags = tags,
     };
 
-    private static CachedListing CalendarEvent(string name, string? rating) => new()
+    private static CachedListing CalendarEvent(string name, string? rating, string? about = null) => new()
     {
         Source = ListingSource.RpEventCalendar,
         Id = "c",
         Title = name,
         Rating = rating,
+        About = about is null ? null : new ListingAbout(about, false, []),
     };
+
+    /// <summary>What a calendar event's description adds to Roleplay, which it always is.</summary>
+    private static Interests AddedBy(string description)
+    {
+        var interests = ListingTags.Of(CalendarEvent("Gala", "Teen", description)).Interests;
+        Assert.True(interests.HasFlag(Interests.Roleplay));
+        return interests & ~Interests.Roleplay;
+    }
 
     [Theory]
     [InlineData("DJ Damsca tonight", Interests.Clubs)]
@@ -113,6 +122,7 @@ public class ListingTagsTests
     [InlineData("Supper club", Interests.None)]
     [InlineData("Members club", Interests.None)]
     [InlineData("Fighting club", Interests.Games)]
+    [InlineData("Criminal club", Interests.None)]
     public void ClubMeansANightclubUnlessTheTextSaysAnotherKind(string text, Interests expected)
     {
         // revert-check: not revert-sensitive (kills a surviving mutant: pins existing behaviour)
@@ -413,6 +423,99 @@ public class ListingTagsTests
     [Fact]
     public void AnRpCalendarEventIsAlwaysRoleplay() =>
         Assert.Equal(Interests.Roleplay | Interests.Bars, ListingTags.Of(CalendarEvent("[T] Tavern Night", "Teen")).Interests);
+
+    // Excerpts of cached events whose titles say none of this
+    [Theory]
+    [InlineData("The stage hosts live musical performances and dancers", Interests.Clubs | Interests.LiveShows)]
+    [InlineData("larger events including, but not limited to club nights, performance nights, and quiz nights", Interests.Clubs | Interests.LiveShows)]
+    [InlineData("a casual bar/eatery with an open stage for the aspiring Eorzean performer!", Interests.Bars | Interests.LiveShows)]
+    [InlineData("Tavern and Inn for RPing or relaxing. Open stage for all performers.", Interests.Bars | Interests.LiveShows | Interests.Chill)]
+    [InlineData("We also have an open stage for bard performances.", Interests.LiveShows)]
+    [InlineData("Our bi-weekly open house! Dancers, drinks, food, comfort and company", Interests.Clubs | Interests.Chill)]
+    [InlineData("We are open stage, and welcome bards, poets as well as performers", Interests.LiveShows)]
+    [InlineData("a macro dance oriented performance venue", Interests.Clubs | Interests.LiveShows)]
+    [InlineData("• Occasional Gil Raffles\n• DJs\n• Reservations Accepted", Interests.Clubs | Interests.Gambling)]
+    [InlineData("tantalizing dancers and our house bard grace the stage", Interests.Clubs | Interests.LiveShows)]
+    [InlineData("view one of our engaging performances, or partake in one of our signature drinks!", Interests.LiveShows)]
+    [InlineData("while enjoying a performance on our open stage!", Interests.LiveShows)]
+    [InlineData("Most of the time the stage is open mic.", Interests.LiveShows)]
+    [InlineData("Weekly open bard, just talk to the witch.", Interests.LiveShows)]
+    [InlineData("With table games, an open stage, and even more open bar!", Interests.Bars | Interests.LiveShows | Interests.Games)]
+    [InlineData("Live bard music and antics are provided.", Interests.LiveShows)]
+    [InlineData("we invite you to dance the night away in our ballroom upstairs", Interests.Clubs)]
+    [InlineData("invited to an evening of dancing and delectable fare", Interests.Clubs)]
+    [InlineData("We love Bards, Storytellers, Theatre Groups, 'n Dancers", Interests.Clubs | Interests.LiveShows)]
+    [InlineData("Bards too, should they wish to set up shop somewhere in the market!", Interests.LiveShows)]
+    public void ACalendarEventsDescriptionAddsItsKeywords(string description, Interests expected) => Assert.Equal(expected, AddedBy(description));
+
+    // Mostly excerpts of cached events
+    [Theory]
+    [InlineData("A neutral-grounds criminal club for all walks of life.")]
+    [InlineData("This isn’t a club.\nIt isn’t a bath house.\nIt isn’t another café with a bard in the corner playing soft music.")]
+    [InlineData("It is not a club")]
+    [InlineData("Managed by the Miqo'te Bard, the Rest seeks to be a home")]
+    [InlineData("Music dances in these rafters, rattles the very bones of the foundation.")]
+    [InlineData("these stones might be haunted and there is no bard to be seen.")]
+    [InlineData("an atmosphere of good food, drink, and camaraderie")] // a tavern
+    [InlineData("a seat with homemade foods and drinks")] // a cafe
+    [InlineData("Beneath the lantern light of Shirogane’s quiet streets")]
+    [InlineData("characters not yet in Shb in game to join")]
+    [InlineData("Features free in-game food")]
+    public void ADescriptionsWordsForSomethingElseDontCount(string description)
+    {
+        // revert-check: not revert-sensitive (guards against the description adding too much)
+        Assert.Equal(Interests.None, AddedBy(description));
+    }
+
+    [Theory]
+    [InlineData("We aren't a casino, and we have a bar", Interests.Bars)] // a negation covers only its clause
+    [InlineData("Run by a bard (with a tavern)", Interests.Bars)]
+    [InlineData("Ran by a bard: a tavern", Interests.Bars)]
+    [InlineData("Owned by a bard\na tavern", Interests.Bars)]
+    [InlineData("No club music, just a tavern", Interests.Bars)] // "no" covers only the next word
+    [InlineData("No fees at the bar", Interests.Bars)]
+    [InlineData("A quiet tavern with food", Interests.Bars)] // and the dropped words only themselves
+    [InlineData("This isn’t just a nightclub", Interests.Clubs)]
+    [InlineData("An old run down tavern by the sea", Interests.Bars)]
+    [InlineData("Come and play a game in our den", Interests.Games)]
+    [InlineData("Join DJSeikat tonight", Interests.Clubs)] // capitals still tell a run-on DJ
+    [InlineData("𝙖 𝙗𝙖𝙩𝙝𝙝𝙤𝙪𝙨𝙚", Interests.Spa)] // letters as the fonts' maths symbols
+    [InlineData("", Interests.None)]
+    public void TheRestOfADescriptionStillCounts(string description, Interests expected) => Assert.Equal(expected, AddedBy(description));
+
+    [Fact]
+    public void ACalendarEventTakesItsNamesKeywordsAndItsDescriptions() =>
+        Assert.Equal(
+            Interests.Roleplay | Interests.Cafes | Interests.LiveShows,
+            ListingTags.Of(CalendarEvent("Good Food Night", "Teen", "Live bard music, no food")).Interests); // "food" counts in a name
+
+    [Theory]
+    [InlineData("The dress code is casual SFW. Absolutely no NSFW.", "Teen", false)]
+    [InlineData("We do not offer nsfw services here", "Teen", false)]
+    [InlineData("Strictly 18+, an adult venue", "Mature", false)]
+    [InlineData("SFW bar", "Adults Only", true)]
+    public void ACalendarEventsDescriptionLeavesItsRatingAlone(string description, string rating, bool nsfw)
+    {
+        // revert-check: not revert-sensitive (guards the rating against the description now read)
+        var calendarEvent = CalendarEvent("Gala", rating, description);
+
+        Assert.Equal(nsfw, ListingTags.Of(calendarEvent).Nsfw);
+        Assert.Equal(rating, ListingTags.AgeOf(calendarEvent));
+    }
+
+    [Fact]
+    public void OtherSourcesDescriptionsAddNothing()
+    {
+        // revert-check: not revert-sensitive (only the calendar's descriptions are read)
+        var about = new ListingAbout("Live bard music", false, []);
+        var partake = PartakeEvent("Gala", null);
+        partake.About = about;
+        var venue = Venue(true);
+        venue.About = about;
+
+        Assert.Equal(Interests.None, ListingTags.Of(partake).Interests);
+        Assert.Equal(Interests.Bars, ListingTags.Of(venue).Interests);
+    }
 
     [Fact]
     public void ListingsShownAsOneTakeEveryMembersInterests() =>
