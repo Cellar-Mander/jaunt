@@ -42,6 +42,7 @@ public class ShoutsTests
     [Fact]
     public void AnAdvertIsRecordedAsAnAdWithItsTextAndTitle()
     {
+        // revert-check: not revert-sensitive (only lost its performer assertion: the rest pins existing behaviour)
         var cache = new ListingCache();
 
         var listing = Shouts.Record(cache, TestGazetteer.Parser, "a", Advert, "Cuchulainn", Now);
@@ -49,7 +50,6 @@ public class ShoutsTests
         Assert.Same(listing, cache.Find(ListingSource.Shout, "a"));
         Assert.Equal((Advert, Now, Now), (listing!.Description, listing.LastSeen, listing.FirstSeen));
         Assert.Equal(ListingDetails.Title(Advert), listing.Title);
-        Assert.Equal("Saber", Assert.Single(ListingDetails.Parse(TestGazetteer.Parser, Advert, "Cuchulainn").Performers).Name);
     }
 
     [Fact]

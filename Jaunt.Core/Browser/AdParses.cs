@@ -18,7 +18,7 @@ public static class AdParses
 
     /// <summary>
     /// An ad's opening times (<see cref="Schedules.ParseAd(NormalisedText, DateTimeOffset)"/>) and its
-    /// addresses and links (<see cref="ListingDetails.Parse(AddressParser, string, NormalisedText, string?)"/>),
+    /// addresses and links (<see cref="ListingDetails.Parse(AddressParser, NormalisedText, string?)"/>),
     /// or, when it lists nothing anywhere (<see cref="Duplicates.ListsNothingAnywhere"/>), null details, as
     /// the browser doesn't read those, and until when it goes on listing nothing (<see cref="QuietUntil"/>).
     /// </summary>
@@ -48,7 +48,7 @@ public static class AdParses
             var schedule = Schedules.ForAd(times, ad.LastSeen, region, listed, now, firstSeen: ad.FirstSeen);
             parses.Add(Duplicates.ListsNothingAnywhere(times, schedule, now)
                 ? new Parse(ad, times, null, QuietUntil(ad.Source, ad.LastSeen, cooldownMinutes, schedule, now))
-                : new Parse(ad, times, ListingDetails.Parse(parser, ad.Description, normalised, ad.ListedOn), null));
+                : new Parse(ad, times, ListingDetails.Parse(parser, normalised, ad.ListedOn), null));
         }
 
         return parses;

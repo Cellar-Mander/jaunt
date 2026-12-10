@@ -151,6 +151,7 @@ public class ShoutPartsTests
     [Fact]
     public void AJoinedAdvertIsRecordedWithBothParts()
     {
+        // revert-check: not revert-sensitive (only lost its performer assertion: the rest pins existing behaviour)
         var cache = new ListingCache();
         var parts = new ShoutParts();
         Assert.Null(Shouts.Record(cache, TestGazetteer.Parser, "a", Join(parts, Lineup, 0), "Cuchulainn", Now));
@@ -158,6 +159,5 @@ public class ShoutPartsTests
         var listing = Shouts.Record(cache, TestGazetteer.Parser, "a", Join(parts, Address, 10), "Cuchulainn", Now.AddSeconds(10))!;
 
         Assert.Equal(Lineup + "\n" + Address, listing.Description);
-        Assert.Equal("Saber", Assert.Single(ListingDetails.Parse(TestGazetteer.Parser, listing.Description, "Cuchulainn").Performers).Name);
     }
 }

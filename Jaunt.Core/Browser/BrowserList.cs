@@ -551,7 +551,6 @@ public sealed class BrowserList
     /// puts first, the addresses and world of the one <see cref="Duplicates.AddressRank"/> does among
     /// those naming a plot or apartment, every member's links once each, and the About of the
     /// member <see cref="Duplicates.AboutRank"/> puts first, ties going to the one that stops being listed soonest.
-    /// Performers aren't merged: read them from the members.
     /// </summary>
     private BrowserRow Entry(MergedListing<BrowserRow> merged)
     {
@@ -775,7 +774,7 @@ public sealed class BrowserList
             // Stryker disable once String : Partake's world as shown is never null
             entry = (text, listedOn, listing.Source == ListingSource.Partake
                 ? new ListingDetails(Partake.Addresses(text, listedOn ?? "", parser), [])
-                : ListingDetails.Parse(parser, text, listing.Normalised, listedOn));
+                : ListingDetails.Parse(parser, listing.Normalised, listedOn));
             parsed[key] = entry;
         }
 
