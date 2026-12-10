@@ -102,17 +102,17 @@ internal static class SavedFilesSample
         FfxivVenues.Record(cache, [
             new("v-1", "Sample Tavern", new(
                 new("Siren", "Empyreum", 16, 20, 0, 3, false), "https://example.com/", "https://discord.gg/SampleInvite",
-                [new(5, new(19, 30, false, "America/New_York"), new(1, 15, true, "America/New_York"), new(0, 2), new(Now.AddHours(4.5), Now.AddHours(10.25)))],
+                [new(5, new(1, 30, true, "America/New_York"), new(6, 15, true, "America/New_York"), new(1, 2), new(Now.AddHours(10.5), Now.AddHours(15.25)))],
                 true, ["Bar", "Tarot"], Banner),
                 new("A made-up tavern.", true, ["SampleInvite"])),
             new("v-2", "Sample Flat", new(new("Lich", "Lavender Beds", 5, 0, 41, 0, true), null, null, null)),
         ], Now.AddHours(-2));
         Partake.Record(cache, [new(
             "p-1", "Sample Night", Now.AddHours(1), Now.AddHours(4), "Siren", "Aether", "Mist W3 P12", ["https://example.com/night"], "MATURE", ["live-music"],
-            new("A made-up night.", false, ["SampleInvite"]), ["sample.webp"], ["https://example.com/poster.png"])], Now.AddHours(-3));
+            new("A made-up night.", true, ["SampleInvite"]), ["sample.webp"], ["https://example.com/poster.png"])], Now.AddHours(-3));
         RpEventCalendar.Record(cache, [new(
             "r-1", "Sample Market", "Siren", "Ul'dah", "Teen", ["https://example.com/market"], [new(Now.AddDays(1), Now.AddDays(1).AddHours(2))], true,
-            new DateOnly(2026, 11, 1), new("A made-up market.", false, ["SampleInvite"]))], Now.AddHours(-4));
+            new DateOnly(2026, 11, 1), new("A made-up market.", true, ["SampleInvite"]))], Now.AddHours(-4));
         cache.SeenAd(ListingSource.Shout, Shouter, ShoutText, "Siren", Now.AddMinutes(-20), poster: Poster).Visited = true;
         cache.Find(ListingSource.FfxivVenues, "v-1")!.Favourite = true;
         cache.Find(ListingSource.Partake, "p-1")!.Visited = true;

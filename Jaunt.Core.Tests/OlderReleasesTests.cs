@@ -43,9 +43,15 @@ public sealed class OlderReleasesTests : IDisposable
         return settings;
     }
 
-    private static ListingCache Cache(string release) => ListingCache.Load(
-        path => Path.Combine(Kept, release, "Jaunt", path) is var file && File.Exists(file) ? File.ReadAllText(file) : null,
-        (path, e) => throw new InvalidOperationException($"{path} is unreadable", e));
+    /// <summary>As the plugin loads the cache: read the files, then drop expired listings, of which the sample has none.</summary>
+    private static ListingCache Cache(string release)
+    {
+        var cache = ListingCache.Load(
+            path => Path.Combine(Kept, release, "Jaunt", path) is var file && File.Exists(file) ? File.ReadAllText(file) : null,
+            (path, e) => throw new InvalidOperationException($"{path} is unreadable", e));
+        Assert.Equal(0, cache.RemoveExpired(SavedFilesSample.Now));
+        return cache;
+    }
 
     /// <summary>A copy of the release's image folder, with a picture under each name its index gives.</summary>
     private string Images(string release)
@@ -140,7 +146,7 @@ public sealed class OlderReleasesTests : IDisposable
         Assert.Equal(("https://example.com/", "https://discord.gg/SampleInvite", true, SavedFilesSample.Banner),
             (venue.Venue.Website, venue.Venue.Discord, venue.Venue.Sfw, venue.Venue.BannerUri));
         Assert.Equal(["Bar", "Tarot"], venue.Venue.Tags);
-        Assert.Equal([new(5, new(19, 30, false, "America/New_York"), new(1, 15, true, "America/New_York"), new(0, 2), new(now.AddHours(4.5), now.AddHours(10.25)))],
+        Assert.Equal([new(5, new(1, 30, true, "America/New_York"), new(6, 15, true, "America/New_York"), new(1, 2), new(now.AddHours(10.5), now.AddHours(15.25)))],
             venue.Venue.Schedule);
         Assert.Equal(("A made-up tavern.", true), (venue.About!.Text, venue.About.Cut));
         Assert.Equal(["SampleInvite"], venue.About.Invites);
@@ -152,14 +158,14 @@ public sealed class OlderReleasesTests : IDisposable
         Assert.Equal(("Siren", "Aether", "Mist W3 P12", "MATURE"), (night.ListedOn, night.DataCentre, night.Location, night.Rating));
         Assert.Equal(["https://example.com/night", "live-music", "sample.webp", "https://example.com/poster.png", "SampleInvite"],
             [.. night.LinkTexts, .. night.SourceTags, .. night.Attachments, .. night.DescriptionImages, .. night.About!.Invites]);
-        Assert.Equal("A made-up night.", night.About.Text);
+        Assert.Equal(("A made-up night.", true), (night.About.Text, night.About.Cut));
 
         var market = cache.Find(ListingSource.RpEventCalendar, "r-1")!;
         Assert.Equal(("Sample Market", true, now.AddHours(-4)), (market.Title, market.OneOff, market.LastSeen));
         Assert.Equal(("Siren", "Ul'dah", "Teen", new DateOnly(2026, 11, 1)), (market.ListedOn, market.Location, market.Rating, market.LastValidated));
         Assert.Equal([new ListingOpening(now.AddDays(1), now.AddDays(1).AddHours(2))], market.Openings);
         Assert.Equal(["https://example.com/market", "SampleInvite"], [.. market.LinkTexts, .. market.About!.Invites]);
-        Assert.Equal("A made-up market.", market.About.Text);
+        Assert.Equal(("A made-up market.", true), (market.About.Text, market.About.Cut));
     }
 
     [Theory]
@@ -243,6 +249,7 @@ public sealed class OlderReleasesTests : IDisposable
     public async Task TheSampleFillsEveryField()
     {
         await SavedFilesSample.WriteAsync(temporary);
+        File.Delete(Path.Combine(temporary, "Jaunt.json")); // compared with the default settings below instead
 
         var filled = new Dictionary<string, bool>();
         foreach (var file in Directory.EnumerateFiles(temporary, "*.json", SearchOption.AllDirectories))
@@ -259,10 +266,10 @@ public sealed class OlderReleasesTests : IDisposable
 
     private static IEnumerable<string> Same(JsonObject a, JsonObject b) => a.Where(p => JsonNode.DeepEquals(p.Value, b[p.Key])).Select(p => p.Key);
 
-    // Whether each field holds something in any of the file's entries
+    // Whether each field is set in any of the file's entries: false or 0 is also what a lost one loads as
     private static void Fill(JsonNode? node, string path, Dictionary<string, bool> filled)
     {
-        filled[path] = filled.GetValueOrDefault(path) || node is JsonObject or JsonArray { Count: > 0 } || (node is JsonValue && node.ToString().Length > 0);
+        filled[path] = filled.GetValueOrDefault(path) || node is JsonObject or JsonArray { Count: > 0 } || (node is JsonValue && node.ToJsonString() is not ("\"\"" or "false" or "0"));
         if (node is JsonObject fields)
         {
             foreach (var (name, value) in fields)
