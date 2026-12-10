@@ -619,7 +619,8 @@ public sealed class BrowserList
     {
         var keys = new List<AddressKey>();
         // Stryker disable once Linq : the row's first address is always one of its members' first addresses
-        foreach (var address in row.Details.Addresses.Take(1).Concat(members.SelectMany(m => m.Details.Addresses.Take(1))))
+        var shownFirst = row.Details.Addresses.Take(1);
+        foreach (var address in shownFirst.Concat(members.SelectMany(m => m.Details.Addresses.Take(1))))
         {
             if (AddressKey.Of(address) is { WardOnly: false } key && !keys.Contains(key))
                 keys.Add(key);
