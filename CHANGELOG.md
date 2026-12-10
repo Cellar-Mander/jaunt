@@ -4,6 +4,7 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 
 ## Unreleased
 
+- A listing's details no longer show a Lineup of performers.
 - An "open now" Party Finder ad or shout and an ad for the same address that opened in the last 3 hours without a closing time now show as one listing, not two.
 
 ## 0.1.0.0 - 2026-11-25

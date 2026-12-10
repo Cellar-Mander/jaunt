@@ -193,32 +193,6 @@ public class PerformersTests
     public void HandleOfReadsTwitchChannels(string uri, string? expected) => Assert.Equal(expected, Performers.HandleOf(new Uri(uri)));
 
     [Fact]
-    public void MergeListsEachPerformerOnce()
-    {
-        static WebLink Twitch(string handle) => new($"twitch.tv/{handle}", new Uri($"https://twitch.tv/{handle}"));
-        var merged = Performers.Merge(
-        [
-            [new Performer("IANNA", null), new Performer(null, Twitch("dj_queenbae"))],
-            [new Performer("ianna", Twitch("ianna_live")), new Performer("QUEEN BAE", null)],
-            [new Performer("QUEEN BAE", Twitch("dj_queenbae")), new Performer(null, Twitch("dj_queenbae")), new Performer(null, Twitch("kio"))],
-            [new Performer(null, Twitch("KIO"))],
-            [new Performer("IANNA", null), new Performer("QUEEN BAE", Twitch("other"))], // a stream kept is never lost or replaced
-        ]);
-
-        Assert.Equal(
-            ["IANNA@ianna_live", "QUEEN BAE@dj_queenbae", "@kio"],
-            merged.Select(p => $"{p.Name}@{Performers.HandleOf(p.Twitch!.Uri)}"));
-    }
-
-    [Fact]
-    public void ShownIsTheNameElseTheHandle()
-    {
-        var link = new WebLink("twitch.tv/kio", new Uri("https://twitch.tv/kio"));
-        Assert.Equal("KIO", new Performer("KIO", link).Shown);
-        Assert.Equal("kio", new Performer(null, link).Shown);
-    }
-
-    [Fact]
     public void TheWorkGrowsInLineWithTheText()
     {
         // Work counted as bytes allocated, which is the same on every run, unlike time. Reading a word

@@ -51,13 +51,13 @@ public sealed record BrowserRow(
 /// the status line of its first opening, its first <see cref="BrowserList.MaxAddresses"/> addresses and places as Location
 /// shows them, whether its free-text location named a place, the Lifestream request for the first, which link Open page and the footer's Discord take (or -1),
 /// its sources, its age or rating with SFW or NSFW ("18+ · SFW"), its interests' labels,
-/// its lineup, what Copy link copies, the Party Finder ad the footer's Party Finder opens, if it can, and the
+/// what Copy link copies, the Party Finder ad the footer's Party Finder opens, if it can, and the
 /// opening Add to calendar adds with its start as the tooltip shows it, if any.
 /// </summary>
 #pragma warning disable CA1819 // Arrays, as the detail pane indexes them every frame and an interface's indexer is a slower call
 public sealed record DetailView(
     BrowserRow Row, string? Status, bool Open, AddressLine[] Addresses, bool LocationPlaced, TravelRequest? Travel, int Page, int Discord,
-    ListingSource[] Sources, string Rating, string[] Tags, LineupEntry[] Lineup, CopyLink Copy, ulong? PartyFinderAd,
+    ListingSource[] Sources, string Rating, string[] Tags, CopyLink Copy, ulong? PartyFinderAd,
     CalendarEvent? Calendar, string CalendarWhen);
 #pragma warning restore CA1819
 
@@ -67,9 +67,6 @@ public sealed record DetailView(
 /// or place Map opens the map at, if any.
 /// </summary>
 public sealed record AddressLine(string Shown, string Copied, bool ListedWorld, HousingAddress? Address, GamePlace? Place = null);
-
-/// <summary>A performer as the lineup shows them: name or handle, and their Twitch channel if the ad links it.</summary>
-public readonly record struct LineupEntry(string Text, Uri? Twitch);
 
 /// <summary>
 /// The listing browser's list: which cached listings list, at which openings (<see cref="Schedules.Listed"/>),
@@ -539,9 +536,9 @@ public sealed class BrowserList
     /// <summary>
     /// The entry for listings shown as one: the title of the member <see cref="Duplicates.TitleRank"/>
     /// puts first, the addresses and world of the one <see cref="Duplicates.AddressRank"/> does among
-    /// those naming a plot or apartment, every member's links once each, and the About and lineup
-    /// (performers in that order) of the member <see cref="Duplicates.AboutRank"/> puts first, ties going
-    /// to the one that stops being listed soonest.
+    /// those naming a plot or apartment, every member's links once each, and the About of the
+    /// member <see cref="Duplicates.AboutRank"/> puts first, ties going to the one that stops being listed soonest.
+    /// Performers aren't merged: read them from the members.
     /// </summary>
     private BrowserRow Entry(MergedListing<BrowserRow> merged)
     {
@@ -560,13 +557,12 @@ public sealed class BrowserList
         var links = Duplicates.Links(byTitle.Select(m => m.Details.Links));
 
         // A shout, then an ad or event, is about the opening listed, so its text wins over a venue's standing description
-        var byAbout = byTitle.OrderBy(m => Duplicates.AboutRank(m.Listing.Source))
+        var about = byTitle.OrderBy(m => Duplicates.AboutRank(m.Listing.Source))
             .ThenBy(m => Schedules.ListedUntil(m.Listing.Source, m.Listing.LastSeen, configuration.RefreshCooldownMinutes))
-            .ToList();
-        var about = byAbout.Find(m => m.About is { Length: > 0 });
+            .FirstOrDefault(m => m.About is { Length: > 0 });
         var first = byTitle[0];
         var row = new BrowserRow(
-            first.Listing, first.Title, byAddress.Details with { Links = links, Performers = Performers.Merge(byAbout.Select(m => m.Details.Performers)) },
+            first.Listing, first.Title, byAddress.Details with { Links = links },
             byAddress.World, merged.Schedule, about?.About,
             byTitle.Select(m => m.Event).FirstOrDefault(e => e is not null),
             byTitle.Select(m => m.CalendarEvent).FirstOrDefault(e => e is not null),
@@ -817,7 +813,6 @@ public sealed class BrowserList
         var links = row.Details.Links;
         var page = PageIndex(links);
         var discord = DiscordIndex(links);
-        LineupEntry[] lineup = [.. row.Details.Performers.Select(p => new LineupEntry(fold(p.Shown), p.Twitch?.Uri))];
         var (found, locationPlaced) = PlacesOf(row);
         var members = row.Members.Count > 0 ? row.Members : [row];
         var ad = PartyFinderAds.Openable(
@@ -849,7 +844,7 @@ public sealed class BrowserList
             locationPlaced,
             addresses.Count > 0 ? TravelRequest.From(addresses[0]) : null,
             page, discord, [.. sources], RatingOf(row),
-            [.. ListingFilters.LabelsOf(row.Tagging.Interests)], lineup,
+            [.. ListingFilters.LabelsOf(row.Tagging.Interests)],
             CopyLinks.Choose(links, [.. row.Members.Select(m => (m.Listing.Source, m.Listing.Id))]), ad,
             calendarEvent, calendarWhen);
     }
