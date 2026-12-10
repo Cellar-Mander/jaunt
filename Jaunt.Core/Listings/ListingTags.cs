@@ -408,8 +408,8 @@ public static class ListingTags
 
     /// <summary>
     /// The text's words: runs of letters and digits, with "/" between digits ("24/7", "50/50") and "+"
-    /// next to one ("18+", "+18", and "18 +" with spaces, but not "18-21+ST") kept, so "bar/club" and links ("twitch.tv/name")
-    /// split into words.
+    /// next to one ("18+", "+18", and "18 +" with spaces, but not "18-21+ST") kept, so "bar/club" and
+    /// links ("twitch.tv/name") split into words.
     /// </summary>
     internal static List<string> Split(string text)
     {
