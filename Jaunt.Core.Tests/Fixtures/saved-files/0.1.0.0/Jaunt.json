@@ -1,0 +1,24 @@
+{
+  "$type": "Jaunt.Configuration, Jaunt",
+  "Version": 0,
+  "RefreshCooldownMinutes": 45,
+  "TimeFormat": 2,
+  "DateFormat": 3,
+  "CalendarFormat": 2,
+  "AutoMarkVisited": false,
+  "SelectedSource": 3,
+  "SelectedId": "p-1",
+  "Filters": {
+    "$type": "Jaunt.Core.Browser.BrowserFilters, Jaunt.Core",
+    "SfwOnly": false,
+    "Favourites": true,
+    "HideVisited": true,
+    "ShowHidden": true,
+    "Tags": 2050,
+    "Search": "jazz -\"open mic\""
+  },
+  "ExpandedSections": [
+    1,
+    3
+  ]
+}

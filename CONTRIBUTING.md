@@ -161,7 +161,13 @@ A release is the plugin's `<Version>` in `Jaunt/Jaunt.csproj` (four numbers, e.g
    dotnet buildingway release prepare 0.1.2.0
    ```
 
-   It makes branch `release-prep/v0.1.2.0` from `origin/main`, sets `<Version>`, dates the Unreleased entries, builds, runs the tests and opens the PR. In the PR, check the list of changes since the last release (⚠ marks plugin code changes with no CHANGELOG entry) and any note that your local Dalamud differs from the one CI builds against (see below). Then merge it. Merging publishes nothing.
+   It makes branch `release-prep/v0.1.2.0` from `origin/main`, sets `<Version>`, dates the Unreleased entries, builds, runs the tests and opens the PR. In the PR, check the list of changes since the last release (⚠ marks plugin code changes with no CHANGELOG entry) and any note that your local Dalamud differs from the one CI builds against (see below). Then add the version's saved files before merging. Merging publishes nothing.
+
+   Its test run also writes the settings, listing cache and image index this version saves, with made-up data, to `Jaunt.Core.Tests/Fixtures/saved-files/<version>/`. Commit them to the branch and push, then merge; until then the PR's Tests check fails. From then on `OlderReleasesTests` checks that every later version still loads them, so never change a released version's files. If main changes what is saved after this PR merges but before you publish, delete the folder and run the tests again to write it anew. If this version saves something new, the tests ask for it in `SavedFilesSample` first.
+
+   ```bash
+   git add Jaunt.Core.Tests/Fixtures/saved-files && git commit -m "Keep the files 0.1.2.0 saves" && git push
+   ```
 3. Optionally, put it out for testing first (see [Testing builds](#testing-builds)).
 4. Publish it:
 
