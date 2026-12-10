@@ -72,7 +72,11 @@ public static class Xivpf
             cache.SeenAd(ListingSource.Xivpf, ad.Id, ad.Description, ad.ListedOn, now, cooldownMinutes, ad.Poster);
             if (cache.Find(ListingSource.InGamePartyFinder, ad.Id) is { } inGame
                 && string.Equals(inGame.Description, ad.Description, StringComparison.Ordinal))
+            {
+                // A copy cached without its poster would otherwise go on showing a blacklisted player's ad
+                inGame.Poster ??= ad.Poster;
                 cache.SeenElsewhere(inGame, now);
+            }
         }
     }
 

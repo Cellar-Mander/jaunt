@@ -348,7 +348,8 @@ before it is sent, so a failed one counts too. Download and parsing run off the 
   shows only one copy, whatever its marks; the other stays in the cache. That is the in-game copy,
   unless xivpf has seen the ad with other text since the game last sent it, as after the recruiter
   edits it; a sighting at the same time goes to the game. Recording an xivpf ad with the in-game
-  copy's text moves that copy's last seen time up to now (never back), since it was listed then.
+  copy's text moves that copy's last seen time up to now (never back), since it was listed then, and
+  gives it its poster if it has none.
   Texts can differ without an edit, as xivpf leaves out auto-translate phrases.
 - A listing without a whole-number ID of 0 or more, or whose fields have the wrong types, is skipped
   without failing the others. A response that isn't a JSON array fails the fetch, which is logged,
@@ -403,8 +404,7 @@ another listing. Jaunt only reads the blacklist, and never saves or logs its nam
 - **Not matched**: a blacklisted player's other characters, which the game blocks by account ID.
   Dalamud's plugin rules forbid collecting other players' account IDs, so Jaunt doesn't read the
   blacklist entries' IDs. A character renamed or moved to another home world since the game last
-  updated its entry isn't matched either, nor an ad cached by a version that kept no poster, until it
-  is seen again.
+  updated its entry isn't matched either.
 - **Reading**: the names and home worlds the game holds for its Blacklist window, checked at most once
   a second while a list is shown or a shout is heard. A change makes the list out of date, so it applies
   at the next draw. Until the game has loaded a character's blacklist, nobody counts as blacklisted;

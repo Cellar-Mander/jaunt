@@ -35,11 +35,10 @@ public class BlacklistTests
     }
 
     [Fact]
-    public void AKeyHoldsNoName()
+    public void AKeyIsAHashThatStaysTheSame()
     {
-        // The same hash as a shouter's ID, saved with every ad, so it must not change between versions
-        Assert.Equal(Shouts.IdOf("SOME PLAYER", "SIREN"), Blacklist.KeyOf("Some Player", "Siren"));
-        Assert.Matches("^[0-9a-f]{16}$", Blacklist.KeyOf("Some Player", "Siren"));
+        // Of "SOME PLAYER@SIREN". Saved with every ad, so it must not change between versions
+        Assert.Equal("89742e06afaa400d", Blacklist.KeyOf("Some Player", "Siren"));
     }
 
     [Fact]

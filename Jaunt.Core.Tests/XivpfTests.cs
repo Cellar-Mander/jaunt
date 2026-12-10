@@ -313,4 +313,18 @@ public class XivpfTests
 
         Assert.False(Xivpf.ShownInGame(cache, venue));
     }
+
+    [Theory]
+    [InlineData("Ad text", null, "recruiter")]
+    [InlineData("Ad text", "known", "known")]
+    [InlineData("Other text", null, null)]
+    public void FillsInTheInGameCopysMissingPosterWhenTheTextIsTheSame(string inGameText, string? known, string? expected)
+    {
+        var cache = new ListingCache();
+        var inGame = cache.SeenAd(ListingSource.InGamePartyFinder, "12", inGameText, "Cuchulainn", Now.AddMinutes(-5), poster: known);
+
+        Xivpf.Record(cache, [new Xivpf.Ad("12", "Ad text", "Cuchulainn", "recruiter")], Now);
+
+        Assert.Equal(expected, inGame.Poster);
+    }
 }
