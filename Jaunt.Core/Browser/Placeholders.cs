@@ -16,8 +16,19 @@ public static class Placeholders
         Interests.Games, Interests.Art, Interests.Photography, Interests.Tarot, Interests.Roleplay, Interests.Chill,
     ];
 
-    /// <summary>The one interest whose pictogram stands in for the entry's icon, or <see cref="Interests.None"/> if it has none.</summary>
-    public static Interests IconInterest(Interests interests)
+    /// <summary>
+    /// The one interest whose pictogram stands in for the entry's icon, or <see cref="Interests.None"/> if it has
+    /// none. One that only a description gives is used when nothing else says more than Roleplay or Chill, so a
+    /// teahouse whose description mentions a bar keeps its mug.
+    /// </summary>
+    public static Interests IconInterest(Tagging tagging)
+    {
+        var named = IconInterest(tagging.Interests & ~tagging.Described & ~(Interests.Roleplay | Interests.Chill));
+        return named == Interests.None ? IconInterest(tagging.Interests) : named;
+    }
+
+    /// <summary>The first of the interests in <see cref="IconOrder"/>, or <see cref="Interests.None"/> if none is.</summary>
+    internal static Interests IconInterest(Interests interests)
     {
         foreach (var interest in IconOrder)
         {

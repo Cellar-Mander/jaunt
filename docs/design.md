@@ -554,7 +554,8 @@ again.
 - **Source tags**: FFXIV Venues' owner-chosen tags and Partake's event tags map to interests,
   ignoring case and surrounding spaces ("Bath house" → Spa, "Live DJs" → Clubs, "Cafes, Taverns &
   Inns" → Cafes and Bars). Tags with no matching interest (Courtesans, VIP, LGBTQIA+) add none. A
-  venue's or event's interests are its tags' and its name's or title's keywords together.
+  venue's or event's interests are its tags' and its name's or title's keywords together, and for an FFXIV
+  RP Event Calendar event its description's too (below).
   FFXIV RP Event Calendar events are always Roleplay.
 - **Descriptions**: an FFXIV RP Event Calendar event's keywords in its description count too, since the
   calendar has no tags; the other sources' descriptions aren't read for tags. Prose says what a venue
@@ -983,7 +984,9 @@ them; the browser draws them.
   - Icon: a FontAwesome pictogram in the disabled text colour, 0.55 of the square, for the entry's
     first interest in venue-type-first order: Clubs (headphones), Bars (martini glass), Cafes (steaming
     mug), Spa, Gambling (dice), Live shows (note), Games (trophy), Art (palette), Photography (camera),
-    Tarot (moon), Roleplay (theatre masks), Chill (couch). An entry with no interests shows a house.
+    Tarot (moon), Roleplay (theatre masks), Chill (couch). An entry with no interests shows a house. An
+    interest that only a description gives counts when the rest are just Roleplay or Chill, so "Shroudrose Teahouse"
+    keeps its mug though its description mentions a tavern.
   - Splash (`Backdrops`): a loading screen read from the game's data (the `TerritoryType`'s
     `LoadingImage`, the 1920×1080 version), so nothing ships with the plugin. It is the screen of the
     district of the entry's first address that names one, the art of the city it lies by; else of the

@@ -44,7 +44,8 @@ public enum Interests
 }
 
 /// <summary>A listing's interests and whether it counts as not safe for work.</summary>
-public readonly record struct Tagging(Interests Interests, bool Nsfw);
+/// <param name="Described">Those of <paramref name="Interests"/> that only a description gives, not a name, an ad or a source's tag.</param>
+public readonly record struct Tagging(Interests Interests, bool Nsfw, Interests Described = Interests.None);
 
 /// <summary>
 /// Tags listings with <see cref="Interests"/> from developer-maintained keyword lists and the
@@ -255,8 +256,9 @@ public static class ListingTags
                     var rating = string.IsNullOrWhiteSpace(listing.Rating) ? taggedRating : listing.Rating.Trim();
                     var text = Read(name);
                     var adultsOnly = string.Equals(rating, "Adults Only", StringComparison.OrdinalIgnoreCase);
-                    var interests = Interests.Roleplay | text.Interests | InterestsOfDescription(listing.About?.Text ?? "");
-                    return new Tagging(interests, text.Nsfw ?? adultsOnly);
+                    var named = Interests.Roleplay | text.Interests;
+                    var described = InterestsOfDescription(listing.About?.Text ?? "") & ~named;
+                    return new Tagging(named | described, text.Nsfw ?? adultsOnly, described);
                 }
 
             default:
@@ -307,15 +309,16 @@ public static class ListingTags
     /// </summary>
     public static Tagging Combine(IEnumerable<Tagging> members)
     {
-        var interests = Interests.None;
+        Interests interests = Interests.None, named = Interests.None;
         var nsfw = false;
         foreach (var tagging in members)
         {
             interests |= tagging.Interests;
+            named |= tagging.Interests & ~tagging.Described;
             nsfw |= tagging.Nsfw;
         }
 
-        return new Tagging(interests, nsfw);
+        return new Tagging(interests, nsfw, interests & ~named);
     }
 
     /// <summary>What a text says.</summary>

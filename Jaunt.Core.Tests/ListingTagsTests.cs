@@ -489,6 +489,21 @@ public class ListingTagsTests
             Interests.Roleplay | Interests.Cafes | Interests.LiveShows,
             ListingTags.Of(CalendarEvent("Good Food Night", "Teen", "Live bard music, no food")).Interests); // "food" counts in a name
 
+    [Fact]
+    public void ACalendarEventTellsApartWhatOnlyItsDescriptionGives() =>
+        Assert.Equal(
+            new Tagging(Interests.Roleplay | Interests.Cafes | Interests.Bars, Nsfw: false, Interests.Bars),
+            ListingTags.Of(CalendarEvent("Shroudrose Teahouse", "Teen", "Roleplay at the Shroudrose Teahouse and Tavern")));
+
+    [Fact]
+    public void WhatOneMemberNamesIsNotOnlyDescribed() =>
+        Assert.Equal(
+            new Tagging(Interests.Roleplay | Interests.Bars | Interests.Spa, false, Interests.Spa),
+            ListingTags.Combine([
+                new Tagging(Interests.Roleplay | Interests.Bars | Interests.Spa, false, Interests.Bars | Interests.Spa),
+                new Tagging(Interests.Bars, false),
+            ]));
+
     [Theory]
     [InlineData("The dress code is casual SFW. Absolutely no NSFW.", "Teen", false)]
     [InlineData("We do not offer nsfw services here", "Teen", false)]

@@ -25,6 +25,17 @@ public class PlaceholdersTests
     public void IconInterestPicksVenueTypeFirst(Interests interests, Interests expected) =>
         Assert.Equal(expected, Placeholders.IconInterest(interests));
 
+    [Theory]
+    [InlineData(Interests.Roleplay | Interests.Cafes, Interests.Bars, Interests.Cafes)] // a teahouse that mentions a bar
+    [InlineData(Interests.Cafes | Interests.Spa, Interests.Clubs, Interests.Cafes)]
+    [InlineData(Interests.Roleplay, Interests.Bars | Interests.Cafes, Interests.Bars)] // every calendar event is Roleplay
+    [InlineData(Interests.Chill, Interests.Spa, Interests.Spa)]
+    [InlineData(Interests.Roleplay, Interests.Chill, Interests.Roleplay)]
+    [InlineData(Interests.Roleplay, Interests.None, Interests.Roleplay)]
+    [InlineData(Interests.None, Interests.None, Interests.None)]
+    public void IconInterestPrefersWhatTheNameSays(Interests named, Interests described, Interests expected) =>
+        Assert.Equal(expected, Placeholders.IconInterest(new Tagging(named | described, false, described)));
+
     [Fact]
     public void IconInterestIgnoresUnknownBits() => Assert.Equal(Interests.None, Placeholders.IconInterest((Interests)(1 << 20)));
 

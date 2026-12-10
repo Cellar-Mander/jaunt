@@ -571,7 +571,7 @@ internal sealed class ListingsWindow : Window
         var iconSize = Math.Min(rowHeight, 32 * ImGuiHelpers.GlobalScale);
         if (!DrawImage(SlotsOf(row).Icon, start, start + new Vector2(iconSize), 6 * ImGuiHelpers.GlobalScale))
         {
-            var icon = PlaceholderArt.Icon(Placeholders.IconInterest(row.Tagging.Interests));
+            var icon = PlaceholderArt.Icon(Placeholders.IconInterest(row.Tagging));
             DrawIcon(ImGui.GetWindowDrawList(), icon, start + new Vector2(iconSize / 2), iconSize * 0.55f, ImGui.GetColorU32(ImGuiCol.TextDisabled));
         }
 
