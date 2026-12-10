@@ -1,6 +1,6 @@
 name: PR size
 
-# Fails a PR that changes more than 2000 lines (lockfiles left out): split it instead.
+# Fails a PR that changes more than max-lines lines (lockfiles left out): split it instead.
 # No path filter: a required check that a filter skips never reports, which blocks the PR.
 on:
   pull_request:
@@ -15,3 +15,5 @@ jobs:
 
   pr-size:
     uses: Cellar-Mander/buildingway-ci/.github/workflows/pr-size.yml@4902219a8a2fb752f2ab4aa75af2d46a99e5dd91 # v0.10.0
+    with:
+      max-lines: 2000
