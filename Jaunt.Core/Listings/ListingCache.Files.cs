@@ -96,7 +96,7 @@ public sealed partial class ListingCache
             l.Rating, l.SourceTags, l.About, l.Attachments, l.DescriptionImages)),
         ListingSource.RpEventCalendar => Snapshot(source, l => new RpEventCalendar.Event(
             l.Id, l.Title, l.ListedOn, l.Location, l.Rating, l.LinkTexts, l.Openings, l.OneOff, l.LastValidated, l.About)),
-        _ => Snapshot(source, l => new Xivpf.Ad(l.Id, l.Description, l.ListedOn)),
+        _ => Snapshot(source, l => new Xivpf.Ad(l.Id, l.Description, l.ListedOn, l.Poster)),
     };
 
     // Listings known only from the marks have nothing the source sent, so the marks file alone keeps them
@@ -156,7 +156,7 @@ public sealed partial class ListingCache
             case ListingSource.InGamePartyFinder or ListingSource.Shout:
                 foreach (var (ad, seen, first) in Read<Xivpf.Ad>(json))
                 {
-                    SeenAd(source, ad.Id, ad.Description ?? "", ad.ListedOn, seen);
+                    SeenAd(source, ad.Id, ad.Description ?? "", ad.ListedOn, seen, poster: ad.Poster);
                     FirstSeenAt(source, ad.Id, first);
                 }
 

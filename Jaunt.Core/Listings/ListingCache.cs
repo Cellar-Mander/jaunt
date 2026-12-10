@@ -61,9 +61,10 @@ public sealed partial class ListingCache
     /// The Settings cooldown, for how long a fetched ad counts as listed after it was last seen
     /// (<see cref="Schedules.StillListed"/>).
     /// </param>
+    /// <param name="poster">Who posted it (<see cref="Blacklist.KeyOf"/>), or null if the source doesn't say.</param>
     public CachedListing SeenAd(
         ListingSource source, string id, string adText, string? listedOn, DateTimeOffset now,
-        int cooldownMinutes = RefreshPolicy.DefaultCooldownMinutes)
+        int cooldownMinutes = RefreshPolicy.DefaultCooldownMinutes, string? poster = null)
     {
         // Seen again after it stopped counting as listed: put up again, as a nightly shout is
         var relisted = Find(source, id) is { } known && !Schedules.StillListed(source, known.LastSeen, now, cooldownMinutes);
@@ -77,6 +78,7 @@ public sealed partial class ListingCache
             listing.FirstSeen = now;
         listing.Description = adText;
         listing.ListedOn = listedOn;
+        listing.Poster = poster;
         return listing;
     }
 

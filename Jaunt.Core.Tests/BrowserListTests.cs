@@ -15,6 +15,7 @@ public partial class BrowserListTests
     private readonly ListingCache cache = new();
     private readonly TestConfiguration configuration = new();
     private TravelRegion? region = TestGazetteer.Instance.TravelRegion("Siren");
+    private readonly Blacklist blacklist = new();
     private int cacheSaves;
     private int configurationSaves;
 
@@ -22,7 +23,7 @@ public partial class BrowserListTests
 
     private BrowserList List() => new(
         cache, TestGazetteer.Instance, TestGamePlaces.Create(), configuration, () => region,
-        () => cacheSaves++, () => configurationSaves++, text => text, _ => { }, TimeZoneInfo.Utc);
+        () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => { }, TimeZoneInfo.Utc);
 
     private static BrowserList Refreshed(BrowserList list)
     {

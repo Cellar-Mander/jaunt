@@ -58,7 +58,8 @@ internal sealed class PartyFinderListings : IDisposable
                 listing.Id.ToString(CultureInfo.InvariantCulture),
                 listing.Description.TextValue,
                 world,
-                now);
+                now,
+                poster: Blacklist.KeyOf(listing.Name.TextValue, listing.HomeWorld.ValueNullable?.Name.ExtractText()));
             saveDue ??= now + SaveDelay;
         }
         catch (Exception e)

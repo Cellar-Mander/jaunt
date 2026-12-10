@@ -82,6 +82,12 @@ public sealed class CachedListing
     public string? ListedOn { get; set; }
 
     /// <summary>
+    /// Who posted a Party Finder ad or shout, as a hash of their name and home world
+    /// (<see cref="Blacklist.KeyOf"/>); null when the source doesn't say, and for other sources.
+    /// </summary>
+    public string? Poster { get; set; }
+
+    /// <summary>
     /// A venue's fields as FFXIV Venues last sent them, which <see cref="FfxivVenues.Show"/> reads;
     /// null for other sources.
     /// </summary>

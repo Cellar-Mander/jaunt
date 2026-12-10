@@ -28,7 +28,8 @@ public static class Xivpf
     /// <param name="Id">The Party Finder listing ID, the same one the game gives the listing.</param>
     /// <param name="Description">The ad's text, glyphs included.</param>
     /// <param name="ListedOn">The world the ad was put up on, or null if xivpf doesn't say.</param>
-    public sealed record Ad(string Id, string Description, string? ListedOn);
+    /// <param name="Poster">Who posted the ad (<see cref="Blacklist.KeyOf"/>), or null if xivpf doesn't say.</param>
+    public sealed record Ad(string Id, string Description, string? ListedOn, string? Poster = null);
 
     /// <summary>Reads the API's response, keeping only ads in the None category.</summary>
     /// <exception cref="JsonException">The text is not a JSON array.</exception>
@@ -68,10 +69,14 @@ public static class Xivpf
             if (region is not null && !region.IncludesWorld(ad.ListedOn))
                 continue;
 
-            cache.SeenAd(ListingSource.Xivpf, ad.Id, ad.Description, ad.ListedOn, now, cooldownMinutes);
+            cache.SeenAd(ListingSource.Xivpf, ad.Id, ad.Description, ad.ListedOn, now, cooldownMinutes, ad.Poster);
             if (cache.Find(ListingSource.InGamePartyFinder, ad.Id) is { } inGame
                 && string.Equals(inGame.Description, ad.Description, StringComparison.Ordinal))
+            {
+                // A copy cached without its poster would otherwise go on showing a blacklisted player's ad
+                inGame.Poster ??= ad.Poster;
                 cache.SeenElsewhere(inGame, now);
+            }
         }
     }
 
@@ -119,7 +124,8 @@ public static class Xivpf
         return new Ad(
             id.ToString(CultureInfo.InvariantCulture),
             description,
-            string.IsNullOrWhiteSpace(world) ? null : world.Trim());
+            string.IsNullOrWhiteSpace(world) ? null : world.Trim(),
+            Blacklist.KeyOf(listing.Recruiter, listing.HomeWorld?.Name));
     }
 
     /// <summary>
@@ -135,8 +141,8 @@ public static class Xivpf
         return texts.Values.FirstOrDefault(text => !string.IsNullOrWhiteSpace(text));
     }
 
-    // The API's shapes, only the fields Jaunt reads. Others, such as the recruiter's name and the
-    // party's jobs, are ignored.
+    // The API's shapes, only the fields Jaunt reads. Others, such as the party's jobs, are
+    // ignored, and the recruiter's name is kept only as a hash.
     private sealed class ItemData
     {
         [JsonPropertyName("listing")]
@@ -156,6 +162,12 @@ public static class Xivpf
 
         [JsonPropertyName("created_world")]
         public WorldData? CreatedWorld { get; set; }
+
+        [JsonPropertyName("recruiter")]
+        public string? Recruiter { get; set; }
+
+        [JsonPropertyName("home_world")]
+        public WorldData? HomeWorld { get; set; }
     }
 
     private sealed class WorldData

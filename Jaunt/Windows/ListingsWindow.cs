@@ -132,6 +132,7 @@ internal sealed class ListingsWindow : Window
     /// <param name="fetchSources">Fetches each fetched source whose cooldown has passed; called on opening.</param>
     /// <param name="saveCache">Saves the listing cache, after a mark changes.</param>
     /// <param name="region">The worlds the logged-in character can travel to, or null while none is; only listings on them are shown.</param>
+    /// <param name="blacklist">The players blacklisted (<see cref="Blacklist.Players"/>), whose ads and shouts aren't shown.</param>
     /// <param name="openSettings">Opens the Settings window, from the title bar's cog.</param>
     /// <param name="titleFont">The larger font listing titles are drawn in; owned by the caller.</param>
     /// <param name="iconFont">Dalamud's icon font, for the marks; owned by the caller.</param>
@@ -141,7 +142,7 @@ internal sealed class ListingsWindow : Window
     /// <param name="calendar">Adds an opening to the user's calendar, from the detail pane's calendar button.</param>
     public ListingsWindow(
         ListingCache cache, Gazetteer gazetteer, GamePlaces places, Lifestream lifestream, GamePartyFinder partyFinder, HousingMap housingMap, INotificationManager notifications, Configuration configuration, Action fetchSources,
-        Action saveCache, Func<TravelRegion?> region, Action openSettings, HeldFont titleFont, HeldFont iconFont, ImageStore images, ITextureProvider textures,
+        Action saveCache, Func<TravelRegion?> region, Func<IReadOnlySet<string>> blacklist, Action openSettings, HeldFont titleFont, HeldFont iconFont, ImageStore images, ITextureProvider textures,
         Backdrops backdrops, CalendarOpener calendar)
         : base("Jaunt###JauntListings")
     {
@@ -160,7 +161,7 @@ internal sealed class ListingsWindow : Window
         this.notifications = notifications;
         this.configuration = configuration;
         browserList = new BrowserList(
-            cache, gazetteer, places, configuration, region, saveCache, configuration.Save, ShownText.Fold,
+            cache, gazetteer, places, configuration, region, blacklist, saveCache, configuration.Save, ShownText.Fold,
             e => Plugin.Log.Warning(e, "Parsing the cached ads for the first list failed; parsing them as it is worked out"),
             TimeZoneInfo.Local);
         Size = new Vector2(900, 600);
