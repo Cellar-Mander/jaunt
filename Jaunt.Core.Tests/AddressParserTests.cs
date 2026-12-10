@@ -249,7 +249,7 @@ public class AddressParserTests
     [InlineData("Pandemonium qq qq qq qq qq Goblet W5 P3", "Ridill", "Ridill? Goblet 5.3")] // and not trusted away from an address
     public void ANewGazetteerReadsMisspellings(string text, string listedOn, string expected)
     {
-        // revert-check: not revert-sensitive (kills surviving mutants: the shared gazetteer is built before a mutant is switched on)
+        // A new gazetteer, since the shared one is built before a mutant is switched on
         var parser = new AddressParser(new Gazetteer(
             [new GameWorld("Pandaemonium", "Mana", "JP"), new GameWorld("Ridill", "Gaia", "JP"), new GameWorld("Balmung", "Crystal", "NA")],
             [new(District.Goblet, "Goblet")]));
