@@ -116,6 +116,7 @@ public sealed class ImageStore : IDisposable
     private bool saveScheduled;
     private int pending;
     private TaskCompletionSource idle = NewIdle(completed: true);
+    private TaskCompletionSource saved = NewIdle(completed: false);
 
     // Each invite looked up at most once per session, shared by its icon and splash
     private readonly ConcurrentDictionary<string, Task<Lookup<DiscordInvites.Images?>>> invites = new(StringComparer.Ordinal);
@@ -193,6 +194,16 @@ public sealed class ImageStore : IDisposable
 
         queue.Writer.TryWrite(slot);
         return true;
+    }
+
+    /// <summary>Completes when the index is next saved, or fails to save, for tests.</summary>
+    internal Task NextSave
+    {
+        get
+        {
+            lock (gate)
+                return saved.Task;
+        }
     }
 
     /// <summary>Completes once no fetch is waiting or running, for tests.</summary>
@@ -530,6 +541,15 @@ public sealed class ImageStore : IDisposable
             // Stryker disable once String,Statement : the message is for the developer reading the log, not behaviour
             log("Couldn't save the image index; images may be fetched again", e);
         }
+
+        TaskCompletionSource done;
+        lock (gate)
+        {
+            done = saved;
+            saved = NewIdle(completed: false);
+        }
+
+        done.SetResult();
     }
 
     /// <summary>
