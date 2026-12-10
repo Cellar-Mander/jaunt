@@ -178,6 +178,15 @@ public class ListingTagsTests
     [InlineData("Lounge W18 + bar", 0)] // nor after a word that isn't a number
     [InlineData("FESTIVAL Dec 18 + 19, 5 PM ST", 0)] // nor before a number
     [InlineData("Lounge 18 +", 18)]
+    [InlineData("Apricoze Inn Seaside Bistro/Bath Sagitarius/Shiro W11 P38 18-21+ST", 0)] // opening hours in server time
+    [InlineData("Apricoze Inn Seaside Bistro/Bath 18+ Sagitarius/Shiro W11 P38 18-21+ST Come, get cozy to enjoy your evening", 18)] // beside the ad's own age
+    [InlineData("8-21+ST", 0)] // at the very start
+    [InlineData("Alpha Goblet W3-P13-18+ GAMBA", 18)] // a plot and a dash, not hours
+    [InlineData("Alpha Goblet W3-P13-18+ ST 20:00", 18)]
+    [InlineData("Alpha Goblet W3-P13-18+Stage", 18)]
+    [InlineData("Alpha Goblet W3-P13 18+ST 20:00", 18)] // no range
+    [InlineData("Goblet-18+ST", 18)]
+    [InlineData("18+ST", 18)]
     public void AgeWordsGiveTheAge(string text, int age) => Assert.Equal(age, ListingTags.Read(text).MinAge);
 
     [Theory]
