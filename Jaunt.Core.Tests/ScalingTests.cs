@@ -168,16 +168,20 @@ public class ScalingTests
     public void LoadingGrowsInLineWithTheListings(ListingSource source, bool marked)
     {
         // revert-check: not revert-sensitive (guards unchanged code against growing faster; planted faults check it instead)
-        var once = SavedFiles.All(CacheOf(source, marked, Listings));
-        var twice = SavedFiles.All(CacheOf(source, marked, 2 * Listings));
-        Load(twice, 2 * Listings); // first-call setup out of the way
+        // More than the other tests, as copying a listing's reference is little beside reading the listing
+        const int count = 2 * Listings;
+        Load(source, marked, count); // first-call setup out of the way
 
-        AssertGrowsInLine(count => Load(count == Listings ? once : twice, count).Changes);
-        AssertGrowsInLine(count => Load(count == Listings ? once : twice, count).Bytes);
+        var once = Load(source, marked, count);
+        var twice = Load(source, marked, 2 * count);
+
+        AssertInLine(count, once.Changes, twice.Changes);
+        AssertInLine(count, once.Bytes, twice.Bytes);
     }
 
-    private static (long Bytes, long Changes) Load(Dictionary<string, string> files, int count)
+    private static (long Bytes, long Changes) Load(ListingSource source, bool marked, int count)
     {
+        var files = SavedFiles.All(CacheOf(source, marked, count));
         // The least of a few runs, as one now and then also allocates a buffer that is usually reused
         var least = long.MaxValue;
         var changes = 0;
@@ -225,7 +229,7 @@ public class ScalingTests
             if (!marked)
                 continue;
             cache.Find(source, id)!.Favourite = true;
-            var place = cache.Place(new AddressKey("SIREN", District.Empyreum, (i / 60 % 30) + 1, (i % 60) + 1, null, false));
+            var place = cache.Place(new AddressKey("SIREN", i < 1800 ? District.Mist : District.Empyreum, (i / 60 % 30) + 1, (i % 60) + 1, null, false));
             place.Favourite = true;
             place.Websites.Add("example.com");
         }
@@ -237,14 +241,13 @@ public class ScalingTests
     /// Twice the listings take at most 2.5 times the work. That is a little over the 2.2 times of a pass
     /// that sorts them (n log n), which is allowed, and well under the 4 times of one that is quadratic.
     /// </summary>
-    private static void AssertGrowsInLine(Func<int, long> work)
+    private static void AssertInLine(int count, long once, long twice)
     {
-        var once = work(Listings);
-        var twice = work(2 * Listings);
-
-        Assert.True(once >= Listings, $"the work counted should reach every listing, but was {once}");
-        Assert.True(twice * 2 <= once * 5, $"{once} for {Listings} listings, {twice} for twice as many");
+        Assert.True(once >= count, $"the work counted should reach every listing, but was {once}");
+        Assert.True(twice * 2 <= once * 5, $"{once} for {count} listings, {twice} for twice as many");
     }
+
+    private static void AssertGrowsInLine(Func<int, long> work) => AssertInLine(Listings, work(Listings), work(2 * Listings));
 
     private static TheoryData<TFirst, TSecond> Every<TFirst, TSecond>(TFirst[] firsts, TSecond[] seconds)
     {
