@@ -7,6 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- When another test's allocations start a background GC, the runtime counts the unused rest of this
+         thread's allocation buffer (up to 8 KB) as allocated, failing tests that expect 0 bytes (ebd 3f1e3511) -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
