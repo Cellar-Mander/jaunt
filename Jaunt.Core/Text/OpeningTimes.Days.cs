@@ -16,6 +16,13 @@ public static partial class OpeningTimes
         ["sun"] = DayOfWeek.Sunday, ["sunday"] = DayOfWeek.Sunday,
     };
 
+    // Words naming a district, after which a/b is a ward and plot ("Mist 3/31", "Shiro-9/24"), not a date.
+    // "Em" is left out: it is also 'em.
+    private static readonly HashSet<string> DistrictWords = new(
+        Enum.GetNames<District>().Concat(CommunityAliases.Districts.Select(d => d.Value.Split(' ')[^1]))
+            .Where(w => w.Length >= 2 && w != "Em"),
+        StringComparer.OrdinalIgnoreCase);
+
     private const string JapaneseWeekdays = "日月火水木金土"; // in DayOfWeek order
 
     private static readonly string[] Months =
@@ -135,7 +142,7 @@ public static partial class OpeningTimes
 
     /// <summary>
     /// a/b or a.b at <paramref name="i"/>, standing on its own: not part of a run such as W2/30,
-    /// 2.3.4.6 or 80s/90s/00. A dotted date needs a two-digit second number or a dot after it
+    /// 2.3.4.6 or 80s/90s/00, nor a ward and plot after a district (Mist 3/31). A dotted date needs a two-digit second number or a dot after it
     /// (07.11, 7.11.), so map coordinates like (13.8,11.4) aren't dates.
     /// </summary>
     private static DateOnly? NumberedDateAt(List<Token> tokens, int i, DateOnly seen)
@@ -144,7 +151,7 @@ public static partial class OpeningTimes
         var sep = At(tokens, i + 1);
         var b = At(tokens, i + 2);
         if (JoinedToPrevious(tokens, i) || !(IsSymbol(sep, '/') || IsSymbol(sep, '.')) || !Adjacent(a, sep.Value)
-            || b is not { Kind: Kind.Number } || !Adjacent(sep.Value, b.Value))
+            || b is not { Kind: Kind.Number } || !Adjacent(sep.Value, b.Value) || AfterDistrict(tokens, i, b.Value))
         {
             return null;
         }
@@ -174,6 +181,24 @@ public static partial class OpeningTimes
         }
 
         return NumberedDate(int.Parse(a.Text, CultureInfo.InvariantCulture), int.Parse(second.Text, CultureInfo.InvariantCulture), seen);
+    }
+
+    /// <summary>
+    /// Whether a/b at <paramref name="i"/> is a ward (1-30) and plot (1-60) with a district's name just before
+    /// it and only "-", "|", ".", "," or ":" between, as the address parser reads it.
+    /// </summary>
+    private static bool AfterDistrict(List<Token> tokens, int i, Token b)
+    {
+        // b needs no range check: outside 1-60 it is no day or month either
+        if (tokens[i].Text.Length > 2 || b.Text.Length > 2 || int.Parse(tokens[i].Text, CultureInfo.InvariantCulture) is < 1 or > 30)
+            return false;
+        var j = i;
+        do
+        {
+            j--;
+        }
+        while (At(tokens, j) is { Kind: Kind.Symbol, Text: "-" or "|" or "." or "," or ":" });
+        return IsWordIn(At(tokens, j), DistrictWords);
     }
 
     private static int? Month(string word)

@@ -179,8 +179,8 @@ public static class ListingTags
     private static readonly List<(string Keyword, Interests Interests)> Substrings = [];
 
     // Words saying the listing is age-restricted, with the age. Japanese ones are matched as substrings.
-    // Words starting "18+" or "21+" ("18+only") count too.
-    private static readonly Dictionary<string, int> AgeWords = new(StringComparer.Ordinal) { ["+18"] = 18, ["+21"] = 21, ["r18"] = 18, ["r18+"] = 18 };
+    // Words ending "18+" or "21+" count too (EndsWithAge).
+    private static readonly Dictionary<string, int> AgeWords = new(StringComparer.Ordinal) { ["+18"] = 18, ["+21"] = 21, ["r18"] = 18 };
     private static readonly string[] AgePhrases = ["r 18", "adults only", "adult only"];
     private static readonly string[] AgeSubstrings = ["18禁", "成人向け"];
 
@@ -326,9 +326,9 @@ public static class ListingTags
                 sfw = true;
             if (AgeWords.TryGetValue(word, out var wordAge))
                 age = Math.Max(age, wordAge);
-            else if (word.StartsWith("21+", StringComparison.Ordinal))
+            else if (EndsWithAge(word, "21+"))
                 age = 21;
-            else if (word.StartsWith("18+", StringComparison.Ordinal))
+            else if (EndsWithAge(word, "18+"))
                 age = Math.Max(age, 18);
 
             if (word is "club" or "clubs")
@@ -375,6 +375,13 @@ public static class ListingTags
         return new TextSignals(interests, nsfw ? true : sfw ? false : null, age);
     }
 
+    /// <summary>
+    /// Whether a word ends in an age such as "18+" not run on from another digit: "18+", "Plot13/18+" and
+    /// "Funk18+" do, "118+" doesn't. Words end after a "+" (<see cref="Split"/>), so "18+ONLY" is "18+".
+    /// </summary>
+    private static bool EndsWithAge(string word, string age) =>
+        word.EndsWith(age, StringComparison.Ordinal) && (word.Length == age.Length || !char.IsAsciiDigit(word[^(age.Length + 1)]));
+
     /// <summary>The interests of one word, as a whole or without a final "s".</summary>
     private static Interests Lookup(string word)
     {
@@ -401,7 +408,8 @@ public static class ListingTags
 
     /// <summary>
     /// The text's words: runs of letters and digits, with "/" between digits ("24/7", "50/50") and "+"
-    /// next to one ("18+", "+18") kept, so "bar/club" and links ("twitch.tv/name") split into words.
+    /// next to one ("18+", "+18", and "18 +" with spaces) kept, so "bar/club" and links ("twitch.tv/name")
+    /// split into words.
     /// </summary>
     internal static List<string> Split(string text)
     {
@@ -409,6 +417,13 @@ public static class ListingTags
         var start = -1;
         for (var i = 0; i <= text.Length; i++)
         {
+            // A "+" inside a word ends it, so "18+NSFW" is "18+" and "nsfw"
+            if (start >= 0 && i - 1 > start && text[i - 1] == '+')
+            {
+                words.Add(text[start..i]);
+                start = -1;
+            }
+
             if (i < text.Length && InWord(text, i))
             {
                 if (start < 0)
@@ -421,9 +436,27 @@ public static class ListingTags
                 words.Add(text[start..i]);
                 start = -1;
             }
+            else if (i < text.Length && text[i] == '+' && SpacedPlus(text, i, words))
+            {
+                // "18 +": the plus goes with the age before it
+                words[^1] += "+";
+            }
         }
 
         return words;
+    }
+
+    /// <summary>
+    /// Whether the "+" at <paramref name="i"/> follows the last word, all digits, after only spaces, and
+    /// no number follows it: "Dec 18 + 19" adds two dates.
+    /// </summary>
+    /// <remarks>Without spaces the character before is no digit either, or the "+" would be part of a word.</remarks>
+    private static bool SpacedPlus(string text, int i, List<string> words)
+    {
+        var before = text.AsSpan(0, i).TrimEnd(' ');
+        var after = text.AsSpan(i + 1).TrimStart(' ');
+        return before.Length > 0 && char.IsAsciiDigit(before[^1]) && words[^1].All(char.IsAsciiDigit)
+            && !(after.Length > 0 && char.IsAsciiDigit(after[0]));
     }
 
     private static bool InWord(string text, int i)

@@ -29,6 +29,20 @@ internal static class CommunityAliases
         ("Exl", "Excalibur"), ("Gobby", "Goblin"),
     ];
 
+    /// <summary>
+    /// Abbreviations and misspellings seen in ads, some of them also words or venue names ("Pandemonium"),
+    /// so they name their world only in the listing world's region.
+    /// </summary>
+    public static readonly (string Name, string World)[] RegionalWorlds =
+    [
+        ("Excl", "Excalibur"), ("Crl", "Coeurl"), ("Middy", "Midgardsormr"),
+        ("Matues", "Mateus"), ("Mateaus", "Mateus"), ("Cu Chu", "Cuchulainn"), ("Cuchi", "Cuchulainn"),
+        ("Cucho", "Cuchulainn"), ("Cucu", "Cuchulainn"), ("Cuchuliann", "Cuchulainn"), ("Saggi", "Sagittarius"),
+        ("Saggitarius", "Sagittarius"), ("Sagitarius", "Sagittarius"), ("Omgea", "Omega"), ("Spriggin", "Spriggan"),
+        ("Louisois", "Louisoix"), ("Phx", "Phoenix"), ("Zodik", "Zodiark"), ("Sepirot", "Sephirot"), ("Atoms", "Atomos"),
+        ("Ruda", "Garuda"), ("Alx", "Alexander"), ("Pandemonium", "Pandaemonium"),
+    ];
+
     /// <summary>The Japanese names in <see cref="Worlds"/> that are full names rather than abbreviations.</summary>
     public static readonly HashSet<string> FullJapaneseNames =
     [
