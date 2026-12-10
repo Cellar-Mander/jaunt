@@ -408,8 +408,8 @@ public static class ListingTags
 
     /// <summary>
     /// The text's words: runs of letters and digits, with "/" between digits ("24/7", "50/50") and "+"
-    /// next to one ("18+", "+18", and "18 +" with spaces) kept, so "bar/club" and links ("twitch.tv/name")
-    /// split into words.
+    /// next to one ("18+", "+18", and "18 +" with spaces, but not "18-21+ST") kept, so "bar/club" and
+    /// links ("twitch.tv/name") split into words.
     /// </summary>
     internal static List<string> Split(string text)
     {
@@ -469,10 +469,19 @@ public static class ListingTags
         return c switch
         {
             '/' => before && after,
-            '+' => before || after,
+            '+' => (before || after) && !EndsTimeRange(text, i),
             _ => false,
         };
     }
+
+    /// <summary>
+    /// Whether the "+" at <paramref name="i"/> ends opening hours in server time ("18-21+ST"), so the number
+    /// before it is no age. Both the range and the "ST" are needed: "P13-18+" is a plot and an age.
+    /// </summary>
+    private static bool EndsTimeRange(string text, int i) =>
+        i >= 4 && text[i - 3] == '-' && char.IsAsciiDigit(text[i - 4])
+        && text.AsSpan(i + 1).StartsWith("st", StringComparison.Ordinal)
+        && (i + 3 == text.Length || !char.IsLetterOrDigit(text[i + 3]));
 
     private static bool Follows(List<string> words, int start, string[] rest)
     {
