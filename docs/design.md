@@ -573,10 +573,10 @@ again.
   FFXIV RP Event Calendar events are always Roleplay.
 - **SFW or NSFW**: the browser's safety filter is SFW only. A listing that marks itself neither
   SFW nor NSFW but has an age restriction or, in an ad or shout, an adult term counts as NSFW. An
-  explicit word in the text means the word `NSFW` (NSFW, even if it also says SFW) or `SFW`; an age restriction is `18+`, `21+`, `+18`,
-  `R18`, `R-18`, "adults only", 18禁 or 成人向け, also at the end of a word (`RP18+`, `Plot13/18+`), not a
-  bare number ("W18"), one run on from a digit (`118+`) or the end of opening hours in server time
-  (`18-21+ST`). Per source:
+  explicit word in the text means the word `NSFW` (NSFW, even if it also says SFW) or `SFW`; an age
+  restriction is `18+`, `21+`, `+18`, `R18`, `R-18`, "adults only", 18禁 or 成人向け, also at the end of
+  a word (`RP18+`, `Plot13/18+`), not a bare number ("W18"), one run on from a digit (`118+`) or the
+  end of opening hours in server time (`18-21+ST`). Per source:
   - FFXIV Venues: its `sfw` field decides; a venue cached before it was kept counts as SFW until
     the next fetch.
   - Partake: an explicit word in the title wins; otherwise `ageRating` `ADULT` (any case) is NSFW,

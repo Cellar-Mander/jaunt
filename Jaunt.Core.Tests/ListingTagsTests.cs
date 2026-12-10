@@ -241,6 +241,7 @@ public class ListingTagsTests
     [InlineData("RP FC - Looking for sexy Casino Bunnies for escort, courtesan and dancer roles at Lucky Sevens!")]
     [InlineData("The Drop Zone is looking for new staff members Security/Barender/Gambler/Escort Dm me")]
     [InlineData("RP FC - Recruiting new Casino Bunnies for escorts, dancers")]
+    [InlineData("RP FC - Looking for sexy Casino Bunnies for courtesan and dancer roles at Lucky Sevens!")]
     [InlineData("Lewd Night CLUB PULSE Live DJ's 6p-1a ET Bar BJ DRT Giveaways Diabolos.Mist.W26.P45")]
     [InlineData("VOIDSENT @10pm EST Lingerie Party | 20M Glam | Gamba | Diabolos/Mist/W9/P32")]
     [InlineData("CREAM HO HO HOLIDAY PARTY! Sat 8PM-2AM EST | 300M DRT! 200M Strip DRT! discord.gg/creamffxiv")]
