@@ -20,7 +20,7 @@ public static partial class OpeningTimes
     // "Em" is left out: it is also 'em.
     private static readonly HashSet<string> DistrictWords = new(
         Enum.GetNames<District>().Concat(CommunityAliases.Districts.Select(d => d.Value.Split(' ')[^1]))
-            .Where(w => w.Length >= 2 && w != "Em" && w.All(char.IsAsciiLetter)),
+            .Where(w => w.Length >= 2 && w != "Em"),
         StringComparer.OrdinalIgnoreCase);
 
     private const string JapaneseWeekdays = "日月火水木金土"; // in DayOfWeek order
@@ -192,11 +192,13 @@ public static partial class OpeningTimes
         // b needs no range check: outside 1-60 it is no day or month either
         if (tokens[i].Text.Length > 2 || b.Text.Length > 2 || int.Parse(tokens[i].Text, CultureInfo.InvariantCulture) is < 1 or > 30)
             return false;
-        var j = i - 1;
-        // Stryker disable once Equality : stopping at 0 instead leaves j on a symbol, which is no word, the same as running past it
-        while (j >= 0 && tokens[j].Kind == Kind.Symbol && tokens[j].Text[0] is '-' or '|' or '.' or ',' or ':')
+        var j = i;
+        do
+        {
             j--;
-        return j >= 0 && tokens[j].Kind == Kind.Word && DistrictWords.Contains(tokens[j].Text);
+        }
+        while (At(tokens, j) is { Kind: Kind.Symbol, Text: "-" or "|" or "." or "," or ":" });
+        return IsWordIn(At(tokens, j), DistrictWords);
     }
 
     private static int? Month(string word)

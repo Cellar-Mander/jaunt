@@ -453,15 +453,10 @@ public static class ListingTags
     /// <remarks>Without spaces the character before is no digit either, or the "+" would be part of a word.</remarks>
     private static bool SpacedPlus(string text, int i, List<string> words)
     {
-        var j = i - 1;
-        // Stryker disable once Equality : stopping at 0 instead leaves j on a space, which is no digit, the same as running past it
-        while (j >= 0 && text[j] == ' ')
-            j--;
-        var k = i + 1;
-        while (k < text.Length && text[k] == ' ')
-            k++;
-        return j >= 0 && char.IsAsciiDigit(text[j]) && words[^1].All(char.IsAsciiDigit)
-            && !(k < text.Length && char.IsAsciiDigit(text[k]));
+        var before = text.AsSpan(0, i).TrimEnd(' ');
+        var after = text.AsSpan(i + 1).TrimStart(' ');
+        return before.Length > 0 && char.IsAsciiDigit(before[^1]) && words[^1].All(char.IsAsciiDigit)
+            && !(after.Length > 0 && char.IsAsciiDigit(after[0]));
     }
 
     private static bool InWord(string text, int i)

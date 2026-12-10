@@ -48,6 +48,7 @@ public class OpeningTimesDayTests
     [InlineData("Twin Goblet: 3/3", "")]
     [InlineData("Twin Lavender Beds 3/3", "")]
     [InlineData("Party 3/3", "2027-03-03")] // after another word, a date
+    [InlineData("- 3/3", "2027-03-03")] // nothing but a separator before it
     [InlineData("Party at Mist, 8pm 3/3", "2027-03-03 20:00-")]
     [InlineData("NYE party Goblet 31/12", "2026-12-31")] // no ward 31, so a date
     [InlineData("Goblet 12/0", "")]
