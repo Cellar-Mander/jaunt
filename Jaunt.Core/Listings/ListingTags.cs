@@ -184,6 +184,16 @@ public static class ListingTags
     private static readonly string[] AgePhrases = ["r 18", "adults only", "adult only"];
     private static readonly string[] AgeSubstrings = ["18禁", "成人向け"];
 
+    // Words and phrases only adult venues use in the ads they were checked against, as whole words: "court" alone
+    // names places ("Fawn Court") and "strips" are food, so neither is here. A word ending "nsfw" counts too.
+    private static readonly HashSet<string> AdultWords = new(StringComparer.Ordinal)
+    {
+        "courts", "courtesan", "courtesans", "escort", "escorts", "lewd", "lingerie", "redlight", "strip",
+    };
+
+    private static readonly string[][] AdultPhrases =
+        [["red", "light"], ["adult", "venue"], ["adult", "lounge"], ["adult", "entertainment"], ["sub", "dom"]];
+
     static ListingTags()
     {
         foreach (var (keyword, interests) in Keywords)
@@ -241,7 +251,7 @@ public static class ListingTags
             default:
                 {
                     var text = Read(listing.Normalised);
-                    return new Tagging(text.Interests, text.Nsfw ?? text.AgeRestricted);
+                    return new Tagging(text.Interests, text.Nsfw ?? (text.AgeRestricted || text.Adult));
                 }
         }
     }
@@ -300,13 +310,14 @@ public static class ListingTags
     /// <summary>What a text says.</summary>
     /// <param name="Nsfw">True when it says NSFW, false when it says SFW and not NSFW, null when it says neither.</param>
     /// <param name="MinAge">The age restriction it gives ("18+", "R18", "18禁" are 18; "21+" is 21), the highest if several; 0 if none.</param>
-    internal readonly record struct TextSignals(Interests Interests, bool? Nsfw, int MinAge)
+    /// <param name="Adult">Whether it names something adult venues offer ("courts", "strip DRT").</param>
+    internal readonly record struct TextSignals(Interests Interests, bool? Nsfw, int MinAge, bool Adult)
     {
         /// <summary>Whether it gives an age restriction.</summary>
         public bool AgeRestricted => MinAge > 0;
     }
 
-    /// <summary>Reads a listing's text, Party Finder glyphs included, for keywords and SFW, NSFW and age words.</summary>
+    /// <summary>Reads a listing's text, Party Finder glyphs included, for keywords and SFW, NSFW, age and adult words.</summary>
     internal static TextSignals Read(string raw) => Read(PartyFinderText.Normalise(raw));
 
     /// <summary>As <see cref="Read(string)"/>, from text already normalised (<see cref="PartyFinderText.Normalise(string)"/>).</summary>
@@ -315,7 +326,7 @@ public static class ListingTags
         var text = normalised.Text.ToLowerInvariant();
         var words = Split(text);
         var interests = Interests.None;
-        bool sfw = false, nsfw = false, club = false, otherClub = false;
+        bool sfw = false, nsfw = false, adult = false, club = false, otherClub = false;
         var age = 0;
         for (var i = 0; i < words.Count; i++)
         {
@@ -324,6 +335,8 @@ public static class ListingTags
                 nsfw = true;
             else if (word == "sfw")
                 sfw = true;
+            else if (AdultWords.Contains(word) || word.EndsWith("nsfw", StringComparison.Ordinal))
+                adult = true;
             if (AgeWords.TryGetValue(word, out var wordAge))
                 age = Math.Max(age, wordAge);
             else if (EndsWithAge(word, "21+"))
@@ -361,6 +374,9 @@ public static class ListingTags
                 age = Math.Max(age, 18);
         }
 
+        foreach (var phrase in AdultPhrases)
+            adult |= HasPhrase(words, phrase);
+
         foreach (var keyword in AgeSubstrings)
         {
             if (text.Contains(keyword, StringComparison.Ordinal))
@@ -372,7 +388,7 @@ public static class ListingTags
                 interests |= keywordInterests;
         }
 
-        return new TextSignals(interests, nsfw ? true : sfw ? false : null, age);
+        return new TextSignals(interests, nsfw ? true : sfw ? false : null, age, adult);
     }
 
     /// <summary>
