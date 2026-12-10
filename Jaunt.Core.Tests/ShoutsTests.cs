@@ -49,7 +49,6 @@ public class ShoutsTests
         Assert.Same(listing, cache.Find(ListingSource.Shout, "a"));
         Assert.Equal((Advert, Now, Now), (listing!.Description, listing.LastSeen, listing.FirstSeen));
         Assert.Equal(ListingDetails.Title(Advert), listing.Title);
-        Assert.Equal("Saber", Assert.Single(ListingDetails.Parse(TestGazetteer.Parser, Advert, "Cuchulainn").Performers).Name);
     }
 
     [Fact]

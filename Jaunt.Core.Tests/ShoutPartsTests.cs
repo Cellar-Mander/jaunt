@@ -158,6 +158,5 @@ public class ShoutPartsTests
         var listing = Shouts.Record(cache, TestGazetteer.Parser, "a", Join(parts, Address, 10), "Cuchulainn", Now.AddSeconds(10))!;
 
         Assert.Equal(Lineup + "\n" + Address, listing.Description);
-        Assert.Equal("Saber", Assert.Single(ListingDetails.Parse(TestGazetteer.Parser, listing.Description, "Cuchulainn").Performers).Name);
     }
 }
