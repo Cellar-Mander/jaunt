@@ -72,6 +72,19 @@ public partial class BrowserListTests
     }
 
     [Fact]
+    public void KeepsTheSelectionOfAListingMergedIntoAnEntry()
+    {
+        Ad("a", TavernAd);
+        Ad("b", TavernAd, source: ListingSource.Shout);
+
+        foreach (var key in new[] { (ListingSource.InGamePartyFinder, "a"), (ListingSource.Shout, "b") })
+        {
+            (configuration.SelectedSource, configuration.SelectedId) = key;
+            Assert.Equal(key, Refreshed(List()).SelectedKey);
+        }
+    }
+
+    [Fact]
     public void ForgetsASelectionInTheRegionThatNoLongerLists()
     {
         Ad("no-address", "Tavern night come by, all welcome");
@@ -98,6 +111,7 @@ public partial class BrowserListTests
         Assert.False(list.Built);
         WarmUp(list);
         list.Refresh(Now);
+        Assert.True(list.Warmed);
 
         regions.Pick(Of("Moogle"));
         Assert.False(list.Warmed);
@@ -110,6 +124,7 @@ public partial class BrowserListTests
         // Listings fetched meanwhile aren't parsed, so going back warms again
         regions.Reset();
         Assert.False(list.Warmed);
+        Assert.Equal(0, parseFailures);
     }
 
     [Fact]

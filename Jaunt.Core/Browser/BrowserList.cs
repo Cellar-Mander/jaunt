@@ -798,8 +798,8 @@ public sealed class BrowserList
     private FfxivVenues.Shown ShownVenue(CachedListing listing)
     {
         // Recording a fetch assigns new name and field objects, so a reference check finds every change
-        if (!shownVenues.TryGetValue(listing.Id, out var venue)
-            || !ReferenceEquals(venue.Name, listing.Title) || !ReferenceEquals(venue.Fields, listing.Venue))
+        var venue = shownVenues.GetValueOrDefault(listing.Id);
+        if (!ReferenceEquals(venue.Name, listing.Title) || !ReferenceEquals(venue.Fields, listing.Venue))
         {
             venue = (listing.Title, listing.Venue, FfxivVenues.Show(listing, gazetteer));
             shownVenues[listing.Id] = venue;

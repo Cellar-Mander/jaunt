@@ -56,6 +56,15 @@ public class TravelRegionTests
         Assert.Null(TestGazetteer.Instance.TravelRegion(world));
 
     [Fact]
+    public void ARegionHasOnlyItsOwnWorldsAndDataCentres()
+    {
+        var region = new TravelRegion("X", [new("A", "First", "X"), new("B", "Second", "Y")]);
+
+        Assert.Equal((true, false), (region.IncludesWorld("A"), region.IncludesWorld("B")));
+        Assert.Equal(["First"], region.DataCentres);
+    }
+
+    [Fact]
     public void WorldsInOneRegionShareItsObject()
     {
         Assert.Same(TestGazetteer.Instance.TravelRegion("Siren"), TestGazetteer.Instance.TravelRegion("Goblin"));

@@ -55,7 +55,6 @@ public static class PartyFinderAds
     {
         if (listing.Source is not (ListingSource.InGamePartyFinder or ListingSource.Xivpf))
             return null;
-        var at = listing.Id.IndexOf('@', StringComparison.Ordinal);
-        return ulong.TryParse(at < 0 ? listing.Id : listing.Id.AsSpan(0, at), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+        return ulong.TryParse(listing.Id.Split('@')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
     }
 }

@@ -19,6 +19,7 @@ public partial class BrowserListTests
     private readonly Blacklist blacklist = new();
     private int cacheSaves;
     private int configurationSaves;
+    private int parseFailures;
 
     private sealed class TestConfiguration : ConfigurationBase;
 
@@ -26,7 +27,7 @@ public partial class BrowserListTests
 
     private BrowserList List() => new(
         cache, TestGazetteer.Instance, TestGamePlaces.Create(), configuration, regions,
-        () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => { }, TimeZoneInfo.Utc);
+        () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => parseFailures++, TimeZoneInfo.Utc);
 
     private static BrowserList Refreshed(BrowserList list)
     {
