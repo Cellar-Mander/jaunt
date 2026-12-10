@@ -453,6 +453,7 @@ public class ListingTagsTests
     [InlineData("A neutral-grounds criminal club for all walks of life.")]
     [InlineData("This isn’t a club.\nIt isn’t a bath house.\nIt isn’t another café with a bard in the corner playing soft music.")]
     [InlineData("It is not a club")]
+    [InlineData("It is not an art gallery")]
     [InlineData("Managed by the Miqo'te Bard, the Rest seeks to be a home")]
     [InlineData("Music dances in these rafters, rattles the very bones of the foundation.")]
     [InlineData("these stones might be haunted and there is no bard to be seen.")]
@@ -502,6 +503,7 @@ public class ListingTagsTests
             ListingTags.Combine([
                 new Tagging(Interests.Roleplay | Interests.Bars | Interests.Spa, false, Interests.Bars | Interests.Spa),
                 new Tagging(Interests.Bars, false),
+                new Tagging(Interests.Bars, false), // and a second naming it changes nothing
             ]));
 
     [Theory]

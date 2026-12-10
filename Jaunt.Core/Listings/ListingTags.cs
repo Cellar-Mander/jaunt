@@ -257,7 +257,7 @@ public static class ListingTags
                     var text = Read(name);
                     var adultsOnly = string.Equals(rating, "Adults Only", StringComparison.OrdinalIgnoreCase);
                     var named = Interests.Roleplay | text.Interests;
-                    var described = InterestsOfDescription(listing.About?.Text ?? "") & ~named;
+                    var described = listing.About is { } about ? InterestsOfDescription(about.Text) & ~named : Interests.None;
                     return new Tagging(named | described, text.Nsfw ?? adultsOnly, described);
                 }
 
@@ -344,7 +344,7 @@ public static class ListingTags
             var words = Split(clause);
             for (var i = 0; i < words.Count; i++)
             {
-                var before = i > 0 ? words[i - 1].ToLowerInvariant() : "";
+                var before = i > 0 ? words[i - 1].ToLowerInvariant() : null;
                 var word = words[i].ToLowerInvariant();
                 // The "t" is that of "isn't" or "aren't"
                 if ((before is "not" or "t" && word is "a" or "an" or "another")
