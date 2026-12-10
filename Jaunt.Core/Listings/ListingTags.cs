@@ -364,7 +364,7 @@ public static class ListingTags
             }
         }
 
-        if (club && !otherClub)
+        if ((club && !otherClub) || HasRunOnDj(normalised.Text))
             interests |= Interests.Clubs;
 
         // Each of these means 18
@@ -390,6 +390,42 @@ public static class ListingTags
 
         return new TextSignals(interests, nsfw ? true : sfw ? false : null, age, adult);
     }
+
+    /// <summary>
+    /// Whether a word starts with "DJ" or ends with "DJ" or "DJs", told from the rest of the word by a digit or by
+    /// its capitals: "DJSeikat", "4DJs" and "SyncDJs" do; "Djinn", "DJINN" and "adjacent" don't. Takes the text as
+    /// written, not lower-cased.
+    /// </summary>
+    /// <remarks>"DJ" in the middle of a word doesn't count: in the captured ads that is a Discord invite's code.</remarks>
+    private static bool HasRunOnDj(string text)
+    {
+        for (var i = 0; (i = text.IndexOf("dj", i, StringComparison.OrdinalIgnoreCase)) >= 0; i += 2)
+        {
+            var end = i + 2;
+            var plural = end < text.Length && text[end] is 's' or 'S' ? end + 1 : end;
+            if ((IsWordEdge(text, i) && IsPartEdge(text, end)) || (IsPartEdge(text, i) && IsWordEdge(text, plural)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the text's start or end, or a character that is no letter or digit, is on either side of <paramref name="i"/>.</summary>
+    private static bool IsWordEdge(string text, int i) =>
+        i == 0 || i == text.Length || !char.IsLetterOrDigit(text[i - 1]) || !char.IsLetterOrDigit(text[i]);
+
+    /// <summary>
+    /// Whether a new part of a word starts at <paramref name="i"/>: at the word's edge, beside a digit or a letter
+    /// without case (Japanese), or at a capital that follows a small letter or is followed by one ("DJ|Seikat").
+    /// </summary>
+    private static bool IsPartEdge(string text, int i)
+    {
+        if (IsWordEdge(text, i) || !HasCase(text[i - 1]) || !HasCase(text[i]))
+            return true;
+        return char.IsUpper(text[i]) && (char.IsLower(text[i - 1]) || (i + 1 < text.Length && char.IsLower(text[i + 1])));
+    }
+
+    private static bool HasCase(char c) => char.IsUpper(c) || char.IsLower(c);
 
     /// <summary>
     /// Whether a word ends in an age such as "18+" not run on from another digit: "18+", "Plot13/18+" and
