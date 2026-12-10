@@ -638,8 +638,10 @@ right, under a line of search and filters.
   - The address is the first one a listing gives: world (case ignored), district, ward, and plot or
     apartment (with whether it is in the subdivision), or neither for one naming only the ward. A room
     is left out. One with no world or no district never merges.
-  - Two openings overlap when each starts before the other ends; an opening with no end counts as the
-    moment it starts, and one with no start as starting now. A 24/7 listing overlaps every opening.
+  - Two openings overlap when each starts before the other ends; an opening with a start but no end
+    counts as lasting 3 hours, as "Open now" assumes when sorting, so an ad that opened at 9pm with
+    no closing time matches an "open now" ad at its address until midnight. One with no start counts
+    as starting now, and one with neither start nor end as the moment now. A 24/7 listing overlaps every opening.
     Listings merge when any pair of their listed openings overlap, and merging chains: if A overlaps B
     and B overlaps C, all three are one entry. The same address at times that don't overlap stays
     separate.

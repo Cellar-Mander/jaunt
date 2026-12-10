@@ -31,7 +31,10 @@ public sealed record DayGroup<T>(DayGroupKind Kind, DateOnly Date, IReadOnlyList
 /// </summary>
 public static class DayGroups
 {
-    /// <summary>How long "Open now" assumes an opening with no closing time lasts, for sorting only.</summary>
+    /// <summary>
+    /// How long an opening with a start but no closing time is assumed to last, for sorting "Open now"
+    /// and for matching duplicates (<see cref="Duplicates.Merge"/>) only.
+    /// </summary>
     public static readonly TimeSpan AssumedLength = TimeSpan.FromHours(3);
 
     public static IReadOnlyList<DayGroup<T>> Group<T>(IEnumerable<BrowserEntry<T>> entries, DateTimeOffset now, TimeZoneInfo zone)
