@@ -349,11 +349,12 @@ internal sealed class ListingsWindow : Window
     private bool DrawRegionButtons()
     {
         var current = regions.Current;
+        var home = regions.Home;
         var changed = false;
         for (var i = 0; i < regions.Regions.Count; i++)
         {
-            var (region, label) = regions.Regions[i];
-            if (!ImGui.RadioButton(label, ReferenceEquals(region, current)) || ReferenceEquals(region, current))
+            var (region, label, homeLabel) = regions.Regions[i];
+            if (!ImGui.RadioButton(ReferenceEquals(region, home) ? homeLabel : label, ReferenceEquals(region, current)) || ReferenceEquals(region, current))
                 continue;
             // Not saved: it lasts until logout
             regions.Pick(region);

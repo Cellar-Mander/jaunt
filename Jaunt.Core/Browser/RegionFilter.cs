@@ -16,11 +16,18 @@ public sealed class RegionFilter
     public RegionFilter(Gazetteer gazetteer, Func<TravelRegion?> home)
     {
         this.home = home;
-        Regions = [.. gazetteer.Regions.Select(r => (r, LabelOf(r))).OrderBy(r => r.Item2, StringComparer.Ordinal)];
+        // The game's data still has worlds of a region no longer in use (the NA Cloud DC). With no region
+        // it knows, as on another publisher's servers, it lists them all
+        var known = gazetteer.Regions.Where(r => KindOf(r) is not null).ToList();
+        Regions =
+        [
+            .. (known.Count > 0 ? known : gazetteer.Regions).Select(r => (r, LabelOf(r))).OrderBy(r => r.Item2, StringComparer.Ordinal)
+                .Select(r => (r.r, r.Item2, $"{r.Item2} (home)")),
+        ];
     }
 
-    /// <summary>Every region with its label, in the order the menu lists them.</summary>
-    public IReadOnlyList<(TravelRegion Region, string Label)> Regions { get; }
+    /// <summary>Every region in use with its label, and its label as the character's own, in the order the menu lists them.</summary>
+    public IReadOnlyList<(TravelRegion Region, string Label, string HomeLabel)> Regions { get; }
 
     /// <summary>The logged-in character's home region, or null while none is logged in.</summary>
     public TravelRegion? Home => home();

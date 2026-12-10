@@ -270,7 +270,7 @@ Checks the region chip and what is fetched for it; the matching and picking rule
 1. **Not logged in**: at the title screen with `/jaunt` open, the window says "Log in to a character to
    see its region's venues." and `/xllog` shows no fetch.
 2. **Default**: logged in, the chip before Tags names your home world's region, unlit, and every row's
-   world is in it.
+   world is in it. Its menu lists Europe, Japan, North America and Oceania, with "(home)" after yours.
 3. **Another region**: pick another from the chip. It lights, only that region's listings show, without
    a stutter, and `/xllog` shows one FFXIV Venues fetch for it and none from the other sources. Picking
    your own again unlights the chip and shows your list; picking the other once more fetches nothing.

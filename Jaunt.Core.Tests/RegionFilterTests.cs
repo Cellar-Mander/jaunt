@@ -20,7 +20,10 @@ public class RegionFilterTests
     [Fact]
     public void ListsEveryRegionByName() =>
         Assert.Equal(
-            [(Europe, "Europe"), (Japan, "Japan"), (NorthAmerica, "North America"), (Oceania, "Oceania")],
+            [
+                (Europe, "Europe", "Europe (home)"), (Japan, "Japan", "Japan (home)"),
+                (NorthAmerica, "North America", "North America (home)"), (Oceania, "Oceania", "Oceania (home)"),
+            ],
             regions.Regions);
 
     [Fact]
@@ -67,6 +70,14 @@ public class RegionFilterTests
     }
 
     [Fact]
+    public void LeavesOutARegionNoLongerInUse()
+    {
+        var gazetteer = new Gazetteer([new("Cloudtest01", "NA Cloud DC (Beta)", "7"), new("Siren", "Aether", "2")], []);
+
+        Assert.Equal("North America", Assert.Single(new RegionFilter(gazetteer, () => null).Regions).Label);
+    }
+
+    [Fact]
     public void ARegionItDoesNotKnowGoesByItsDataCentres()
     {
         var gazetteer = new Gazetteer([new("A", "Second", "X"), new("B", "First", "X")], []);
@@ -85,9 +96,9 @@ public class RegionFilterTests
             (Oceania, Oceania),
         ];
 
-        foreach (var (from, _) in regions.Regions)
+        foreach (var (from, _, _) in regions.Regions)
         {
-            foreach (var (to, _) in regions.Regions)
+            foreach (var (to, _, _) in regions.Regions)
                 Assert.Equal(allowed.Contains((from, to)), RegionFilter.CanTravel(from, to));
         }
 

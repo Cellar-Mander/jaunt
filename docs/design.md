@@ -833,7 +833,7 @@ right, under a line of search and filters.
   the player picks another; then that one until they log out (Data Centre Travel included), reload the
   plugin or close the game. It is never saved. The chip, with a downward caret, names the region listed
   and is lit while that isn't the character's own; its menu has a radio button per region, by name
-  (Europe, Japan, North America, Oceania), and closes on a pick. The single-column Filters menu has the same buttons, and
+  (Europe, Japan, North America, Oceania), the character's own marked "(home)", and closes on a pick. The single-column Filters menu has the same buttons, and
   counts a region other than the character's as a filter that is on.
   - A listing is in a region (`TravelRegion.Includes`) by the world it is listed on, or for a Partake
     event that world or its data centre; an FFXIV Venues venue by its address's world as shown,
