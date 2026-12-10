@@ -105,7 +105,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
             return WardFirst(i) ?? PlotFirst(i);
         }
 
-        /// <summary>"Mist 8-32", "ゴブ第23区32番地", "エンピ2区52号室", "Gob28 P5", "ミスト20-アパ51".</summary>
+        /// <summary>"Mist 8-32", "Mist 29/45", "Goblet | 17 | 43", "ゴブ第23区32番地", "エンピ2区52号室", "Gob28 P5", "ミスト20-アパ51".</summary>
         private Core? DistrictLed(int i, int length, District district)
         {
             var core = new Core { Start = i, District = district };
@@ -132,7 +132,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 k += 2;
             }
             else if (Number(k) is int plot and >= 1 and <= MaxPlot && !Is(k + 1, Gazetteer.Keyword.RoomSuffix) && !LooksLikeTime(k + 1)
-                && (core.WardExplicit || IsDashOrSpace(t[k].Gap)))
+                && (core.WardExplicit || IsDashOrSpace(t[k].Gap) || IsSlashOrBar(t[k].Gap)))
             {
                 core.Plot = plot;
                 k++;
@@ -307,7 +307,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
         /// <summary>"(拡張街南東)" marks a subdivision; "【B1】" right after a plot is a room.</summary>
         private void Bracketed(int open, int close, Core core)
         {
-            var touching = Enumerable.Range(open + 1, close - open - 1).All(j => t[j].Gap.Length == 0);
+            // Nothing but the brackets around the code either: "(18+)" is an age, not room 18
+            var touching = Enumerable.Range(open + 1, close - open - 1).All(j => t[j].Gap.Length == 0)
+                && OpeningBrackets.Contains(t[open].Gap[^1]) && ClosingBrackets.Contains(t[close].Gap[0]);
             var code = string.Concat(t.Skip(open).Take(close - open).Select(x => x.Raw));
             if (core.Plot is not null && core.Room is null && touching && code.Length <= MaxRoomCodeLength
                 && code.Any(char.IsAsciiDigit) && code.All(char.IsAsciiLetterOrDigit))
@@ -521,6 +523,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
         private static bool IsMarkerGap(string gap) => gap.All(c => char.IsWhiteSpace(c) || c is ':' or '.' or '#');
 
         private static bool IsNameGap(string gap) => gap.All(c => char.IsWhiteSpace(c) || c is '.' or '・' or '·');
+
+        private static bool IsSlashOrBar(string gap) => gap.Trim() is "/" or "|";
 
         private static bool IsDash(string gap) => gap.Trim() is "-" or "‐" or "‑" or "–" or "—" or "~";
 

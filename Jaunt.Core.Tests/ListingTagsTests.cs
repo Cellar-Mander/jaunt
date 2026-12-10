@@ -52,6 +52,7 @@ public class ListingTagsTests
     [InlineData("Bingo and trivia, prizes to win", Interests.Games)]
     [InlineData("50/50 at midnight", Interests.Gambling)]
     [InlineData("Heavy RP, walk-ins welcome", Interests.Roleplay)]
+    [InlineData("[21+RP]PureLew Bathhouse Now Open!", Interests.Roleplay | Interests.Spa)] // a word after an age
     [InlineData("Indoor bathhouse with hot springs", Interests.Spa)]
     [InlineData("Art gallery opening", Interests.Art)]
     [InlineData("Free gpose sessions", Interests.Photography)]
@@ -129,6 +130,8 @@ public class ListingTagsTests
     [InlineData("SFW bar with an NSFW back room", true)]
     [InlineData("A lounge", null)]
     [InlineData("nsfwish lounge", null)]
+    [InlineData("open 18+NSFW LGBQ friendly", true)] // an age before it ends at its "+"
+    [InlineData("[21+NSFW][Bathhouse]", true)]
     public void ExplicitWordsSaySfwOrNsfw(string text, bool? nsfw) => Assert.Equal(nsfw, ListingTags.Read(text).Nsfw);
 
     [Theory]
@@ -163,6 +166,16 @@ public class ListingTagsTests
     [InlineData("21+ bar, adults only", 21)]
     [InlineData("21+ bar, 18禁", 21)]
     [InlineData("Ward 18 plot 21", 0)]
+    [InlineData("Alpha Goblet-Ward 3-Plot13/18+ GAMBA", 18)] // after a slash
+    [InlineData("Latina18+Gamba Now", 18)] // run on from a word
+    [InlineData("Funk18+18+ Now", 18)]
+    [InlineData("(RP21+) tonight", 21)]
+    [InlineData("OBSESSIONS 18 + Gay Adult Bath house", 18)] // spaced
+    [InlineData("18  + lounge", 18)]
+    [InlineData("118+ members", 0)] // run on from another digit
+    [InlineData("Lounge 18, + bar", 0)] // but not after other punctuation
+    [InlineData("Lounge  + bar", 0)]
+    [InlineData("Lounge W18 + bar", 0)] // nor after a word that isn't a number
     public void AgeWordsGiveTheAge(string text, int age) => Assert.Equal(age, ListingTags.Read(text).MinAge);
 
     [Theory]

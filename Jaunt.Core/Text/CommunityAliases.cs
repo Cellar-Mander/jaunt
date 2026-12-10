@@ -25,8 +25,13 @@ internal static class CommunityAliases
         ("ベリアス", "Belias"), ("ベリ", "Belias"), ("マンドラゴラ", "Mandragora"), ("マンドラ", "Mandragora"),
         ("ラムウ", "Ramuh"), ("神竜", "Shinryu"), ("ユニコーン", "Unicorn"), ("ユニ", "Unicorn"), ("ゆに", "Unicorn"),
         ("ヴァルファーレ", "Valefor"), ("ヴァル", "Valefor"), ("用心棒", "Yojimbo"), ("ゼロムス", "Zeromus"),
-        // Latin abbreviations that aren't prefixes
-        ("Exl", "Excalibur"), ("Gobby", "Goblin"),
+        // Latin abbreviations that aren't prefixes, and misspellings seen in ads
+        ("Exl", "Excalibur"), ("Excl", "Excalibur"), ("Gobby", "Goblin"), ("Crl", "Coeurl"), ("Middy", "Midgardsormr"),
+        ("Matues", "Mateus"), ("Mateaus", "Mateus"), ("Cu Chu", "Cuchulainn"), ("Cuchi", "Cuchulainn"),
+        ("Cucho", "Cuchulainn"), ("Cucu", "Cuchulainn"), ("Cuchuliann", "Cuchulainn"), ("Saggi", "Sagittarius"),
+        ("Saggitarius", "Sagittarius"), ("Sagitarius", "Sagittarius"), ("Omgea", "Omega"), ("Spriggin", "Spriggan"),
+        ("Louisois", "Louisoix"), ("Phx", "Phoenix"), ("Zodik", "Zodiark"), ("Sepirot", "Sephirot"), ("Atoms", "Atomos"),
+        ("Ruda", "Garuda"), ("Alx", "Alexander"), ("Pandemonium", "Pandaemonium"),
     ];
 
     /// <summary>The Japanese names in <see cref="Worlds"/> that are full names rather than abbreviations.</summary>

@@ -29,7 +29,8 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   names an event. A date beats both. Each time is on the last date before it, or on the first date
   when none comes before it ("11/13 8pm ⇔ 11/14 7pm" is two nights, "8pm on 11/13" one). a/b
   dates take whichever of month/day and day/month is nearer the day seen, month/day on a tie; a
-  year is never written, so the nearest year is used.
+  year is never written, so the nearest year is used. a/b right after a district's name, with only
+  `-`, `|`, `.`, `,` or `:` between, is a ward and plot ("Mist 3/31", "Shiro-9/24"), not a date.
 - **Resolving**: an undated start is today's in the ad's zone on the day the ad was first seen with
   its text, so "from 9pm" still listed after midnight is the opening under way, unless yesterday's
   overnight opening is still running. Likewise "tonight" with an end after midnight (before its
@@ -52,7 +53,8 @@ from, a district, a ward and optionally a plot, subdivision, apartment and room.
 **Place names** come from a `Gazetteer`: every public world with its data centre and region, and each
 district's name in English, German, French and Japanese, read from the game's data
 (`Jaunt/Text/GazetteerLoader.cs`). A built-in community table adds Japanese world names and their
-short forms (パンデモ, ゆに, 槍), the abbreviations `Exl` (Excalibur) and `Gobby` (Goblin or Goblet),
+short forms (パンデモ, ゆに, 槍), abbreviations that aren't prefixes and misspellings seen in ads (`Exl` and `Excl` for Excalibur,
+`Crl`, `Phx`, `Middy`, `CuChu`, `Saggi`, `Sagitarius`, `Omgea`, `Pandemonium`…), `Gobby` (Goblin or Goblet),
 district shorthand (`LB`, `Lav`, `Gob`, `Shiro`, `Emp`, `Em`, the misspelling `Emperyum`, ラベ, ゴブ, エンピ…) and data-centre
 shorthand (`Dyn`, `Cry`, `Pri`, マナ, メテオ…). Names are matched case-insensitively and may span
 several words separated by spaces, `.` or `・`. Any word of three or more letters that starts exactly one
@@ -70,8 +72,9 @@ dash.
   word follows.
 - `P29/30` after a ward: two addresses, one per plot.
 - Plot before ward: `Plot 40, Ward 5`, `P50 W1`, and ordinal wards `5th Ward` (the suffix touching the number).
-- A district followed by bare numbers, joined by a dash or a space: `Mist 8-32`, `Empy 6 12`, `Gob28 P5`.
-  Not with `/` (a date), and not when a time follows: `am`, `pm`, `a`, `p`, a zone (`ST`, `EST`, `AEDT`…),
+- A district followed by bare numbers, joined by a dash, a space, `/` or `|`: `Mist 8-32`, `Empy 6 12`,
+  `Gob28 P5`, `Coeurl LB 16/46`, `Goblet | 17 | 43`. Every such `/` in the captured ads is an address,
+  never a date. Not when a time follows: `am`, `pm`, `a`, `p`, a zone (`ST`, `EST`, `AEDT`…),
   時, or `:` and a number.
 - Japanese: `ゴブ第23区32番地`, `ラベ21区13`, `ゴブ27-10`.
 - A world followed by a ward and plot joined by a dash, with no district: `Ifrit/6-51`.
@@ -84,7 +87,7 @@ also inside brackets ("(拡張街南東)"). アパ or `Apt` then a number is an 
 number is the room in building 1, so the apartment is 24. A room number (`room 3`, `Room#6`, `個室001`,
 `4号室`) is a room after a plot, and an apartment after a ward with no plot or after an apartment building's
 name (トップマスト, Lily Hills, `LHS`…). A bracket right after the plot holding at most 4 letters and
-digits, touching and including a digit, is a room (`【B1】`). Other brackets are skipped. A bracket never
+digits, touching and including a digit, with nothing else inside, is a room (`【B1】`, not `(18+)`). Other brackets are skipped. A bracket never
 closed within 10 words ends the address.
 
 **District and world.** Walking back from the ward, skipping up to 6 other words: the nearest district,
@@ -546,7 +549,8 @@ again.
 - **Keywords**: developer-maintained lists in `ListingTags`, read from an ad's text, an event's
   title or a venue's name after Party Finder glyphs are decoded (boxed letters read as letters) and
   case is folded. A word is a run of letters and digits, keeping `/` between digits (`24/7`,
-  `50/50`) and `+` next to a digit (`18+`); other characters split words, so `Bar/DJs` and
+  `50/50`) and `+` next to a digit (`18+`, or `18 +` with spaces); a `+` inside a word ends it, so
+  `18+NSFW` is `18+` and `NSFW`. Other characters split words, so `Bar/DJs` and
   `twitch.tv/name` give their words. Keywords match whole words, or a phrase's consecutive words,
   and a word ending in "s" also matches without it (`bars`, `hot springs`); "starts" is not "art"
   and "team" is not "tea". Japanese keywords (喫茶, 雑談, 読書, 見学, 珈琲, ...) match anywhere in the
@@ -567,7 +571,8 @@ again.
 - **SFW or NSFW**: the browser's safety filter is SFW only. A listing that marks itself neither
   SFW nor NSFW but has an age restriction counts as NSFW. An explicit word in the text means the
   word `NSFW` (NSFW, even if it also says SFW) or `SFW`; an age restriction is `18+`, `21+`, `+18`,
-  `R18`, `R-18`, "adults only", 18禁 or 成人向け, not a bare number ("W18"). Per source:
+  `R18`, `R-18`, "adults only", 18禁 or 成人向け, also at the end of a word (`RP18+`, `Plot13/18+`), not a
+  bare number ("W18") or one run on from a digit (`118+`). Per source:
   - FFXIV Venues: its `sfw` field decides; a venue cached before it was kept counts as SFW until
     the next fetch.
   - Partake: an explicit word in the title wins; otherwise `ageRating` `ADULT` (any case) is NSFW,

@@ -190,13 +190,53 @@ public class AddressParserTests
     [InlineData("Alpha Empy 6 12", "Alpha Empyreum 6.12")]
     [InlineData("Mana/Chocobo/Mist/17-17", "Chocobo Mist 17.17")]
     [InlineData("AFK CLUB BalGob28 P5", "Balmung Goblet 28.5")]
-    [InlineData("Alpha Mist 11/6", "-")] // a date
+    [InlineData("Alpha Mist 11/6", "Alpha Mist 11.6")] // a slash too: no ad in the captures puts a date there
+    [InlineData("Coeurl LB 16/46", "Coeurl LavenderBeds 16.46")]
+    [InlineData("Raff-Shiro-9/24! Stop on in", "Rafflesia Shirogane 9.24")]
+    [InlineData("Alpha - Shiro - 1 / 30", "Alpha Shirogane 1.30")]
+    [InlineData("Light/Twin/lav. 19/36", "Twintania LavenderBeds 19.36")]
+    [InlineData("10pm-2am EST Goblet | 17 | 43 50M Bingo", "Lich? Goblet 17.43")] // or a bar
+    [InlineData("Cry/ Diabolos/ Mist/ 28/ 5. (18+) Gamba", "Diabolos Mist 28.5")] // an age in brackets is no room
+    [InlineData("Alpha Mist 11/6pm", "-")] // still not before a time
     [InlineData("Alpha Mist 8-11pm", "-")] // a time
     [InlineData("Alpha Mist 8-11 EST", "-")]
     [InlineData("Alpha Mist 8-11:30", "-")]
     [InlineData("Alpha Mist 8", "-")]
     [InlineData("Alpha Mist W8", "Alpha Mist 8._")]
     public void DistrictThenBareNumbers(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("Excl", "Excalibur")]
+    [InlineData("Crl", "Coeurl")]
+    [InlineData("Middy", "Midgardsormr")]
+    [InlineData("Matues", "Mateus")]
+    [InlineData("Mateaus", "Mateus")]
+    [InlineData("CuChu", "Cuchulainn")] // two words, as a lower-case letter meets an upper-case one
+    [InlineData("Cuchi", "Cuchulainn")]
+    [InlineData("Cucho", "Cuchulainn")]
+    [InlineData("Cucu", "Cuchulainn")]
+    [InlineData("Cuchuliann", "Cuchulainn")]
+    [InlineData("Saggi", "Sagittarius")]
+    [InlineData("Saggitarius", "Sagittarius")]
+    [InlineData("Sagitarius", "Sagittarius")]
+    [InlineData("Omgea", "Omega")]
+    [InlineData("Spriggin", "Spriggan")]
+    [InlineData("Louisois", "Louisoix")]
+    [InlineData("Phx", "Phoenix")]
+    [InlineData("Zodik", "Zodiark")]
+    [InlineData("Sepirot", "Sephirot")]
+    [InlineData("Atoms", "Atomos")]
+    [InlineData("Ruda", "Garuda")]
+    [InlineData("Alx", "Alexander")]
+    [InlineData("Pandemonium", "Pandaemonium")]
+    public void AbbreviationsAndMisspellingsFromAdsNameTheirWorld(string written, string world) =>
+        Assert.Equal($"{world} Mist 5.12", P($"{written} Mist W5 P12", "Exodus"));
+
+    [Theory]
+    [InlineData("Lich Mist W5 P3 (B1)", "Lich Mist 5.3 roomB1")]
+    [InlineData("Lich Mist W5 P3 (B1+)", "Lich Mist 5.3")] // more than the code inside the brackets
+    [InlineData("Lich Mist W5 P3 (#B1)", "Lich Mist 5.3")]
+    public void ARoomCodeFillsItsBrackets(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
     [InlineData("Gaia/Ifrit/6-51", "Ifrit null 6.51")]
