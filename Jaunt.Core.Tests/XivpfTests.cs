@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Jaunt.Core.Browser;
 using Jaunt.Core.Listings;
 
 namespace Jaunt.Core.Tests;
@@ -42,7 +43,20 @@ public class XivpfTests
 
         Xivpf.Record(cache, [new("1", Venue, "Cuchulainn"), new("2", Venue, "Moogle"), new("3", Venue, null), new("4", Venue, "Nowhere")], Now, TestGazetteer.Instance);
 
-        Assert.Equal(["1", "2"], cache.Listings.Select(l => l.Id).Order());
+        Assert.Equal(["1@NA", "2@EU"], cache.Listings.Select(l => l.Id).Order());
+    }
+
+    [Fact]
+    public void AdsWithOneIdInTwoRegionsAreTwoListings()
+    {
+        var cache = new ListingCache();
+        var inGame = cache.SeenAd(ListingSource.InGamePartyFinder, PartyFinderAds.KeyOf("7", TestGazetteer.Instance.TravelRegion("Siren")!), Venue, "Siren", Now.AddMinutes(-5));
+
+        Xivpf.Record(cache, [new("7", "Other", "Moogle"), new("7", Venue, "Siren")], Now, TestGazetteer.Instance);
+
+        Assert.Equal("Other", cache.Find(ListingSource.Xivpf, "7@EU")?.Description);
+        Assert.Equal(Venue, cache.Find(ListingSource.Xivpf, "7@NA")?.Description);
+        Assert.Equal(Now, inGame.LastSeen);
     }
 
     [Fact]

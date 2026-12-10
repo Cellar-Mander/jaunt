@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.SelfTest;
+using Jaunt.Core.Browser;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
 using Jaunt.Listings;
@@ -435,7 +436,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
     {
         var time = new ManualTime();
         var cache = new ListingCache();
-        var inGame = cache.SeenAd(ListingSource.InGamePartyFinder, "9000002", "Self-test Den Goblet W3 P7", "Gilgamesh", time.Now.AddDays(-1));
+        var inGame = cache.SeenAd(ListingSource.InGamePartyFinder, PartyFinderAds.KeyOf("9000002", gazetteer.TravelRegion("Gilgamesh")!), "Self-test Den Goblet W3 P7", "Gilgamesh", time.Now.AddDays(-1));
         var start = time.Now;
         var saves = 0;
         using var listings = FetchedListings.Xivpf(() => gazetteer.TravelRegion("Cuchulainn"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, new FakeSource(XivpfJson), time);
@@ -444,11 +445,11 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         foreach (var wait in WaitFor(listings.Fetching, "the fetch"))
             yield return wait;
 
-        var club = cache.Find(ListingSource.Xivpf, "9000001");
+        var club = cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000001", gazetteer.TravelRegion("Cuchulainn")!));
         Check(club?.Description == "Self-test Club Mist W14 P33" && club.ListedOn == "Cuchulainn", "the venue ad wasn't recorded with its text and world");
-        Check(cache.Find(ListingSource.Xivpf, "9000003") is null, "the raid listing was recorded");
-        Check(cache.Find(ListingSource.Xivpf, "9000004") is not null, "the ad on Bismarck, outside North America, wasn't recorded");
-        var den = cache.Find(ListingSource.Xivpf, "9000002");
+        Check(cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000003", gazetteer.TravelRegion("Cuchulainn")!)) is null, "the raid listing was recorded");
+        Check(cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000004", gazetteer.TravelRegion("Bismarck")!)) is not null, "the ad on Bismarck, outside North America, wasn't recorded");
+        var den = cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000002", gazetteer.TravelRegion("Cuchulainn")!));
         Check(den is not null && Xivpf.ShownInGame(cache, den), "the ad the game also sent isn't left to the in-game copy");
         Check(inGame.LastSeen == start, "the in-game copy's last seen time didn't move to the fetch");
         Check(saves >= 2, $"saved {saves} times, not after the request and again after the ads");

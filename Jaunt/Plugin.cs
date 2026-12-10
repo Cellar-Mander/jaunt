@@ -80,7 +80,7 @@ public sealed class Plugin : IDalamudPlugin
         regions = new RegionFilter(gazetteer, new CurrentRegion(PlayerState, gazetteer).Get);
         ClientState.Logout += OnLogout;
         var blacklist = new GameBlacklist(PlayerState, Log);
-        partyFinderListings = new PartyFinderListings(PartyFinderGui, Framework, Log, ListingCache, SaveListingCache);
+        partyFinderListings = new PartyFinderListings(PartyFinderGui, Framework, Log, ListingCache, gazetteer, SaveListingCache);
         shoutListings = new ShoutListings(ChatGui, Framework, PlayerState, Log, ListingCache, gazetteer, blacklist.Get, SaveListingCache);
 
         ConfigWindow = new ConfigWindow(this);

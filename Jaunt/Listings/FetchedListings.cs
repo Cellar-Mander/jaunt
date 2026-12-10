@@ -174,7 +174,8 @@ internal sealed class FetchedListings : IDisposable
     /// </summary>
     public void FetchIfDue()
     {
-        if (busy)
+        // A completed task isn't busy whatever it left set, so a fault can't stop the source for good
+        if (busy && !fetching.IsCompleted)
             again = true;
         else if (TakeDue() is { } dataCentres)
             fetching = Task.Run(() => FetchAsync(dataCentres, stopping.Token));

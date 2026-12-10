@@ -373,7 +373,7 @@ public sealed class BrowserList
         }
 
         var merged = Duplicates.Merge(candidates, now).Select(Entry).ToList();
-        var matched = PlaceMarks.Match(cache, [.. merged.Select(m => m.Marks)]);
+        var matched = PlaceMarks.Match(cache, [.. merged.Select(m => m.Marks)], travel);
         if (cache.MarksUnsaved)
             saveCache();
         for (var i = 0; i < merged.Count; i++)

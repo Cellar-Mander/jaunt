@@ -544,4 +544,34 @@ public class EntryMarksTests
 
         Assert.Empty(back.Places);
     }
+
+    // Entries of one region only
+
+    private static readonly AddressKey Abroad = new("MOOGLE", District.Mist, 3, 7, null, false);
+
+    [Theory]
+    [InlineData("Moogle", false)]
+    [InlineData(null, true)]
+    public void APlaceInAnotherRegionDoesNotMoveToAVenueSharingItsWebsite(string? listed, bool moves)
+    {
+        string[] site = ["https://tavern.carrd.co"];
+        Toggle(Entry(Tavern, site, Ad("a")), EntryMark.Favourite);
+
+        var place = PlaceMarks.Match(cache, [Entry(Abroad, site, Ad("b"))], TestGazetteer.Instance.TravelRegion(listed))[0];
+
+        Assert.Equal(moves, place is not null);
+        Assert.Equal(moves, cache.PlaceAt(Tavern) is null);
+    }
+
+    [Fact]
+    public void AVenueThatMovesToAnotherRegionTakesItsPlaceUnlessItSharedIt()
+    {
+        var europe = TestGazetteer.Instance.TravelRegion("Moogle");
+        Toggle(Entry(Tavern, Venue("v")), EntryMark.Favourite);
+        Toggle(Entry(Elsewhere, Venue("x"), Venue("y")), EntryMark.Favourite);
+
+        Assert.Null(PlaceMarks.Match(cache, [Entry(Abroad, Venue("x"))], europe)[0]);
+        Assert.NotNull(cache.PlaceAt(Elsewhere));
+        Assert.Equal(Abroad, PlaceMarks.Match(cache, [Entry(Abroad, Venue("v"))], europe)[0]?.Address);
+    }
 }

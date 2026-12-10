@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Jaunt.Core.Browser;
 using Jaunt.Core.Text;
 
 namespace Jaunt.Core.Listings;
@@ -57,7 +58,8 @@ public static class Xivpf
     /// </summary>
     /// <param name="gazetteer">
     /// The worlds there are; an ad put up on any other, or on none xivpf names, is left out, as no
-    /// region lists it. Null keeps every ad.
+    /// region lists it, and their regions, for the ID it is cached under (<see cref="PartyFinderAds.KeyOf"/>).
+    /// Null keeps every ad under its own ID.
     /// </param>
     /// <param name="cooldownMinutes">The Settings cooldown, for <see cref="ListingCache.SeenAd"/>.</param>
     public static void Record(
@@ -66,11 +68,16 @@ public static class Xivpf
     {
         foreach (var ad in ads)
         {
-            if (gazetteer is not null && !gazetteer.Knows(ad.ListedOn))
-                continue;
+            var id = ad.Id;
+            if (gazetteer is not null)
+            {
+                if (gazetteer.TravelRegion(ad.ListedOn) is not { } region)
+                    continue;
+                id = PartyFinderAds.KeyOf(id, region);
+            }
 
-            cache.SeenAd(ListingSource.Xivpf, ad.Id, ad.Description, ad.ListedOn, now, cooldownMinutes, ad.Poster);
-            if (cache.Find(ListingSource.InGamePartyFinder, ad.Id) is { } inGame
+            cache.SeenAd(ListingSource.Xivpf, id, ad.Description, ad.ListedOn, now, cooldownMinutes, ad.Poster);
+            if (cache.Find(ListingSource.InGamePartyFinder, id) is { } inGame
                 && string.Equals(inGame.Description, ad.Description, StringComparison.Ordinal))
             {
                 // A copy cached without its poster would otherwise go on showing a blacklisted player's ad

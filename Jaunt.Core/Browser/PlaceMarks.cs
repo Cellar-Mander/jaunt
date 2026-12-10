@@ -29,15 +29,20 @@ public static class PlaceMarks
     /// listings that an entry with a plot or apartment holds move to its place first, so marks set
     /// before places existed carry over.
     /// </summary>
+    /// <param name="region">
+    /// The region the entries are all of, or null when they are every entry there is. Whether a venue
+    /// is still at a place in another region can't be told from them, so such a place moves only to the
+    /// one venue it has seen, by its FFXIV Venues ID: a brand's venues in two regions share a website.
+    /// </param>
     /// <remarks>Each pass is one look-up per entry or link, so the cost grows with the entries, not entries times places.</remarks>
-    public static PlaceMark?[] Match(ListingCache cache, IReadOnlyList<MarkEntry> entries)
+    public static PlaceMark?[] Match(ListingCache cache, IReadOnlyList<MarkEntry> entries, TravelRegion? region = null)
     {
         var matched = new PlaceMark?[entries.Count];
         var moved = new HashSet<PlaceMark>();
         for (var i = 0; i < entries.Count; i++)
             Adopt(cache, entries[i]);
 
-        MatchByVenue(cache, entries, matched, moved);
+        MatchByVenue(cache, entries, region, matched, moved);
 
         // 2. The same address
         for (var i = 0; i < entries.Count; i++)
@@ -54,7 +59,7 @@ public static class PlaceMarks
             }
         }
 
-        MoveByWebsite(cache, entries, matched, moved);
+        MoveByWebsite(cache, entries, region, matched, moved);
 
         for (var i = 0; i < entries.Count; i++)
         {
@@ -75,7 +80,7 @@ public static class PlaceMarks
     /// its IDs: two venues sharing a house were both seen there, and the one that moved can't take the
     /// marks from the one still there (nor, once moved, can another claim them back).
     /// </summary>
-    private static void MatchByVenue(ListingCache cache, IReadOnlyList<MarkEntry> entries, PlaceMark?[] matched, HashSet<PlaceMark> moved)
+    private static void MatchByVenue(ListingCache cache, IReadOnlyList<MarkEntry> entries, TravelRegion? region, PlaceMark?[] matched, HashSet<PlaceMark> moved)
     {
         var byVenue = new Dictionary<string, PlaceMark>(StringComparer.Ordinal);
         foreach (var place in cache.Places)
@@ -110,13 +115,16 @@ public static class PlaceMarks
                     break;
                 }
 
-                if (idsAt.TryGetValue(place.Address, out var there) && there.Overlaps(place.VenueIds))
+                if ((idsAt.TryGetValue(place.Address, out var there) && there.Overlaps(place.VenueIds))
+                    || (place.VenueIds.Count > 1 && Outside(region, place)))
                     continue;
                 matched[i] = Moved(cache, place, entries[i].Places[0], moved);
                 break;
             }
         }
     }
+
+    private static bool Outside(TravelRegion? region, PlaceMark place) => region is not null && !region.IncludesWorld(place.Address.World);
 
     /// <summary>Moves the place, noting it so its title and shown address follow the entry it moved to.</summary>
     private static PlaceMark Moved(ListingCache cache, PlaceMark place, AddressKey to, HashSet<PlaceMark> moved)
@@ -134,7 +142,7 @@ public static class PlaceMarks
     /// would. An entry there showing that website, or none at all (an ad without links may be the
     /// venue's own), keeps the place where it is.
     /// </summary>
-    private static void MoveByWebsite(ListingCache cache, IReadOnlyList<MarkEntry> entries, PlaceMark?[] matched, HashSet<PlaceMark> moved)
+    private static void MoveByWebsite(ListingCache cache, IReadOnlyList<MarkEntry> entries, TravelRegion? region, PlaceMark?[] matched, HashSet<PlaceMark> moved)
     {
         var byWebsite = new Dictionary<string, PlaceMark>(StringComparer.Ordinal);
         foreach (var place in cache.Places)
@@ -170,7 +178,7 @@ public static class PlaceMarks
                 continue;
             foreach (var site in Websites(entries[i]))
             {
-                if (!byWebsite.TryGetValue(site, out var place) || place.Owner is null || place.Address == entries[i].Places[0]
+                if (!byWebsite.TryGetValue(site, out var place) || place.Owner is null || place.Address == entries[i].Places[0] || Outside(region, place)
                     || unlinkedAt.Contains(place.Address) || (shownAt.TryGetValue(place.Address, out var there) && there.Contains(site)))
                     continue;
 

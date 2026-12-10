@@ -287,7 +287,8 @@ each request is recorded before it is sent, so a failed one counts too. Download
 
 `Xivpf` reads `https://xivpf.com/api/listings`, every Party Finder listing xivpf holds in one
 response, and records each ad in the None category in the listing cache as `Xivpf`, keyed by its PF
-listing ID, the same ID the game gives the listing. Opening the browser fetches it, unless the
+listing ID, the same ID the game gives the listing, and its region (`40604@2`, `PartyFinderAds.KeyOf`), as
+each region numbers its listings on its own. Opening the browser fetches it, unless the
 source is within its cooldown (the Settings cooldown, 10 minutes at least); the request is recorded
 before it is sent, so a failed one counts too. Download and parsing run off the game thread.
 
@@ -590,7 +591,7 @@ right, under a line of search and filters.
   as narrow as 320 pixels.
 
 - **Ingest**: every Party Finder ad in the None category the game sends is recorded in the listing
-  cache as `InGamePartyFinder`, keyed by the PF listing ID, with its text (`description`, glyphs
+  cache as `InGamePartyFinder`, keyed by the PF listing ID and region (see "xivpf"), with its text (`description`, glyphs
   included) and the world it is listed on (`listedOn`). Its title is the first line of the
   normalised text, cut to 60 characters with "…" when longer. The cache is saved 5 seconds after
   the first change since the last save, and on unload, not once per listing.
@@ -765,6 +766,9 @@ right, under a line of search and filters.
        ignoring case. Links to people and single events (Twitch, Kick, YouTube, X, Instagram, TikTok,
        Bluesky, SoundCloud, Mixcloud, Partake) are never a place's website: about half the
        non-Discord links in venue ads are DJs' Twitch channels.
+    - Only the region listed is matched, so whether a venue is still at a place in another region can't be
+      told. Such a place never moves by website (a brand's venues in two regions often share one), and by
+      FFXIV Venues ID only when it has seen no other venue.
     - Discord invites never move a place on their own: 5% of FFXIV Venues' invites are shared across
       venues (brand and community servers). Names, managers and opening times aren't used; opening
       patterns are spike `e5a21c9f`.

@@ -183,6 +183,25 @@ public partial class BrowserListTests
         Assert.Equal(1, cacheSaves);
     }
 
+    [Fact]
+    public void PickingARegionLeavesMarksWithTheVenuesInTheOthers()
+    {
+        Ad("siren", TavernAd + " tavern.carrd.co");
+        Ad("moogle", LoungeAd + " tavern.carrd.co", world: "Moogle");
+        var list = Refreshed(List());
+        var row = Assert.Single(Rows(list));
+        var place = row.Place;
+        EntryMarks.Toggle(cache, row.Marks, ref place, EntryMark.Favourite);
+
+        regions.Pick(Of("Moogle"));
+        list.Refresh(Now);
+        Assert.Null(Assert.Single(Rows(list)).Place);
+
+        regions.Reset();
+        list.Refresh(Now);
+        Assert.True(Assert.Single(Rows(list)).Place?.Favourite);
+    }
+
     [Theory]
     [InlineData("Siren", false)]
     [InlineData("Moogle", false)]

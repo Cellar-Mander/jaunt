@@ -53,6 +53,10 @@ public class PartyFinderAdsTests
         Assert.Equal(1UL, Openable("Light", Ad(ListingSource.InGamePartyFinder, "1", 10, world)));
 
     [Fact]
+    public void AnAdCachedWithItsRegionOpensByItsListingId() =>
+        Assert.Equal(40604UL, Openable("Chaos", Ad(ListingSource.Xivpf, PartyFinderAds.KeyOf("40604", TestGazetteer.Instance.TravelRegion("Moogle")!), 10)));
+
+    [Fact]
     public void ASpacedWorldStillCountsForItsDataCentre() =>
         Assert.Null(Openable("Light", Ad(ListingSource.InGamePartyFinder, "1", 10, " Cerberus ")));
 
