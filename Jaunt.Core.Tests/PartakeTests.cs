@@ -35,22 +35,22 @@ public class PartakeTests
     [Theory]
     [InlineData("Lich", "Light", true)]
     [InlineData("Lich", null, true)]
-    [InlineData("Lichh", "Light", true)] // a world Jaunt doesn't know, on a data centre in the region
-    [InlineData("Gilgamesh", "Aether", false)]
-    [InlineData("Gilgamesh", null, false)]
-    [InlineData("Lichh", "Aether", false)]
-    public void RecordingForARegionKeepsEventsWhoseWorldOrDataCentreIsInIt(string world, string? dataCentre, bool kept)
+    [InlineData("Lichh", "Light", true)] // a world Jaunt doesn't know, on a data centre it does
+    [InlineData("Gilgamesh", null, true)]
+    [InlineData("Lichh", "Nowhere", false)]
+    [InlineData("Lichh", null, false)]
+    public void RecordingKeepsEventsOfEveryRegionByWorldOrDataCentre(string world, string? dataCentre, bool kept)
     {
         var cache = new ListingCache();
         var item = Single(EventJson()) with { World = world, DataCentre = dataCentre };
 
-        Partake.Record(cache, [item], Now, TestGazetteer.Instance.TravelRegion("Moogle"));
+        Partake.Record(cache, [item], Now, TestGazetteer.Instance);
 
         Assert.Equal(kept, cache.Count == 1);
     }
 
     [Fact]
-    public void RecordingWithoutARegionKeepsEventsAnywhere()
+    public void RecordingWithoutAGazetteerKeepsEventsAnywhere()
     {
         var cache = new ListingCache();
 

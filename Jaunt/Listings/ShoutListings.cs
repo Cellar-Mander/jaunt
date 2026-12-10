@@ -12,8 +12,8 @@ using Jaunt.Core.Text;
 namespace Jaunt.Listings;
 
 /// <summary>
-/// Records venue and event adverts shouted in chat (<see cref="Shouts"/>) on a world the character can
-/// travel to in the listing cache, and saves the cache a few seconds after the last change.
+/// Records venue and event adverts shouted in chat (<see cref="Shouts"/>) in the listing cache,
+/// and saves the cache a few seconds after the last change.
 /// </summary>
 /// <remarks>
 /// Shouts in a busy city come several a minute and a save snapshots every shout listing, so saves are
@@ -30,13 +30,12 @@ internal sealed class ShoutListings : IDisposable
     private readonly ListingCache cache;
     private readonly AddressParser parser;
     private readonly ShoutParts parts = new();
-    private readonly Func<TravelRegion?> region;
     private readonly Func<IReadOnlySet<string>> blacklist;
     private readonly Action save;
     private DateTimeOffset? saveDue;
 
     public ShoutListings(
-        IChatGui chatGui, IFramework framework, IPlayerState player, IPluginLog log, ListingCache cache, Gazetteer gazetteer, Func<TravelRegion?> region,
+        IChatGui chatGui, IFramework framework, IPlayerState player, IPluginLog log, ListingCache cache, Gazetteer gazetteer,
         Func<IReadOnlySet<string>> blacklist, Action save)
     {
         this.chatGui = chatGui;
@@ -45,7 +44,6 @@ internal sealed class ShoutListings : IDisposable
         this.log = log;
         this.cache = cache;
         parser = new AddressParser(gazetteer);
-        this.region = region;
         this.blacklist = blacklist;
         this.save = save;
         chatGui.ChatMessage += OnChatMessage;
@@ -62,7 +60,7 @@ internal sealed class ShoutListings : IDisposable
         {
             // A shout reaches only the shouter's zone, so it was made on the world the character is on
             var world = player.IsLoaded && player.CurrentWorld.IsValid ? player.CurrentWorld.Value.Name.ExtractText() : null;
-            if (region() is not { } travel || !travel.IncludesWorld(world))
+            if (world is null)
                 return;
 
             // The sender carries a player link with their home world, except on the character's own shouts

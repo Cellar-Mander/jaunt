@@ -56,6 +56,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PlayerAddress playerAddress;
     private readonly AutoVisits autoVisits = new();
     private DateTimeOffset nextAddressCheck;
+    private bool visitsDue;
+    private readonly RegionFilter regions;
 
     public readonly WindowSystem WindowSystem = new("Jaunt");
     private ConfigWindow ConfigWindow { get; init; }
@@ -75,17 +77,18 @@ public sealed class Plugin : IDalamudPlugin
         Log.Information($"Jaunt {typeof(Plugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion} loaded");
 
         var gazetteer = GazetteerLoader.Load(DataManager);
-        var region = new CurrentRegion(PlayerState, gazetteer);
+        regions = new RegionFilter(gazetteer, new CurrentRegion(PlayerState, gazetteer).Get);
+        ClientState.Logout += OnLogout;
         var blacklist = new GameBlacklist(PlayerState, Log);
-        partyFinderListings = new PartyFinderListings(PartyFinderGui, Framework, Log, ListingCache, region.Get, SaveListingCache);
-        shoutListings = new ShoutListings(ChatGui, Framework, PlayerState, Log, ListingCache, gazetteer, region.Get, blacklist.Get, SaveListingCache);
+        partyFinderListings = new PartyFinderListings(PartyFinderGui, Framework, Log, ListingCache, gazetteer, SaveListingCache);
+        shoutListings = new ShoutListings(ChatGui, Framework, PlayerState, Log, ListingCache, gazetteer, blacklist.Get, SaveListingCache);
 
         ConfigWindow = new ConfigWindow(this);
         WindowSystem.AddWindow(ConfigWindow);
-        xivpfListings = FetchedListings.Xivpf(region.Get, ListingCache, Configuration, Framework, Log, SaveListingCache);
-        ffxivVenuesListings = FetchedListings.FfxivVenues(region.Get, ListingCache, Configuration, Framework, Log, SaveListingCache);
-        partakeListings = FetchedListings.Partake(region.Get, ListingCache, Configuration, Framework, Log, SaveListingCache);
-        rpEventCalendarListings = FetchedListings.RpEventCalendar(region.Get, ListingCache, Configuration, Framework, Log, SaveListingCache);
+        xivpfListings = FetchedListings.Xivpf(() => regions.Current, gazetteer, ListingCache, Configuration, Framework, Log, SaveListingCache);
+        ffxivVenuesListings = FetchedListings.FfxivVenues(() => regions.Current, ListingCache, Configuration, Framework, Log, SaveListingCache);
+        partakeListings = FetchedListings.Partake(() => regions.Current, gazetteer, ListingCache, Configuration, Framework, Log, SaveListingCache);
+        rpEventCalendarListings = FetchedListings.RpEventCalendar(() => regions.Current, gazetteer, ListingCache, Configuration, Framework, Log, SaveListingCache);
         // Titles are a quarter larger than the default font, at whatever size the user set it
         titleFontHandle = PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-1.25f)));
         titleFont = new HeldFont(titleFontHandle);
@@ -94,7 +97,7 @@ public sealed class Plugin : IDalamudPlugin
             Path.Combine(PluginInterface.ConfigDirectory.FullName, "images"), PublicNetwork.Handler(), FetchedListings.UserAgent,
             (message, e) => Log.Warning(e, message));
         ListingsWindow = new ListingsWindow(
-            ListingCache, gazetteer, GamePlacesLoader.Load(DataManager), new Lifestream(PluginInterface, Log), new GamePartyFinder(PlayerState), HousingMap.Load(DataManager, GameGui), NotificationManager, Configuration, FetchSources, SaveListingCache, region.Get, blacklist.Get, () => ConfigWindow.IsOpen = true,
+            ListingCache, gazetteer, GamePlacesLoader.Load(DataManager), new Lifestream(PluginInterface, Log), new GamePartyFinder(PlayerState), HousingMap.Load(DataManager, GameGui), NotificationManager, Configuration, FetchSources, SaveListingCache, regions, blacklist.Get, () => ConfigWindow.IsOpen = true,
             titleFont, iconFont, imageStore, TextureProvider, PlaceholderArt.Backdrops(DataManager),
             new CalendarOpener(Path.Combine(PluginInterface.ConfigDirectory.FullName, "calendar"), NotificationManager, Log));
         WindowSystem.AddWindow(ListingsWindow);
@@ -116,6 +119,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         // Unhook from Dalamud first, so no command or draw call reaches a disposed component
+        ClientState.Logout -= OnLogout;
         CommandManager.RemoveHandler(CommandName);
         PluginInterface.UiBuilder.Draw -= CheckVisits;
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
@@ -148,9 +152,15 @@ public sealed class Plugin : IDalamudPlugin
         if (!ListingsWindow.Warm(now) || now < nextAddressCheck)
             return;
         nextAddressCheck = now + AddressCheckInterval;
-        if (Configuration.AutoMarkVisited && autoVisits.Due(playerAddress.Get(), now))
-            ListingsWindow.CheckVisits(autoVisits, now);
+        if (!Configuration.AutoMarkVisited)
+            return;
+        // Asked again while the region the player is in warms, when the browser lists another
+        visitsDue |= autoVisits.Due(playerAddress.Get(), now);
+        if (visitsDue && ListingsWindow.CheckVisits(autoVisits, now))
+            visitsDue = false;
     }
+
+    private void OnLogout(int type, int code) => regions.Reset();
 
     internal void SaveListingCache() => listingCacheStore.Save(ListingCache);
 

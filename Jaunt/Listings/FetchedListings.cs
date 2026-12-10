@@ -14,15 +14,15 @@ using Jaunt.Core.Text;
 namespace Jaunt.Listings;
 
 /// <summary>
-/// Fetches one web source's listings for the character's region when the listing window opens, unless
-/// the source is within its cooldown (<see cref="RefreshPolicy"/>), and records the ones on worlds the
-/// character can travel to in the listing cache. Nothing is fetched while no character is logged in.
+/// Fetches one web source's listings when the listing window opens or lists another region, unless the
+/// source is within its cooldown (<see cref="RefreshPolicy"/>), and records those of every region it
+/// sends in the listing cache. Nothing is fetched while no character is logged in.
 /// </summary>
 /// <remarks>
 /// The download and parsing run off the game thread; the cache is only touched on it. Every request
 /// is recorded with <see cref="ListingCache.Fetched"/> before it is sent, so a failed one still counts
 /// against the cooldown. A source fetched by data centre (<see cref="RefreshPolicy.ByDataCentre"/>)
-/// asks for each of the region's data centres whose cooldown has passed, one after another, in one fetch.
+/// asks for each of the listed region's data centres whose cooldown has passed, one after another, in one fetch.
 /// </remarks>
 internal sealed class FetchedListings : IDisposable
 {
@@ -42,21 +42,24 @@ internal sealed class FetchedListings : IDisposable
     private readonly TimeProvider time;
     private readonly CancellationTokenSource stopping = new();
     private Task fetching = Task.CompletedTask;
+    // Both only touched on the game thread: whether a fetch is under way, and whether another was asked for since it began
+    private bool busy;
+    private bool again;
 
     /// <summary>A parsed response: how many listings it holds, and how to record them in the cache at a time.</summary>
     internal sealed record Recording(int Count, Action<ListingCache, DateTimeOffset> Record);
 
     /// <summary>
-    /// Requests and parses a source's listings at a time for a region; throws <see cref="JsonException"/>
+    /// Requests and parses a source's listings at a time; throws <see cref="JsonException"/>
     /// when a response is not the expected shape.
     /// </summary>
     /// <param name="dataCentres">For a source fetched by data centre, the ones to ask for; empty otherwise.</param>
     private delegate Task<Recording> Download(
-        HttpClient http, DateTimeOffset now, TravelRegion region, IReadOnlyList<string> dataCentres, CancellationToken token);
+        HttpClient http, DateTimeOffset now, IReadOnlyList<string> dataCentres, CancellationToken token);
 
     /// <param name="sourceName">The source as the log names it.</param>
     /// <param name="itemName">Its listings as the log names them ("venues").</param>
-    /// <param name="region">The worlds the current character can travel to, or null while none is logged in. Read on the game thread.</param>
+    /// <param name="region">The region listed, or null while no character is logged in. Read on the game thread.</param>
     /// <param name="handler">A stand-in for the network in the self-tests, so a test never reaches the source.</param>
     /// <param name="time">A stand-in for the clock in the self-tests.</param>
     private FetchedListings(
@@ -89,7 +92,7 @@ internal sealed class FetchedListings : IDisposable
         HttpMessageHandler? handler = null, TimeProvider? time = null) =>
         new(
             ListingSource.FfxivVenues, "FFXIV Venues", "venues",
-            async (http, _, _, dataCentres, token) =>
+            async (http, _, dataCentres, token) =>
             {
                 var venues = new List<Core.Listings.FfxivVenues.Venue>();
                 foreach (var dataCentre in dataCentres)
@@ -104,15 +107,15 @@ internal sealed class FetchedListings : IDisposable
 
     /// <summary>The Party Finder ads in the None category from xivpf.</summary>
     public static FetchedListings Xivpf(
-        Func<TravelRegion?> region, ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
+        Func<TravelRegion?> region, Gazetteer gazetteer, ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
         HttpMessageHandler? handler = null, TimeProvider? time = null) =>
         new(
             ListingSource.Xivpf, "xivpf", "Party Finder ads",
-            async (http, _, region, _, token) =>
+            async (http, _, _, token) =>
             {
                 var json = await http.GetStringAsync(Core.Listings.Xivpf.Url, token).ConfigureAwait(false);
                 var ads = Core.Listings.Xivpf.Parse(json);
-                return new Recording(ads.Count, (c, now) => Core.Listings.Xivpf.Record(c, ads, now, region, configuration.RefreshCooldownMinutes));
+                return new Recording(ads.Count, (c, now) => Core.Listings.Xivpf.Record(c, ads, now, gazetteer, configuration.RefreshCooldownMinutes));
             },
             region, cache, configuration, framework, log, save, handler ?? NewHandler(), time ?? TimeProvider.System);
 
@@ -121,11 +124,11 @@ internal sealed class FetchedListings : IDisposable
     /// comes back short, at most <see cref="Partake.MaxPages"/>, all in one fetch.
     /// </summary>
     public static FetchedListings Partake(
-        Func<TravelRegion?> region, ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
+        Func<TravelRegion?> region, Gazetteer gazetteer, ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
         HttpMessageHandler? handler = null, TimeProvider? time = null) =>
         new(
             ListingSource.Partake, "Partake", "events",
-            async (http, now, region, _, token) =>
+            async (http, now, _, token) =>
             {
                 var start = now - Core.Listings.Partake.Lookback;
                 var events = new List<Core.Listings.Partake.Event>();
@@ -141,21 +144,21 @@ internal sealed class FetchedListings : IDisposable
                         break;
                 }
 
-                return new Recording(events.Count, (c, at) => Core.Listings.Partake.Record(c, events, at, region));
+                return new Recording(events.Count, (c, at) => Core.Listings.Partake.Record(c, events, at, gazetteer));
             },
             region, cache, configuration, framework, log, save, handler ?? NewHandler(), time ?? TimeProvider.System);
 
     /// <summary>The next few weeks' events from the FFXIV RP Event Calendar.</summary>
     public static FetchedListings RpEventCalendar(
-        Func<TravelRegion?> region, ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
+        Func<TravelRegion?> region, Gazetteer gazetteer, ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
         HttpMessageHandler? handler = null, TimeProvider? time = null) =>
         new(
             ListingSource.RpEventCalendar, "the FFXIV RP Event Calendar", "events",
-            async (http, _, region, _, token) =>
+            async (http, _, _, token) =>
             {
                 var json = await http.GetStringAsync(Core.Listings.RpEventCalendar.Url, token).ConfigureAwait(false);
                 var events = Core.Listings.RpEventCalendar.Parse(json);
-                return new Recording(events.Count, (c, now) => Core.Listings.RpEventCalendar.Record(c, events, now, region));
+                return new Recording(events.Count, (c, now) => Core.Listings.RpEventCalendar.Record(c, events, now, gazetteer));
             },
             region, cache, configuration, framework, log, save, handler ?? NewHandler(), time ?? TimeProvider.System);
 
@@ -165,41 +168,83 @@ internal sealed class FetchedListings : IDisposable
     internal Task Fetching => fetching;
 
     /// <summary>
-    /// Starts a fetch if a character is logged in, the cooldown has passed (for some data centre in
-    /// the region, for a source fetched by data centre) and none is running. Call on the game thread.
+    /// Starts a fetch if a character is logged in and the cooldown has passed (for some data centre in
+    /// the region, for a source fetched by data centre); or after the one running, as the region may have
+    /// changed since it began. Call on the game thread.
     /// </summary>
     public void FetchIfDue()
     {
-        var now = time.GetUtcNow();
-        if (!fetching.IsCompleted || region() is not { } travel)
-            return;
+        // A completed task isn't busy whatever it left set, so a fault can't stop the source for good
+        if (busy && !fetching.IsCompleted)
+            again = true;
+        else if (TakeDue() is { } dataCentres)
+            fetching = Task.Run(() => FetchAsync(dataCentres, stopping.Token));
+    }
 
+    /// <summary>
+    /// Records a request as sent now if one is due, and gives the data centres to ask for, none for a
+    /// source fetched whole; null when none is due.
+    /// </summary>
+    private IReadOnlyList<string>? TakeDue()
+    {
+        again = busy = false;
+        if (region() is not { } listed)
+            return null;
+
+        var now = time.GetUtcNow();
         var cooldown = configuration.RefreshCooldownMinutes;
         IReadOnlyList<string> dataCentres = [];
         if (RefreshPolicy.ByDataCentre(source))
         {
-            dataCentres = [.. travel.DataCentres.Where(dc => cache.ShouldFetch(source, cooldown, now, dc))];
+            dataCentres = [.. listed.DataCentres.Where(dc => cache.ShouldFetch(source, cooldown, now, dc))];
             if (dataCentres.Count == 0)
-                return;
+                return null;
             foreach (var dataCentre in dataCentres)
                 cache.Fetched(source, now, dataCentre);
         }
         else
         {
             if (!cache.ShouldFetch(source, cooldown, now))
-                return;
+                return null;
             cache.Fetched(source, now);
         }
 
+        busy = true;
         save();
-        fetching = Task.Run(() => FetchAsync(travel, dataCentres, stopping.Token));
+        return dataCentres;
     }
 
-    private async Task FetchAsync(TravelRegion travel, IReadOnlyList<string> dataCentres, CancellationToken token)
+    private async Task FetchAsync(IReadOnlyList<string> dataCentres, CancellationToken token)
+    {
+        for (var due = dataCentres; due is not null;)
+        {
+            await FetchOnceAsync(due, token).ConfigureAwait(false);
+            if (token.IsCancellationRequested)
+                return;
+
+            due = null;
+            try
+            {
+                await framework.RunOnFrameworkThread(() =>
+                {
+                    if (again && !token.IsCancellationRequested)
+                        due = TakeDue();
+                    else
+                        busy = false;
+                }).ConfigureAwait(false);
+            }
+            catch (Exception) when (token.IsCancellationRequested)
+            {
+                // Unloading
+            }
+        }
+    }
+
+    private async Task FetchOnceAsync(IReadOnlyList<string> dataCentres, CancellationToken token)
     {
         try
         {
-            var recording = await download(http, time.GetUtcNow(), travel, dataCentres, token).ConfigureAwait(false);
+            var recording = await download(http, time.GetUtcNow(), dataCentres, token).ConfigureAwait(false);
             await framework.RunOnFrameworkThread(() =>
             {
                 if (token.IsCancellationRequested)

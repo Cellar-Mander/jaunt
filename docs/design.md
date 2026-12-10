@@ -149,24 +149,21 @@ expanded until collapsed; which are expanded is saved too. Each change saves at 
   never fetched, so it has no cooldown: its listings are recorded as the game sends them. A cooldown
   has passed once exactly that long has gone by. A source never fetched is fetched; one whose last
   fetch time is after now (the clock moved back) is fetched too, rather than left stuck.
-- **Travel region**: listings are fetched and kept only for worlds the logged-in character can
-  travel to: every public world in its home world's region (`IPlayerState.HomeWorld`, then the
-  `World` sheet's data centre and its region), as data-centre travel doesn't cross regions. Nothing
-  is fetched while no character is logged in. A source that can be asked for one data centre
-  (`RefreshPolicy.ByDataCentre`: FFXIV Venues) gets one request per data centre in the region, each
-  with its own cooldown, so a character in another region fetches its data centres at once. Sources
-  that can't be asked for less than every region (xivpf, Partake, the RP calendar; their APIs had no
+- **Region**: nothing is fetched while no character is logged in. The region listed (see "Region"
+  under "Listing browser") is the character's home world's until another is picked. A source that can
+  be asked for one data centre (`RefreshPolicy.ByDataCentre`: FFXIV Venues) gets one request per data
+  centre in the region listed, each with its own cooldown, when the browser opens or a region is picked,
+  so picking one fetches its venues at once; a pick during a fetch is fetched after it. Sources that
+  can't be asked for less than every region (xivpf, Partake, the RP calendar; their APIs had no
   region, data-centre or server filter as of 2026-11) are fetched whole with one cooldown for all
-  regions, and listings off the region's worlds are left out when recorded; after a switch to another
-  region their listings arrive once that cooldown passes. Listings cached for another region are
-  never purged for it; they expire as usual, and the list doesn't show them (see "List").
+  regions, and every region's listings are kept, so another region costs them no request. Only a
+  listing on a world the game doesn't have, or none, is left out when recorded. The in-game Party
+  Finder and shouts are recorded wherever the character is.
 - **Sources**: Data ends with "Listings come from" and a bulleted list of the sources, in normal
   text colour: the in-game Party Finder, then xivpf, FFXIV Venues, Partake and the FFXIV RP Event
   Calendar, each opening its site (`SiteUrl`) when clicked. Partake's carries its disclaimer
   (`Partake.Disclaimer`) in brackets on the same line, and the calendar's its CC BY-SA 4.0 licence link. These are the app-wide credits; per-listing credits are
   in the detail footer (see "Detail pane").
-  An in-game Party Finder ad on a world outside the region isn't recorded either; the game sends only
-  the character's data centre, so this rarely drops one.
 - **Last fetched**: the listing cache records when each fetched source (each data centre, for a
   source fetched by data centre) was last requested,
   whether or not the request succeeded, and saves it with the listings. It is used only for the
@@ -247,7 +244,7 @@ On load:
 ### FFXIV Venues
 
 `FfxivVenues` reads `https://api.ffxivvenues.com/v1.0/venue?approved=true&withinWeek=true&dataCenter=<name>`
-once for each data centre in the travel region (see "Settings"; the API matches the name exactly,
+once for each data centre in the region listed (see "Settings"; the API matches the name exactly,
 ignoring case, and has no region filter), in one fetch: approved venues (the API's default, pinned) with an opening in the coming week, as the API
 works out from each venue's schedule. A venue left out stays in the cache with its fields and marks,
 and in the browser while it has openings to list, until it expires (see "Listing cache"). `FfxivVenues`
@@ -290,13 +287,14 @@ each request is recorded before it is sent, so a failed one counts too. Download
 
 `Xivpf` reads `https://xivpf.com/api/listings`, every Party Finder listing xivpf holds in one
 response, and records each ad in the None category in the listing cache as `Xivpf`, keyed by its PF
-listing ID, the same ID the game gives the listing. Opening the browser fetches it, unless the
+listing ID, the same ID the game gives the listing, and its region (`40604@2`, `PartyFinderAds.KeyOf`), as
+each region numbers its listings on its own. Opening the browser fetches it, unless the
 source is within its cooldown (the Settings cooldown, 10 minutes at least); the request is recorded
 before it is sent, so a failed one counts too. Download and parsing run off the game thread.
 
 - **Category**: only listings whose category is exactly `None`.
-- **Region**: an ad put up on a world outside the travel region, or on none xivpf names, isn't
-  recorded. The API has no filter, so every region is downloaded.
+- **Region**: the API has no filter, so every region is downloaded and kept. An ad put up on a world
+  the game doesn't have, or on none xivpf names, isn't recorded.
 - **Text**: the ad's English text (`description.en`), glyphs included, so the in-game Party Finder's
   parsers read it unchanged. xivpf gives the text once per client language, differing only in
   auto-translate phrases; when the English is missing or blank, the first other language that isn't.
@@ -320,8 +318,7 @@ before it is sent, so a failed one counts too. Download and parsing run off the 
 
 ### Shout chat
 
-`ShoutListings` reads every message in the Shout chat channel while a character is logged in on a
-world in the travel region, and `Shouts` records each that reads as a venue or event advert in the
+`ShoutListings` reads every message in the Shout chat channel while a character is logged in, and `Shouts` records each that reads as a venue or event advert in the
 listing cache as `Shout`, saving a few seconds after the last one. A shout is never fetched, so it has
 no cooldown; Clear and expiry treat it as a Party Finder ad (see "Listing cache").
 
@@ -381,7 +378,8 @@ weeks of events with one row per occurrence, and records each event in the listi
 the browser fetches it, unless the source is within its cooldown (8 hours, or the Settings
 cooldown if longer, so at most 3 fetches a day); the request is recorded before it is sent, so a
 failed one counts too. Download and parsing run off the game thread. An event whose `server` isn't
-a world in the travel region, or is missing, isn't recorded; the week endpoint has no region filter.
+a world the game has, or is missing, isn't recorded; the week endpoint has no region filter, so every
+region is kept.
 
 **Stored as sent**: the cache keeps `eventName` (as the listing's title), `server` (as the world
 it is listed on), `location`, `esrbRating` and `eventURL` exactly as the calendar sent them, an empty title when
@@ -426,8 +424,8 @@ again. The list derives them once per change to those fields, not every frame.
 no authentication, and records each in the listing cache as `Partake`, keyed by the event's ID, as a
 one-off. Opening the browser fetches it, unless the source is within its cooldown (8 hours, or
 the Settings cooldown if longer); the request is recorded before it is sent, so a failed one counts
-too. Download and parsing run off the game thread. An event is recorded only when its world or its
-data centre is in the travel region; the API has no region filter.
+too. Download and parsing run off the game thread. An event is recorded when its world or its
+data centre is one the game has; the API has no region filter, so every region is kept.
 
 - **Raw values**: the cache keeps the title, world, data centre, location, links, age rating and
   tags exactly as Partake sent them (links in `linkTexts`; the rating and tags are for "Tags and
@@ -596,13 +594,13 @@ right, under a line of search and filters.
   as narrow as 320 pixels.
 
 - **Ingest**: every Party Finder ad in the None category the game sends is recorded in the listing
-  cache as `InGamePartyFinder`, keyed by the PF listing ID, with its text (`description`, glyphs
+  cache as `InGamePartyFinder`, keyed by the PF listing ID and region (see "xivpf"), with its text (`description`, glyphs
   included) and the world it is listed on (`listedOn`). Its title is the first line of the
   normalised text, cut to 60 characters with "…" when longer. The cache is saved 5 seconds after
   the first change since the last save, and on unload, not once per listing.
 - **Which listings**: in-game and xivpf Party Finder ads with at least one parsed address, FFXIV
   Venues venues with an address, Partake events, and FFXIV RP Event Calendar events with an address
-  or a location, in the travel region. An entry with a hidden member (below) isn't shown. An xivpf ad the game has also sent shows once,
+  or a location, in the region listed. An entry with a hidden member (below) isn't shown. An xivpf ad the game has also sent shows once,
   usually as the in-game copy (see "xivpf"). A listing with no opening to list (below) isn't shown.
   Duplicates show as one entry (below).
 - **Openings** (`Schedules`), all instants in UTC:
@@ -618,7 +616,7 @@ right, under a line of search and filters.
   - FFXIV RP Event Calendar: its occurrences; one-off when the calendar says it doesn't recur.
   - Party Finder ads: the times read from the text (see "Opening times in Party Finder ads"), in the
     zone it writes, else the zone of a venue or event at its address (see "Duplicates"), else the
-    region default for the character's region (a European ad's language isn't
+    region default for the region listed (a European ad's language isn't
     known, so London). An ad is still listed for 1 hour after it was last seen (a PF ad's longest
     life), plus the source's cooldown for xivpf. "24/7" is always open while still listed. "Open
     now", or a closing time alone, is open until that time while still listed; once that time has
@@ -687,7 +685,7 @@ right, under a line of search and filters.
   ("until Mon 16 Nov 23:00" when it closes more than a day ahead), "Open now" when the end isn't
   known, "Open now · 24h", or for a later opening its times ("20:00–23:00", or "20:00" without an end).
   Rows out of view are spaced, not drawn. The list is rebuilt only when it can change: when the
-  cache (a fetch, an ad seen, a mark), the character's region, the cooldown or the time and date
+  cache (a fetch, an ad seen, a mark), the region listed, the cooldown or the time and date
   formats change, at local midnight, and when an opening it could list starts, ends, comes within
   30 days (one-offs) or within a day of closing, or an ad stops counting as listed. An opening that
   has ended before the list is next grouped shows "Closed" in the row and detail pane.
@@ -771,6 +769,9 @@ right, under a line of search and filters.
        ignoring case. Links to people and single events (Twitch, Kick, YouTube, X, Instagram, TikTok,
        Bluesky, SoundCloud, Mixcloud, Partake) are never a place's website: about half the
        non-Discord links in venue ads are DJs' Twitch channels.
+    - Only the region listed is matched, so whether a venue is still at a place in another region can't be
+      told. Such a place never moves by website (a brand's venues in two regions often share one), and by
+      FFXIV Venues ID only when it has seen no other venue.
     - Discord invites never move a place on their own: 5% of FFXIV Venues' invites are shared across
       venues (brand and community servers). Names, managers and opening times aren't used; opening
       patterns are spike `e5a21c9f`.
@@ -789,7 +790,9 @@ right, under a line of search and filters.
     An entry with that plot or apartment among its addresses and an opening in progress is marked
     visited as its button would, whether or not the browser is open. Entries are checked on arriving,
     then once a minute while there, against the list as last built, rebuilt first only if it has
-    changed since (as above), as a rebuild is too slow for the game thread to run often. Entries naming only the ward, and
+    changed since (as above), as a rebuild is too slow for the game thread to run often. While the
+    browser lists another region than the one the player is in, that region's entries are worked out
+    the same way for this. Entries naming only the ward, and
     places outside housing, never count. Each entry is marked at most once per stay at an address, so
     one marked not visited while the player is still there stays unmarked; leaving starts a new stay.
   - **Hide**: listings are merged before hidden ones are left out, and an entry whose place or any
@@ -804,7 +807,8 @@ right, under a line of search and filters.
   selection is saved in the settings (`SelectedSource`, `SelectedId`), so it shows again when the
   window is reopened or the game restarted, and is forgotten once the listing is no longer listed. A
   saved selection with an unknown source, or only one of the two, is cleared on load. A listing the
-  filters leave out stays selected, and its details show again once they let it through.
+  filters leave out, or in another region than the one listed, stays selected, and its details show
+  again once it is listed.
 - **Filters and search** (`ListingFilters`): above the list, a search box, then chips that wrap onto
   more lines when the window is narrow, with the count of entries listed at the right. Every change
   applies at once and is saved in the settings (`Filters`), so it stays set when the window is
@@ -815,6 +819,7 @@ right, under a line of search and filters.
   - **Show hidden** lists hidden entries too; otherwise they are left out (see "Hide").
   - **Tags**, with a downward caret after its label, opens a menu of interests to tick; the entry must have every one ticked. Each ticked
     interest also shows as a lit chip ("Bars ×") that unticks it when clicked.
+  - **Region** (`RegionFilter`), before Tags: see "Region" below. Unlike the others it isn't saved.
   - **Search**: space-separated terms must all match, ignoring case and Latin accents ("okami"
     finds "Ōkami", "cafe" finds "Café", "bjork" finds "Bjørk"), anywhere in the entry's
     titles as shown (every member's), its About text or its interests' labels. `-term` leaves out
@@ -827,13 +832,25 @@ right, under a line of search and filters.
   When there are entries but the filters let none through (hidden ones count as entries), the list
   says "No listings match these filters." and suggests removing some or clearing the search, and the
   detail pane is blank.
-- **Region in the list**: a listing is in the travel region by the same fields it is filtered on
-  when recorded (`TravelRegion.Includes`): the world it is listed on, or for a Partake event that
-  world or its data centre; an FFXIV Venues venue by its address's world as shown, misspellings
-  corrected. The list follows a character switch within a second.
-  While no character is logged in (or its home world is unknown) the window shows only "Log in to a
-  character to see the venues it can travel to." Nothing else in the window mentions the region.
-  Hidden venues in Settings lists every hidden listing, whatever its region.
+- **Region**: the list shows one region's listings: the home region of the logged-in character, until
+  the player picks another; then that one until they log out (Data Centre Travel included), reload the
+  plugin or close the game. It is never saved. The chip, with a downward caret, names the region listed
+  and is lit while that isn't the character's own; its menu has a radio button per region, by name
+  (Europe, Japan, North America, Oceania), the character's own marked "(home)", and closes on a pick. The single-column Filters menu has the same buttons, and
+  counts a region other than the character's as a filter that is on.
+  - A listing is in a region (`TravelRegion.Includes`) by the world it is listed on, or for a Partake
+    event that world or its data centre; an FFXIV Venues venue by its address's world as shown,
+    misspellings corrected. Times with no zone are read in the region's default zone, and shown in
+    local time as ever.
+  - After a pick the last list stays up for the few frames it takes to parse the new region's listings
+    (see "Limits").
+  - Travel is disabled, saying why, when the address is in a region the character's home region has no
+    Data Centre Travel to (`RegionFilter.CanTravel`): every region reaches itself and Oceania, and North
+    America and Europe reach each other since 1 December 2026, which Square Enix calls temporary.
+    Lifestream decides the rest. Copy, Map, the links and Add to calendar work for any region.
+  - While no character is logged in (or its home world is unknown) the window shows only "Log in to a
+    character to see its region's venues." Hidden venues in Settings lists every hidden listing,
+    whatever its region.
 - **Addresses** under Location show as "World · District · Ward 20, Plot 28": a missing world or
   district is left out; an apartment is "Ward 5, Subdivision, Apartment 12" (Subdivision only when the
   ad says so); a room adds ", Room B1". Districts use their English names. A world taken from the
@@ -984,7 +1001,9 @@ Caps on user-configurable lists and text, and how input from other players or th
   A save copies only the changed sources' listings on the game thread (about 0.1 ms for 400 in-game
   ads, 0.5 ms for 1,400 venues) and serialises them off it. Loading every file takes about 20 ms for
   2,700 listings; working out every listing's address and schedule once takes about 130–280 ms, on the
-  list's first rebuild, as before.
+  list's first rebuild, as before. Keeping every region's listings from xivpf, Partake and the RP
+  calendar about trebles what those files hold; only the region listed is worked out. On a pick that
+  region is parsed off the game thread and then worked out a few milliseconds a frame, like the first list.
 - Finding duplicates groups listings by address with one dictionary pass per rebuild, then compares
   the listings at each address pairwise. An address has a handful of listings at most, so this stays
   linear in the number of listings.
@@ -1011,8 +1030,8 @@ Caps on user-configurable lists and text, and how input from other players or th
 - A Partake fetch is at most 5 pages of 200 events, read off the game thread. Each event's location
   is parsed once per text, like an ad; its title, world and links are worked out once per rebuild
   of the list, about 150 events.
-- An FFXIV Venues fetch is at most one request per data centre in the region (4 for North America and
-  Japan, 2 for Europe, 1 for Oceania), each read in one pass over its venues, off the game thread; a venue's links
+- An FFXIV Venues fetch is at most one request per data centre in the region listed (4 for North America and
+  Japan, 2 for Europe, 1 for Oceania; 11 in 8 hours for someone who picks every region), each read in one pass over its venues, off the game thread; a venue's links
   are two plus any invites in its description, and titles are cut to 60 characters when shown. The list (about 750 of 1,400 venues,
   1.6 MB) keeps `cache/FfxivVenues.json` under about 1.1 MB, of which descriptions are about 260 KB.
 - Images are fetched only for entries drawn, three at a time, each source a handful of requests at

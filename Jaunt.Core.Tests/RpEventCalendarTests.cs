@@ -39,13 +39,14 @@ public class RpEventCalendarTests
     [Theory]
     [InlineData("\"Alpha\"", true)]
     [InlineData("\" alpha \"", true)]
-    [InlineData("\"Balmung\"", false)]
+    [InlineData("\"Balmung\"", true)]
+    [InlineData("\"Nowhere\"", false)]
     [InlineData("null", false)]
-    public void RecordingForARegionLeavesOutEventsOnOtherServersOrNone(string server, bool kept)
+    public void RecordingKeepsEveryRegionsEventsButNotOnUnknownServersOrNone(string server, bool kept)
     {
         var cache = new ListingCache();
 
-        RpEventCalendar.Record(cache, [Single(RowJson(server: server))], Now, TestGazetteer.Instance.TravelRegion("Moogle"));
+        RpEventCalendar.Record(cache, [Single(RowJson(server: server))], Now, TestGazetteer.Instance);
 
         Assert.Equal(kept, cache.Count == 1);
     }

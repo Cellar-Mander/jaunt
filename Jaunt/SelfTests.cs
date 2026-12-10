@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.SelfTest;
+using Jaunt.Core.Browser;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
 using Jaunt.Listings;
@@ -435,20 +436,20 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
     {
         var time = new ManualTime();
         var cache = new ListingCache();
-        var inGame = cache.SeenAd(ListingSource.InGamePartyFinder, "9000002", "Self-test Den Goblet W3 P7", "Gilgamesh", time.Now.AddDays(-1));
+        var inGame = cache.SeenAd(ListingSource.InGamePartyFinder, PartyFinderAds.KeyOf("9000002", gazetteer.TravelRegion("Gilgamesh")!), "Self-test Den Goblet W3 P7", "Gilgamesh", time.Now.AddDays(-1));
         var start = time.Now;
         var saves = 0;
-        using var listings = FetchedListings.Xivpf(() => gazetteer.TravelRegion("Cuchulainn"), cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, new FakeSource(XivpfJson), time);
+        using var listings = FetchedListings.Xivpf(() => gazetteer.TravelRegion("Cuchulainn"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, new FakeSource(XivpfJson), time);
         listings.FetchIfDue();
         Check(cache.LastFetched(ListingSource.Xivpf) == start, "the request wasn't recorded before it was sent");
         foreach (var wait in WaitFor(listings.Fetching, "the fetch"))
             yield return wait;
 
-        var club = cache.Find(ListingSource.Xivpf, "9000001");
+        var club = cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000001", gazetteer.TravelRegion("Cuchulainn")!));
         Check(club?.Description == "Self-test Club Mist W14 P33" && club.ListedOn == "Cuchulainn", "the venue ad wasn't recorded with its text and world");
-        Check(cache.Find(ListingSource.Xivpf, "9000003") is null, "the raid listing was recorded");
-        Check(cache.Find(ListingSource.Xivpf, "9000004") is null, "the ad on Bismarck, outside North America, was recorded");
-        var den = cache.Find(ListingSource.Xivpf, "9000002");
+        Check(cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000003", gazetteer.TravelRegion("Cuchulainn")!)) is null, "the raid listing was recorded");
+        Check(cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000004", gazetteer.TravelRegion("Bismarck")!)) is not null, "the ad on Bismarck, outside North America, wasn't recorded");
+        var den = cache.Find(ListingSource.Xivpf, PartyFinderAds.KeyOf("9000002", gazetteer.TravelRegion("Cuchulainn")!));
         Check(den is not null && Xivpf.ShownInGame(cache, den), "the ad the game also sent isn't left to the in-game copy");
         Check(inGame.LastSeen == start, "the in-game copy's last seen time didn't move to the fetch");
         Check(saves >= 2, $"saved {saves} times, not after the request and again after the ads");
@@ -467,7 +468,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
 #pragma warning disable IDISP001 // The fetcher's HttpClient disposes it
         var source = new FakeSource(PartakeJson);
 #pragma warning restore IDISP001
-        using var listings = FetchedListings.Partake(() => gazetteer.TravelRegion("Lich"), cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, source, time);
+        using var listings = FetchedListings.Partake(() => gazetteer.TravelRegion("Lich"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, source, time);
         listings.FetchIfDue();
         Check(cache.LastFetched(ListingSource.Partake) == start, "the request wasn't recorded before it was sent");
         foreach (var wait in WaitFor(listings.Fetching, "the fetch"))
@@ -479,7 +480,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
             "the upcoming event wasn't recorded with its world, location and times");
         Check(cache.Find(ListingSource.Partake, "9100002") is null, "the event that ended was recorded");
         Check(cache.Find(ListingSource.Partake, "9100003") is null, "the event with no world was recorded");
-        Check(cache.Find(ListingSource.Partake, "9100004") is null, "the event on Gilgamesh, outside Europe, was recorded");
+        Check(cache.Find(ListingSource.Partake, "9100004") is not null, "the event on Gilgamesh, outside Europe, wasn't recorded");
         Check(saves >= 2, $"saved {saves} times, not after the request and again after the events");
 
         time.Now += RefreshPolicy.Minimum(ListingSource.Partake)!.Value - TimeSpan.FromMinutes(1);
@@ -494,7 +495,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         var cache = new ListingCache();
         var start = time.Now;
         var saves = 0;
-        using var listings = FetchedListings.RpEventCalendar(() => gazetteer.TravelRegion("Balmung"), cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, new FakeSource(RpCalendarJson), time);
+        using var listings = FetchedListings.RpEventCalendar(() => gazetteer.TravelRegion("Balmung"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, new FakeSource(RpCalendarJson), time);
         listings.FetchIfDue();
         Check(cache.LastFetched(ListingSource.RpEventCalendar) == start, "the request wasn't recorded before it was sent");
         foreach (var wait in WaitFor(listings.Fetching, "the fetch"))

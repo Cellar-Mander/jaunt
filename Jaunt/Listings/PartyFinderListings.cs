@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Dalamud.Game.Gui.PartyFinder.Types;
 using Dalamud.Plugin.Services;
+using Jaunt.Core.Browser;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
 
@@ -9,7 +10,7 @@ namespace Jaunt.Listings;
 
 /// <summary>
 /// Records every Party Finder ad in the None category the game sends (venues and events advertise
-/// there) on a world the character can travel to in the listing cache, and saves the cache a few seconds after the last change.
+/// there) in the listing cache, and saves the cache a few seconds after the last change.
 /// </summary>
 /// <remarks>
 /// The game sends listings in batches while the player browses the Party Finder, and a save
@@ -23,17 +24,17 @@ internal sealed class PartyFinderListings : IDisposable
     private readonly IFramework framework;
     private readonly IPluginLog log;
     private readonly ListingCache cache;
-    private readonly Func<TravelRegion?> region;
+    private readonly Gazetteer gazetteer;
     private readonly Action save;
     private DateTimeOffset? saveDue;
 
-    public PartyFinderListings(IPartyFinderGui partyFinderGui, IFramework framework, IPluginLog log, ListingCache cache, Func<TravelRegion?> region, Action save)
+    public PartyFinderListings(IPartyFinderGui partyFinderGui, IFramework framework, IPluginLog log, ListingCache cache, Gazetteer gazetteer, Action save)
     {
         this.partyFinderGui = partyFinderGui;
         this.framework = framework;
         this.log = log;
         this.cache = cache;
-        this.region = region;
+        this.gazetteer = gazetteer;
         this.save = save;
         partyFinderGui.ReceiveListing += OnReceiveListing;
         framework.Update += OnUpdate;
@@ -47,15 +48,15 @@ internal sealed class PartyFinderListings : IDisposable
 
         try
         {
-            // The game sends only the character's data centre, so this rarely drops one; an unknown region keeps all
             var world = listing.World.ValueNullable?.Name.ExtractText();
-            if (region() is { } travel && !travel.IncludesWorld(world))
+            // No region lists an ad on a world Jaunt doesn't know
+            if (gazetteer.TravelRegion(world) is not { } region)
                 return;
 
             var now = DateTimeOffset.UtcNow;
             cache.SeenAd(
                 ListingSource.InGamePartyFinder,
-                listing.Id.ToString(CultureInfo.InvariantCulture),
+                PartyFinderAds.KeyOf(listing.Id.ToString(CultureInfo.InvariantCulture), region),
                 listing.Description.TextValue,
                 world,
                 now,

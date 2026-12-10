@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Jaunt.Core.Browser;
 using Jaunt.Core.Text;
 
 namespace Jaunt.Core.Listings;
@@ -55,22 +56,28 @@ public static class Xivpf
     /// same text, counts as seen now there too, so the in-game copy, which the list prefers, shows
     /// when it was last listed. With other text the in-game copy is out of date and is left alone.
     /// </summary>
-    /// <param name="region">
-    /// The worlds the character can travel to; an ad put up on another world, or on none xivpf names, is
-    /// left out. Null keeps every ad, as when loading the cache.
+    /// <param name="gazetteer">
+    /// The worlds there are; an ad put up on any other, or on none xivpf names, is left out, as no
+    /// region lists it, and their regions, for the ID it is cached under (<see cref="PartyFinderAds.KeyOf"/>).
+    /// Null keeps every ad under its own ID.
     /// </param>
     /// <param name="cooldownMinutes">The Settings cooldown, for <see cref="ListingCache.SeenAd"/>.</param>
     public static void Record(
-        ListingCache cache, IEnumerable<Ad> ads, DateTimeOffset now, TravelRegion? region = null,
+        ListingCache cache, IEnumerable<Ad> ads, DateTimeOffset now, Gazetteer? gazetteer = null,
         int cooldownMinutes = RefreshPolicy.DefaultCooldownMinutes)
     {
         foreach (var ad in ads)
         {
-            if (region is not null && !region.IncludesWorld(ad.ListedOn))
-                continue;
+            var id = ad.Id;
+            if (gazetteer is not null)
+            {
+                if (gazetteer.TravelRegion(ad.ListedOn) is not { } region)
+                    continue;
+                id = PartyFinderAds.KeyOf(id, region);
+            }
 
-            cache.SeenAd(ListingSource.Xivpf, ad.Id, ad.Description, ad.ListedOn, now, cooldownMinutes, ad.Poster);
-            if (cache.Find(ListingSource.InGamePartyFinder, ad.Id) is { } inGame
+            cache.SeenAd(ListingSource.Xivpf, id, ad.Description, ad.ListedOn, now, cooldownMinutes, ad.Poster);
+            if (cache.Find(ListingSource.InGamePartyFinder, id) is { } inGame
                 && string.Equals(inGame.Description, ad.Description, StringComparison.Ordinal))
             {
                 // A copy cached without its poster would otherwise go on showing a blacklisted player's ad

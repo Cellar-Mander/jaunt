@@ -45,6 +45,16 @@ public class PerFrameAllocationTests
         AssertNoAllocation(() => DrawMarks(entries, places));
     }
 
+    // The region chip's label and whether it is lit, and whether the list must be worked out or warmed
+    [Fact]
+    public void RegionFilterDoesNotAllocatePerFrame()
+    {
+        var home = TestGazetteer.Instance.TravelRegion("Siren");
+        var regions = new RegionFilter(TestGazetteer.Instance, () => home);
+        regions.Pick(TestGazetteer.Instance.TravelRegion("Moogle")!);
+        AssertNoAllocation(() => regions.CurrentLabel.Length + (regions.Changed ? 1 : 0) + (ReferenceEquals(regions.Current, home) ? 1 : 0));
+    }
+
     // Each row drawn without an icon picks its pictogram
     [Fact]
     public void IconInterestDoesNotAllocatePerFrame()

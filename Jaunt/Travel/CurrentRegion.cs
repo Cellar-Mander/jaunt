@@ -4,8 +4,8 @@ using Jaunt.Core.Text;
 namespace Jaunt.Travel;
 
 /// <summary>
-/// The worlds the logged-in character can travel to, from its home world, worked out again only when
-/// the home world changes, so it is cheap to ask every frame. Use on the game thread.
+/// The logged-in character's home region, from its home world, looked up again only when the home world
+/// changes, so it is cheap to ask every frame. Use on the game thread.
 /// </summary>
 internal sealed class CurrentRegion
 {
