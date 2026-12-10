@@ -120,6 +120,41 @@ public class ListingTagsTests
     }
 
     [Theory]
+    [InlineData("ASC is OPEN! Join DJSeikat,Luckroll,Stella from 9pm-12am! Bar-Gamba-Giveaways-50/50! Primal/Excal/LavB/W25/P6")]
+    [InlineData("GLACIAL EMBRACE 10PM-3AM ET Mari Goblet W3 P42 DJDie, The Mu, Nyx Darkly and FrostQueen Maya!")]
+    [InlineData("Full bar, 50/50 | DjKittynip 9pm - 12a ET | Primal | Levi | Shiro | W27P15")]
+    [InlineData("Live Dj100Mil DRT20Mil Bingo Giveaways Kraken Empy W25")]
+    [InlineData("HELIOS DARK ROYALTY 50M DRT + 20M Bingo + Glam Contest | Dyna-Mari-Mist-W1-P15 4DJS!")]
+    [InlineData("CHURCH OF SYCHOS | W5P13| 5DJs ,Bar, Giveaways, & Scratch")]
+    [InlineData("THE SIGIL 80's night |4Dj/Bar|Primal/Famfrit/Goblet/W26.P60|8pm-12am EST")]
+    [InlineData("Gamba | Raffle | Slots | W/ dDJ Velouria | Raff LavBed W8 P57")]
+    [InlineData("VixXxeN OPEN 18+ NSFW SyncDJs Courts Dynamis - Kraken Empyreum W12 P2")]
+    [InlineData("KITSUNES LOUNGE Today! 7PM ST Games&LiveDjs&Drinks - Light.Phoenix.Shirogane.W13.P15")]
+    [InlineData("30Mil. in Giveaways | Gposes | LiveDJ's Rekse Moonpie Themis")]
+    [InlineData("SOUNDSCAPES DJ配信/雑談 Today 19:50-24:00")]
+    [InlineData("Djinn bar, then DJSeikat")] // a later word counts too
+    [InlineData("Tonight 4djs")]
+    [InlineData("Tonight LiveDJ")]
+    public void ADjRunIntoANameOrNumberCountsAsClubs(string text) => Assert.True(InterestsOf(text).HasFlag(Interests.Clubs));
+
+    [Theory]
+    [InlineData("Djinn & Tonic - Open house/venue - Soph, Gob W14/P19 - Have a wander about, relax & enjoy - AFK friendly")]
+    [InlineData("DJINN")]
+    [InlineData("djinn")]
+    [InlineData("Kujaku Smoke Lounge, eastern adjacent smoke lounge")]
+    [InlineData("On-the-fly furnishing adjustments")]
+    [InlineData("8PM EST! Live Music Gamba | 50/50 | https://discord.gg/kDjYBkjbQ")]
+    [InlineData("Alpha - Goblet W22 P50 discord.gg/u9DJHVVnf")]
+    [InlineData("Wifi: LLS-ZJWYV4FLFWDJ")]
+    [InlineData("Djävulen")] // an accented letter has case too
+    [InlineData("Tonight DJX")] // a capital as the text's last letter, with none after it to read
+    public void OtherWordsWithDjInThemAreNotClubs(string text)
+    {
+        // revert-check: not revert-sensitive (guards against the run-on rule matching too much)
+        Assert.False(InterestsOf(text).HasFlag(Interests.Clubs));
+    }
+
+    [Theory]
     [InlineData("Come party with us", true)]
     [InlineData("Come with us", false)]
     public void PartyCountsAsAClubNight(string text, bool club) => Assert.Equal(club, InterestsOf(text).HasFlag(Interests.Clubs));

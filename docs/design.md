@@ -546,6 +546,9 @@ again.
   and comedy, comedians, stand-up, improv and theatre as Live shows ("play", "drama", "show" and
   "line" don't count, being common in other ads);
   "fight" alone doesn't count, as FC ads use it ("we fight together"); a Twitch link or "party" counts as Clubs.
+  A DJ run into a name or number counts as Clubs too: a word starting with "DJ" or ending with "DJ" or
+  "DJs", where a digit or the word's capitals set it apart (`DJSeikat`, `4DJs`, `SyncDJs`, but not `Djinn`,
+  `DJINN` or a Discord invite's `kDjYBkjbQ`).
   "Club" counts as Clubs only when the text names no other kind of club (social, host, hostess,
   gentleman's, strip, book, fight, supper or members club): "The Wildwood Club ... bathhouse and
   social club" is a social club, so its bare "club" doesn't count either; "nightclub" always counts. On the labelled corpus's 274 venue ads, 254 get at least one interest; the
