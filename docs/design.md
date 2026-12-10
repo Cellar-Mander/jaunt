@@ -556,11 +556,11 @@ again.
   venue's or event's interests are its tags' and its name's or title's keywords together.
   FFXIV RP Event Calendar events are always Roleplay.
 - **SFW or NSFW**: the browser's safety filter is SFW only. A listing that marks itself neither
-  SFW nor NSFW but has an age restriction counts as NSFW. An explicit word in the text means the
-  word `NSFW` (NSFW, even if it also says SFW) or `SFW`; an age restriction is `18+`, `21+`, `+18`,
-  `R18`, `R-18`, "adults only", 18禁 or 成人向け, also at the end of a word (`RP18+`, `Plot13/18+`), not a
-  bare number ("W18"), one run on from a digit (`118+`) or the end of opening hours in server time
-  (`18-21+ST`). Per source:
+  SFW nor NSFW but has an age restriction or, in an ad or shout, an adult term counts as NSFW. An
+  explicit word in the text means the word `NSFW` (NSFW, even if it also says SFW) or `SFW`; an age
+  restriction is `18+`, `21+`, `+18`, `R18`, `R-18`, "adults only", 18禁 or 成人向け, also at the end of
+  a word (`RP18+`, `Plot13/18+`), not a bare number ("W18"), one run on from a digit (`118+`) or the
+  end of opening hours in server time (`18-21+ST`). Per source:
   - FFXIV Venues: its `sfw` field decides; a venue cached before it was kept counts as SFW until
     the next fetch.
   - Partake: an explicit word in the title wins; otherwise `ageRating` `ADULT` (any case) is NSFW,
@@ -568,7 +568,13 @@ again.
   - FFXIV RP Event Calendar: an explicit word in the name wins; otherwise Adults Only (the rating,
     or the `[AO]` tag when there is none) is NSFW, and Mature and Teen are SFW: Mature's 16+ is a
     content rating, not an age restriction.
-  - Party Finder ads: an explicit word wins; otherwise an age restriction is NSFW.
+  - Party Finder ads and shouts: an explicit word wins; otherwise an age restriction or an adult term
+    is NSFW. Adult terms are whole words or phrases only adult venues use in the captured ads:
+    `courts` (short for courtesans), `courtesan(s)`, `escort(s)`, `lewd`, `lingerie`, `strip`
+    (`Strip DRT`), `redlight`, `red light`, `adult` before `venue`, `lounge` or `entertainment`,
+    `sub&dom`, and a word ending in `nsfw` (`estNSFW`). Words ordinary venues use too don't count,
+    such as `court`, `host club`, `bathhouse`, `dancers`, `naughty`, `sin` and `degen`. The other
+    sources send a rating, so adult terms don't change theirs.
 - **Listings shown as one**: every member's interests, and NSFW when any member is: NSFW always
   wins over SFW, even over an FFXIV Venues venue marked SFW.
 

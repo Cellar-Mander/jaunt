@@ -234,6 +234,56 @@ public class ListingTagsTests
     [InlineData("Lounge", false)]
     public void AnAdIsNsfwWhenItSaysSoOrGivesAnAgeWithoutSayingSfw(string text, bool nsfw) => Assert.Equal(nsfw, ListingTags.Of(Ad(text)).Nsfw);
 
+    // Captured ads that gave no age and said neither SFW nor NSFW
+    [Theory]
+    [InlineData("Silk Rhapso OPEN NOW! | Drinks | Courts | Raffle/Gamba | VIP | Photos | 4 DJs | Dyn-Mar-Gob-W5-P13")]
+    [InlineData("DJ CHOICE TONIGHT @ CALYX | 19-01 ST | Courtesans, Gamba, Drinks & Dancing | Raiden Empy W17 P12")]
+    [InlineData("RP FC - Looking for sexy Casino Bunnies for escort, courtesan and dancer roles at Lucky Sevens!")]
+    [InlineData("The Drop Zone is looking for new staff members Security/Barender/Gambler/Escort Dm me")]
+    [InlineData("RP FC - Recruiting new Casino Bunnies for escorts, dancers")]
+    [InlineData("RP FC - Looking for sexy Casino Bunnies for courtesan and dancer roles at Lucky Sevens!")]
+    [InlineData("Lewd Night CLUB PULSE Live DJ's 6p-1a ET Bar BJ DRT Giveaways Diabolos.Mist.W26.P45")]
+    [InlineData("VOIDSENT @10pm EST Lingerie Party | 20M Glam | Gamba | Diabolos/Mist/W9/P32")]
+    [InlineData("CREAM HO HO HOLIDAY PARTY! Sat 8PM-2AM EST | 300M DRT! 200M Strip DRT! discord.gg/creamffxiv")]
+    [InlineData("REDLIGHT Dyn-Raf-Gob-W5-P5 twitch.tv/beatjumper02")]
+    [InlineData("NINJAS HIDEAWAY Roxannas Red Light, Live DJs Giveaways. New Location Omega|Goblet|W8|P38")]
+    [InlineData("[THE MIKOSHI'S REST] [RP] - Adult Venue/Lounge - Open 6PM PT - Mateus Shiro W10 P16")]
+    [InlineData("[THE MIKOSHI'S REST] [RP] - Adult Entertainment Venue/Lounge - Open Fri/Sun")]
+    [InlineData("[RP]SHINKU TATSU Open Now! [A Gay Adult Lounge & Bathhouse][Mat | Shiro | W19 | P37]")]
+    [InlineData("Sub&Dom Event at TheDropZone OPEN NOW Alpha Goblet W2 P60")]
+    [InlineData("LUNAR MUSIC || GRAND OPENING || Materia | Sophia | Mist | 22 | 2 | 11/27 | 7 PM - 12 AM estNSFW 10 MIL")]
+    [InlineData("Adult Lounge | Drinks | Courts")] // made up: a phrase and a word together
+    public void AnAdNamingAnAdultServiceIsNsfw(string text)
+    {
+        Assert.True(ListingTags.Of(Ad(text)).Nsfw);
+        Assert.False(ListingTags.Of(Ad($"[SFW] {text}")).Nsfw); // an explicit word wins
+    }
+
+    [Theory]
+    [InlineData("Court of LalaLAW presents, Fight club. Mateus, Empy, W27 P60 8pm EST")]
+    [InlineData("Elezen with chicken strips, feel free to join and yap or come visit! Maduin Goblet ward 9 plot 43")]
+    [InlineData("Retro Nerds is actively recruiting trying to create an active and fun community of adult gamers :)")]
+    [InlineData("[Cuchulainn] <BLACK IVY>Lounge and Host Club | Bath House | Join us tonight 6:30-9:30 pm EST | LB W13 P27!")]
+    [InlineData("PROJECT XIV - OPEN NOW! Omega LB W29 P06 Naughty Santa partake.gg/events/56862")]
+    [InlineData("TWIN SINS is open 6pm-1am cst. Music, bj, raffle, scratchers, and slots! Come indulge in sin. Golem Goblet W27 P13")]
+    [InlineData("[Eofes Town] Materia DC / Bismarck, Goblet W15 (Main & Sub). Whole ward welcomes you!")]
+    public void AnAdWithWordsOrdinaryVenuesUseIsNotNsfw(string text)
+    {
+        // revert-check: not revert-sensitive (guards the new adult terms against matching too much)
+        Assert.False(ListingTags.Of(Ad(text)).Nsfw);
+    }
+
+    [Fact]
+    public void AdultTermsLeaveTheOtherSourcesRatingsAlone()
+    {
+        // revert-check: not revert-sensitive (guards the sources that send a rating against the new adult terms)
+        Assert.False(ListingTags.Of(PartakeEvent("Lewd Night", "MATURE")).Nsfw);
+        Assert.False(ListingTags.Of(CalendarEvent("Lewd Night", "Mature")).Nsfw);
+        var venue = Venue(true);
+        venue.Title = "Redlight";
+        Assert.False(ListingTags.Of(venue).Nsfw);
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]

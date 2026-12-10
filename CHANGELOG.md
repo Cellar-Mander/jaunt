@@ -7,6 +7,7 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 - Party Finder ads, from the game or xivpf, and shouts from players on your in-game blacklist are no longer shown or merged into a venue's listing. Taking a player off the blacklist brings their ads back. Their other characters aren't recognised. The blacklist is never saved, and ads keep only a hash of their poster's name and home world.
 - A listing's details no longer show a Lineup of performers.
 - An "open now" Party Finder ad or shout and an ad for the same address that opened in the last 3 hours without a closing time now show as one listing, not two.
+- Party Finder ads and shouts that name adult services, such as courts, strip games or a lingerie night, now count as NSFW even without "NSFW" or an age such as "18+". An ad that says SFW still counts as SFW.
 
 ## 0.1.0.0 - 2026-11-25
 
