@@ -108,6 +108,8 @@ public partial class BrowserListTests
         Assert.Equal(2, rows.Count);
         var tavern = Assert.Single(rows, r => r.Members.Count == 2);
         Assert.Equal((ListingSource.FfxivVenues, "The Tavern"), (tavern.Listing.Source, tavern.Title));
+        // An ad's address, as it can name the room
+        Assert.Same(tavern.Members.Single(m => m.Listing.Source.IsAd()).Details.Addresses[0], tavern.Details.Addresses[0]);
         Assert.Equal(["The Tavern", "Next Door"], rows.Select(r => r.Title).Order().Reverse());
     }
 

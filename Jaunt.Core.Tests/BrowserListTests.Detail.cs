@@ -101,6 +101,28 @@ public partial class BrowserListTests
     }
 
     [Fact]
+    public void AnEventsFirstLinkIsItsPageAndALaterInviteItsDiscord()
+    {
+        var gala = Event(ListingSource.Partake, "p", "Gala", "Empyreum W16 P20");
+        gala.StartsAt = Now.AddHours(1);
+        gala.LinkTexts = ["https://gala.example.com", "https://discord.gg/gala"];
+
+        var view = Detail();
+
+        Assert.Equal((0, 1), (view.Page, view.Discord));
+        Assert.Equal(new Uri("https://gala.example.com"), view.Calendar?.Url);
+    }
+
+    [Fact]
+    public void LocationListsAtMostSixAddressesAndPlaces()
+    {
+        Ad("a", "Tavern night Empyreum W16 P20 then Limsa X 9.2 Y 10.8, Kugane X 12.2 Y 10.5, Mor Dhona X 22.3 Y 8.1, "
+            + "Foundation X 10.0 Y 12.1, New Gridania X 11.9 Y 11.8, Central Thanalan X 21.1 Y 18.1, Shaaloani X 29.1 Y 30.8");
+
+        Assert.Equal(BrowserList.MaxAddresses, Detail().Addresses.Length);
+    }
+
+    [Fact]
     public void AnNsfwEntrySaysSoInItsRating()
     {
         Event(ListingSource.RpEventCalendar, "e", "Gala", "Siren Empyreum W16 P20").Rating = "Adults Only";

@@ -171,15 +171,104 @@ public partial class BrowserListTests
     [Fact]
     public void ReadsAnAdsTimesAgainWhenSeenOnAnotherDay()
     {
-        const string Tonight = "Tavern night Siren Empyreum W16 P20 tonight 11pm ST";
-        cache.SeenAd(ListingSource.InGamePartyFinder, "a", Tonight, "Siren", Now.AddDays(-1));
+        // The day seen picks the year of a date
+        const string Dated = "Tavern night Siren Empyreum W16 P20 on 11/20 9pm ST";
+        cache.SeenAd(ListingSource.InGamePartyFinder, "a", Dated, "Siren", Now.AddYears(-1));
         var list = Refreshed(List());
         Assert.Equal(0, list.ListingCount);
 
-        cache.SeenAd(ListingSource.InGamePartyFinder, "a", Tonight, "Siren", Now.AddMinutes(-5));
+        cache.SeenAd(ListingSource.InGamePartyFinder, "a", Dated, "Siren", Now.AddMinutes(-5));
         list.Refresh(Now);
 
         Assert.Equal(1, list.ListingCount);
+    }
+
+    [Fact]
+    public void ReadsAnAdsTimesAgainWhenItsTextChanges()
+    {
+        var list = Refreshed(List());
+        Ad("a", "Tavern night Siren Empyreum W16 P20 6pm-7pm ST");
+        list.Refresh(Now);
+        Assert.Equal(0, list.ListingCount);
+
+        Ad("a", "Tavern night Siren Empyreum W16 P20 till 11pm ST");
+        list.Refresh(Now);
+
+        Assert.Equal(1, list.ListingCount);
+    }
+
+    // An ad dated beyond the days listed is passed over until the date comes within them, on Nov 20 at 21:00
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AnAdPassedOverIsListedOnceItsDateComesWithinRange(int minutesLate)
+    {
+        var comes = new DateTimeOffset(2026, 11, 20, 21, 0, 0, TimeSpan.Zero);
+        cache.SeenAd(ListingSource.InGamePartyFinder, "a", "Tavern night Siren Empyreum W16 P20 Dec 1 9pm ST", "Siren", Now.AddDays(-1));
+        var list = Refreshed(List());
+        Assert.Equal(0, list.ListingCount);
+
+        list.Refresh(comes.AddMinutes(minutesLate));
+
+        Assert.Equal(1, list.ListingCount);
+    }
+
+    [Fact]
+    public void AnAdPassedOverIsWorkedOutAgainOnceSeenAgain()
+    {
+        var ad = cache.SeenAd(ListingSource.InGamePartyFinder, "a", "Tavern night Siren Empyreum W16 P20 Dec 1 9pm ST", "Siren", Now.AddDays(-1));
+        var list = Refreshed(List());
+
+        // Seen again without a new first sighting: still listing nothing, but now till it stops counting as listed
+        ad.LastSeen = Now.AddMinutes(-5);
+        list.Invalidate();
+        list.Refresh(Now);
+
+        Assert.True(list.Stale(Schedules.ListedUntil(ad.Source, ad.LastSeen, configuration.RefreshCooldownMinutes)));
+    }
+
+    [Fact]
+    public void AdsWithTheSameTextAndNoDistrictShowAsOneEntry()
+    {
+        Ad("a", "Tavern night Siren W16 P20 come by");
+        Ad("b", "Tavern night Siren W16 P20 come by", source: ListingSource.Shout);
+
+        Assert.Equal(2, Assert.Single(Rows(Refreshed(List()))).Members.Count);
+    }
+
+    [Fact]
+    public void AnAdNamingTwoPlotsIsMarkedByTheFirst()
+    {
+        Ad("a", "Tavern night Siren Empyreum W16 P20, then Siren Empyreum W17 P2");
+
+        var row = Assert.Single(Rows(Refreshed(List())));
+
+        Assert.Equal(2, row.Details.Addresses.Count);
+        Assert.Equal(20, Assert.Single(row.Marks.Places).Plot);
+    }
+
+    [Fact]
+    public void AMergedEntryPassesOverAnEmptyDescription()
+    {
+        Venue("v", "The Tavern").About = new ListingAbout("Standing text", false, []);
+        Event(ListingSource.Partake, "p", "Picnic", "Siren Empyreum W16 P20").About = new ListingAbout("", true, []);
+
+        Assert.Equal("Standing text", Assert.Single(Rows(Refreshed(List()))).About);
+    }
+
+    [Fact]
+    public void AnEntryWithoutADescriptionIsNotCut()
+    {
+        Venue("v", "The Tavern");
+        Event(ListingSource.Partake, "p", "Picnic", "the meadow");
+        Event(ListingSource.RpEventCalendar, "e", "Gala", "Siren Empyreum W17 P2");
+        Venue("w", "Next Door", plot: 3);
+        Event(ListingSource.RpEventCalendar, "f", "Ball", "Siren Empyreum W16 P3");
+
+        var rows = Rows(Refreshed(List()));
+
+        Assert.Equal(4, rows.Count);
+        Assert.All(rows, r => Assert.False(r.AboutCut));
     }
 
     [Fact]
