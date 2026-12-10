@@ -233,6 +233,7 @@ public class PerformersTests
             return GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
+        // revert-check: not revert-sensitive (replaces a stopwatch check on unchanged parsing code; planted faults check it instead)
         Allocated(10); // first-call setup out of the way
         var once = Allocated(2_000);
         var twice = Allocated(4_000);
