@@ -4,6 +4,8 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 
 ## Unreleased
 
+- An "open now" Party Finder ad or shout and an ad for the same address that opened in the last 3 hours without a closing time now show as one listing, not two.
+
 ## 0.1.0.0 - 2026-11-25
 
 - Listing browser (`/jaunt`): venues and events grouped by day, "Open now" first, then today, tomorrow and the coming dates, in your local time, with the selected listing's details beside the list. "Open now" lists the listings closing soonest first, counting one with no closing time as closing 3 hours after it opened, and 24/7 venues last. Venues show their current and next opening; one-off events show up to 30 days ahead; Party Finder ads without a time count as open while they are listed. Copy an address, travel there with Lifestream if it is installed, or open the listing's page. The browser remembers the listing you selected. Party Finder venue ads are read while you browse the Party Finder's None category. The cog in the title bar opens Settings.

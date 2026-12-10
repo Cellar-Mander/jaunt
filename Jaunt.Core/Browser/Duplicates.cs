@@ -281,14 +281,16 @@ public static class Duplicates
     }
 
     /// <summary>
-    /// Whether two openings overlap. One without an end counts as the moment it starts: inside the
-    /// other's span, or the same moment as another without an end.
+    /// Whether two openings overlap. One with a start but no end counts as lasting
+    /// <see cref="DayGroups.AssumedLength"/>, so an ad that opened at 9pm without a closing time matches
+    /// one open now until midnight. One with neither counts as the moment now: inside the other's span,
+    /// or the same moment as another with neither.
     /// </summary>
     internal static bool Overlap(Occurrence a, Occurrence b, DateTimeOffset now)
     {
         var aStart = a.Start ?? now;
         var bStart = b.Start ?? now;
-        return (a.End, b.End) switch
+        return (a.End ?? a.Start + DayGroups.AssumedLength, b.End ?? b.Start + DayGroups.AssumedLength) switch
         {
             ({ } aEnd, { } bEnd) => aStart < bEnd && bStart < aEnd,
             ({ } aEnd, null) => aStart <= bStart && bStart < aEnd,

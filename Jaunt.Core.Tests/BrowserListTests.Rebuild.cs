@@ -1,3 +1,4 @@
+using System.Globalization;
 using Jaunt.Core.Browser;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
@@ -492,5 +493,25 @@ public partial class BrowserListTests
         var row = Assert.Single(Rows(Refreshed(List())));
 
         Assert.Equal(2, row.Details.Links.Count);
+    }
+
+    [Fact]
+    public void AnAdOpenNowMergesWithOneThatOpenedEarlierWithNoClosingTime()
+    {
+        // 404 Bar on xivpf, 29 Nov 2026 03:02 UTC: 9pm ET was an hour ago, and neither ad gives a closing time
+        const string Bar = "[RP] \ue093\ue08f\ue093 Bar | {0} | \u2605Underground Bar \u2605Bard Band \u2605Pool & Slots\u2605Vibing | 404bar.carrd.co | \ue048Crystal Gob Mist w28p1";
+        var now = new DateTimeOffset(2026, 11, 29, 3, 2, 49, TimeSpan.Zero);
+        region = TestGazetteer.Instance.TravelRegion("Goblin");
+        cache.SeenAd(ListingSource.Xivpf, "210154", string.Format(CultureInfo.InvariantCulture, Bar, "Today @ 9pm ET"), "Goblin", new(2026, 11, 29, 2, 53, 36, TimeSpan.Zero));
+        cache.SeenAd(ListingSource.Xivpf, "213533", string.Format(CultureInfo.InvariantCulture, Bar, "OPEN NOW"), "Goblin", new(2026, 11, 29, 2, 53, 46, TimeSpan.Zero));
+
+        var list = List();
+        list.Refresh(now);
+
+        // One entry under "Open now", not the row listed twice for its two openings
+        var group = Assert.Single(list.Groups);
+        Assert.Equal(DayGroupKind.OpenNow, group.Kind);
+        var row = Assert.Single(group.Entries).Item;
+        Assert.Equal(["210154", "213533"], row.Members.Select(m => m.Listing.Id).Order(StringComparer.Ordinal));
     }
 }

@@ -87,18 +87,34 @@ public class DuplicatesTests
     [InlineData(1, true)]
     [InlineData(0, true)]
     [InlineData(3, false)]
-    [InlineData(-1, false)]
-    public void AnOpeningWithoutAnEndOverlapsOneSpanningItsStart(double start, bool overlap)
+    [InlineData(-2, true)]
+    [InlineData(-3, false)]
+    public void AnOpeningWithoutAnEndCountsAsLastingThreeHours(double start, bool overlap)
     {
         Assert.Equal(overlap, Duplicates.Overlap(From(start), At(0, 3), Now));
         Assert.Equal(overlap, Duplicates.Overlap(At(0, 3), From(start), Now));
     }
 
-    [Fact]
-    public void OpeningsWithoutAnEndOverlapOnlyWhenTheyStartTogether()
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(4.5, true)]
+    [InlineData(5, false)]
+    public void OpeningsWithoutAnEndOverlapWhenTheyStartWithinThreeHours(double start, bool overlap)
     {
-        Assert.True(Duplicates.Overlap(From(2), From(2), Now));
-        Assert.False(Duplicates.Overlap(From(2), From(3), Now));
+        Assert.Equal(overlap, Duplicates.Overlap(From(2), From(start), Now));
+        Assert.Equal(overlap, Duplicates.Overlap(From(start), From(2), Now));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, true)]
+    [InlineData(-3, false)]
+    [InlineData(1, false)]
+    public void AnOpeningOpenNowWithNoTimesOverlapsOneStartedWithinThreeHours(double start, bool overlap)
+    {
+        // 404 Bar: "OPEN NOW" and "Today @ 9pm ET" an hour after 9pm, neither giving a closing time
+        Assert.Equal(overlap, Duplicates.Overlap(new Occurrence(null, null), From(start), Now));
+        Assert.Equal(overlap, Duplicates.Overlap(From(start), new Occurrence(null, null), Now));
     }
 
     [Fact]
