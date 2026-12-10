@@ -147,6 +147,7 @@ public class ListingTagsTests
     [InlineData("Alpha - Goblet W22 P50 discord.gg/u9DJHVVnf")]
     [InlineData("Wifi: LLS-ZJWYV4FLFWDJ")]
     [InlineData("Djävulen")] // an accented letter has case too
+    [InlineData("Tonight DJX")] // a capital as the text's last letter, with none after it to read
     public void OtherWordsWithDjInThemAreNotClubs(string text)
     {
         // revert-check: not revert-sensitive (guards against the run-on rule matching too much)
