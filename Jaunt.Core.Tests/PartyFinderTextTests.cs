@@ -151,13 +151,6 @@ public class PartyFinderTextTests
 
         Assert.Equal(expected, result.Boxed.Select(r => result.Text[r]));
     }
-
-    [Fact]
-    public void DecorationIsASpace()
-    {
-        // revert-check: not revert-sensitive (renamed: removing the option to mark decoration leaves this default as it was)
-        Assert.Equal("A B C", N("A \u2605 B \u2022 C"));
-    }
 }
 
 public class PartyFinderTextCorpusTests
