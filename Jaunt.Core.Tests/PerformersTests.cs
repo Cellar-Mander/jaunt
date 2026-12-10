@@ -229,7 +229,7 @@ public class PerformersTests
             // Every word here is a marker or a name
             var ad = string.Concat(Enumerable.Repeat("DJ Ab, Cd, ", repeats));
             var before = GC.GetAllocatedBytesForCurrentThread();
-            Assert.NotEmpty(Performers.Find(ad, []));
+            Assert.NotEmpty(Performers.Find(ad, WebLinks.Find(ad)));
             return GC.GetAllocatedBytesForCurrentThread() - before;
         }
 

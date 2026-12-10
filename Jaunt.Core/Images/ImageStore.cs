@@ -115,8 +115,8 @@ public sealed class ImageStore : IDisposable
     private readonly Dictionary<string, IndexEntry> index;
     private bool saveScheduled;
     private int pending;
-    private TaskCompletionSource idle = NewIdle(completed: true);
-    private TaskCompletionSource saved = NewIdle(completed: false);
+    private TaskCompletionSource idle = NewSignal(completed: true);
+    private TaskCompletionSource saved = NewSignal(completed: false);
 
     // Each invite looked up at most once per session, shared by its icon and splash
     private readonly ConcurrentDictionary<string, Task<Lookup<DiscordInvites.Images?>>> invites = new(StringComparer.Ordinal);
@@ -189,7 +189,7 @@ public sealed class ImageStore : IDisposable
         lock (gate)
         {
             if (pending++ == 0)
-                idle = NewIdle(completed: false);
+                idle = NewSignal(completed: false);
         }
 
         queue.Writer.TryWrite(slot);
@@ -546,7 +546,7 @@ public sealed class ImageStore : IDisposable
         lock (gate)
         {
             done = saved;
-            saved = NewIdle(completed: false);
+            saved = NewSignal(completed: false);
         }
 
         done.SetResult();
@@ -609,7 +609,7 @@ public sealed class ImageStore : IDisposable
         }
     }
 
-    private static TaskCompletionSource NewIdle(bool completed)
+    private static TaskCompletionSource NewSignal(bool completed)
     {
         var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (completed)
