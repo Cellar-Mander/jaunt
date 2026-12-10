@@ -252,6 +252,7 @@ public class ListingTagsTests
     [InlineData("[RP]SHINKU TATSU Open Now! [A Gay Adult Lounge & Bathhouse][Mat | Shiro | W19 | P37]")]
     [InlineData("Sub&Dom Event at TheDropZone OPEN NOW Alpha Goblet W2 P60")]
     [InlineData("LUNAR MUSIC || GRAND OPENING || Materia | Sophia | Mist | 22 | 2 | 11/27 | 7 PM - 12 AM estNSFW 10 MIL")]
+    [InlineData("Adult Lounge | Drinks | Courts")] // made up: a phrase and a word together
     public void AnAdNamingAnAdultServiceIsNsfw(string text)
     {
         Assert.True(ListingTags.Of(Ad(text)).Nsfw);
