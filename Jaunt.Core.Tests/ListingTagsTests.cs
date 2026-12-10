@@ -147,7 +147,11 @@ public class ListingTagsTests
     [InlineData("Alpha - Goblet W22 P50 discord.gg/u9DJHVVnf")]
     [InlineData("Wifi: LLS-ZJWYV4FLFWDJ")]
     [InlineData("Djävulen")] // an accented letter has case too
-    public void OtherWordsWithDjInThemAreNotClubs(string text) => Assert.False(InterestsOf(text).HasFlag(Interests.Clubs));
+    public void OtherWordsWithDjInThemAreNotClubs(string text)
+    {
+        // revert-check: not revert-sensitive (guards against the run-on rule matching too much)
+        Assert.False(InterestsOf(text).HasFlag(Interests.Clubs));
+    }
 
     [Theory]
     [InlineData("Come party with us", true)]
