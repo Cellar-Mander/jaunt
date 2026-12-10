@@ -508,7 +508,10 @@ public partial class BrowserListTests
         var list = List();
         list.Refresh(now);
 
-        var row = Assert.Single(Rows(list));
+        // One entry under "Open now", not the row listed twice for its two openings
+        var group = Assert.Single(list.Groups);
+        Assert.Equal(DayGroupKind.OpenNow, group.Kind);
+        var row = Assert.Single(group.Entries).Item;
         Assert.Equal(["210154", "213533"], row.Members.Select(m => m.Listing.Id).Order(StringComparer.Ordinal));
     }
 }
