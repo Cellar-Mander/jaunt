@@ -6,11 +6,7 @@ namespace Jaunt.Core.Text;
 /// but "DJKhaosVoid" and "djayYAMS" stay whole); null when the ad only links the performer's stream.
 /// </param>
 /// <param name="Twitch">The performer's Twitch channel, from a link in the ad, or null.</param>
-public sealed record Performer(string? Name, WebLink? Twitch)
-{
-    /// <summary>What to show for the performer: the name, else the Twitch handle.</summary>
-    public string Shown => Name ?? Performers.HandleOf(Twitch!.Uri)!;
-}
+public sealed record Performer(string? Name, WebLink? Twitch);
 
 /// <summary>
 /// Finds the performers a Party Finder ad names: names after a marker ("DJ", "DJs:", "Music by",
@@ -73,41 +69,6 @@ public static class Performers
         }
 
         return performers;
-    }
-
-    /// <summary>
-    /// The performers of several ads shown as one entry, each once, in the order first named: a name
-    /// once whatever its case, with the first stream any ad ties to it, and a stream with no name
-    /// only when no named performer has it.
-    /// </summary>
-    public static IReadOnlyList<Performer> Merge(IEnumerable<IReadOnlyList<Performer>> lists)
-    {
-        var merged = new List<Performer>();
-        foreach (var performer in lists.SelectMany(l => l))
-        {
-            var same = performer.Name is { } name
-                ? merged.FindIndex(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
-                : -1;
-            if (same >= 0)
-            {
-                if (merged[same].Twitch is null && performer.Twitch is not null)
-                    merged[same] = merged[same] with { Twitch = performer.Twitch };
-            }
-            else
-            {
-                merged.Add(performer);
-            }
-        }
-
-        // A stream shown on its own goes once a performer carries it, and is listed once
-        var streams = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in merged)
-        {
-            if (p.Name is not null && p.Twitch is not null)
-                streams.Add(HandleOf(p.Twitch.Uri)!);
-        }
-
-        return merged.FindAll(p => p.Name is not null || streams.Add(HandleOf(p.Twitch!.Uri)!));
     }
 
     /// <summary>The channel a twitch.tv link points to, or null for any other link.</summary>

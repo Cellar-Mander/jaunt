@@ -212,7 +212,7 @@ public static class Duplicates
     };
 
     /// <summary>
-    /// Whose text a merged entry's About and lineup take first: a shout's, which is usually longer than
+    /// Whose text a merged entry's About takes first: a shout's, which is usually longer than
     /// a Party Finder ad and about the opening at hand; then other ads' and events'; a venue's standing
     /// description last. Ties go to the one that stops being listed soonest.
     /// </summary>
