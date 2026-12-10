@@ -1,0 +1,898 @@
+using System.Diagnostics;
+using System.Globalization;
+using Jaunt.Core.Display;
+using Jaunt.Core.Listings;
+using Jaunt.Core.Text;
+
+namespace Jaunt.Core.Browser;
+
+/// <summary>
+/// One entry as the browser shows it: its title, addresses and links, world, schedule, what is
+/// shown of a Partake or RP calendar event, and an ad's text or a description for About, with
+/// <see cref="AboutCut"/> when the description was cut short. A merged entry's
+/// <see cref="Listing"/> is the member whose title it shows, and <see cref="Members"/> lists them all.
+/// </summary>
+public sealed record BrowserRow(
+    CachedListing Listing,
+    string Title,
+    ListingDetails Details,
+    string? World,
+    ListingSchedule Schedule,
+    string? About,
+    Partake.Shown? Event = null,
+    RpEventCalendar.Shown? CalendarEvent = null,
+    bool AboutCut = false)
+{
+    public (ListingSource, string) Key => (Listing.Source, Listing.Id);
+
+    /// <summary>The rows of the listings shown as this entry, title first; set when the list is rebuilt.</summary>
+    public IReadOnlyList<BrowserRow> Members { get; init; } = [];
+
+    /// <summary>The openings listed, earliest first; set when the list is rebuilt.</summary>
+    public IReadOnlyList<Occurrence> Listed { get; init; } = [];
+
+    /// <summary>The entry as its marks see it; set when the list is rebuilt.</summary>
+    public MarkEntry Marks { get; init; } = new([], [], "", "", []);
+
+    /// <summary>The place whose marks the entry carries, or null; set when the list is rebuilt and when a button marks one.</summary>
+    public PlaceMark? Place { get; set; }
+
+    /// <summary>Its members' interests and NSFW combined; set when the list is rebuilt.</summary>
+    public Tagging Tagging { get; init; }
+
+    /// <summary>What search looks in: its titles as shown, About and interest labels, <see cref="SearchQuery.Fold"/>ed; set when the list is rebuilt.</summary>
+    public IReadOnlyList<string> SearchFields { get; init; } = [];
+}
+
+/// <summary>
+/// What the detail pane shows of <see cref="BrowserRow"/> that takes formatting or a search to work out:
+/// the status line of its first opening, its first <see cref="BrowserList.MaxAddresses"/> addresses and places as Location
+/// shows them, whether its free-text location named a place, the Lifestream request for the first, which link Open page and the footer's Discord take (or -1),
+/// its sources, its age or rating with SFW or NSFW ("18+ · SFW"), its interests' labels,
+/// its lineup, what Copy link copies, the Party Finder ad the footer's Party Finder opens, if it can, and the
+/// opening Add to calendar adds with its start as the tooltip shows it, if any.
+/// </summary>
+#pragma warning disable CA1819 // Arrays, as the detail pane indexes them every frame and an interface's indexer is a slower call
+public sealed record DetailView(
+    BrowserRow Row, string? Status, bool Open, AddressLine[] Addresses, bool LocationPlaced, TravelRequest? Travel, int Page, int Discord,
+    ListingSource[] Sources, string Rating, string[] Tags, LineupEntry[] Lineup, CopyLink Copy, ulong? PartyFinderAd,
+    CalendarEvent? Calendar, string CalendarWhen);
+#pragma warning restore CA1819
+
+/// <summary>
+/// An address or place outside housing as Location shows it: the text shown, the text Copy copies
+/// (what Lifestream reads), whether the world is the one the ad is listed on, and the housing address
+/// or place Map opens the map at, if any.
+/// </summary>
+public sealed record AddressLine(string Shown, string Copied, bool ListedWorld, HousingAddress? Address, GamePlace? Place = null);
+
+/// <summary>A performer as the lineup shows them: name or handle, and their Twitch channel if the ad links it.</summary>
+public readonly record struct LineupEntry(string Text, Uri? Twitch);
+
+/// <summary>
+/// The listing browser's list: which cached listings list, at which openings (<see cref="Schedules.Listed"/>),
+/// on worlds the character can travel to, merged where they are one place or ad (<see cref="Duplicates"/>),
+/// and which of those the search and filters let through, grouped by day. Parses ad text, locations and
+/// venue and event fields once per change, and works the list out again only when it is out of date
+/// (<see cref="Stale"/>). Use from one thread.
+/// </summary>
+public sealed class BrowserList
+{
+    /// <summary>The most addresses and places Location lists for one entry, addresses first.</summary>
+    public const int MaxAddresses = 6;
+
+    private readonly ListingCache cache;
+    private readonly Gazetteer gazetteer;
+    private readonly AddressParser parser;
+    private readonly GamePlaces places;
+    private readonly ConfigurationBase configuration;
+    private readonly Func<TravelRegion?> region;
+    private readonly Action saveCache;
+    private readonly Action saveConfiguration;
+    private readonly Func<string, string> fold;
+    private readonly Action<Exception?> parseFailed;
+    private readonly TimeZoneInfo zone;
+
+    // Parsed once per ad text or event location and world, and derived once per venue's fields, so
+    // drawing doesn't re-parse every frame
+    private readonly Dictionary<(ListingSource, string), (string Text, string? ListedOn, ListingDetails Details)> parsed = [];
+    private readonly Dictionary<(ListingSource, string), (string Text, DateOnly Seen, IReadOnlyList<OpeningTime> Times)> adTimes = [];
+    private readonly Dictionary<string, (string Name, FfxivVenues.Fields? Fields, FfxivVenues.Shown Shown)> shownVenues = [];
+    private readonly Dictionary<string, (CalendarFields Fields, RpEventCalendar.Shown Shown)> shownEvents = [];
+    private readonly Dictionary<(ListingSource, string), (TaggedFields Fields, Tagging Tagging)> taggings = [];
+    // The ads parsed off the caller's thread for the first list, as parsing a full cache in one frame
+    // stalls the game (AdParses)
+    private Task? firstParse;
+    private volatile IReadOnlyList<AdParses.Parse>? firstParses;
+    // Then each listing's row, worked out a few milliseconds at a time to warm the memos, and how many have been
+    private List<CachedListing>? warming;
+    private int warmed;
+    private bool firstBuilt;
+    // Ads that list nothing, until when they go on doing so, by the fields that would change were they
+    // seen again; for the region and cooldown in quietFor. Most cached ads are such, so a rebuild passes them by
+    private readonly Dictionary<(ListingSource, string), (string Text, DateTimeOffset LastSeen, DateTimeOffset? FirstSeen, DateTimeOffset Until)> quietAds = [];
+    private (PartyFinderRegion, int)? quietFor;
+
+    // Every entry listed before the filters, hidden ones too, and the keys of their listings
+    private readonly List<BrowserRow> unfiltered = [];
+    private readonly HashSet<(ListingSource, string)> unfilteredKeys = [];
+    // The search box's text last parsed, and what it parsed to
+    private string? searchParsed;
+    private SearchQuery query = SearchQuery.Empty;
+
+    // Each listed row by its listing, for the detail pane; a listing listed twice (open now and next) is one row
+    private readonly Dictionary<(ListingSource, string), BrowserRow> rowsByKey = [];
+    // While the list is worked out, the soonest time the clock changes it
+    private DateTimeOffset nextChange;
+    // The list is worked out again when the clock reaches this (ListChanges), or MinValue to force it;
+    // or when the cache, the character's region or a setting it reads changes from what it was built from
+    private DateTimeOffset nextRebuild;
+    private int builtChanges;
+    private TravelRegion? builtRegion;
+    private (int CooldownMinutes, TimeFormat Time, DateFormat Date) builtSettings;
+
+    /// <summary>
+    /// The fields <see cref="ListingTags.Of"/> reads. Recording a fetch assigns new objects, so a
+    /// reference check finds every change; an ad's title comes from its text.
+    /// </summary>
+    private readonly record struct TaggedFields(string Title, string Description, FfxivVenues.Fields? Venue, string? Rating, IReadOnlyList<string> SourceTags)
+    {
+        public static TaggedFields Of(CachedListing listing) =>
+            new(listing.Source.IsAd() ? "" : listing.Title, listing.Description,
+                listing.Venue, listing.Rating, listing.SourceTags);
+
+        public bool Same(TaggedFields other) =>
+            ReferenceEquals(Title, other.Title) && ReferenceEquals(Description, other.Description) && ReferenceEquals(Venue, other.Venue)
+            && ReferenceEquals(Rating, other.Rating) && ReferenceEquals(SourceTags, other.SourceTags);
+    }
+
+    /// <summary>
+    /// A calendar event's fields that <see cref="RpEventCalendar.Show"/> reads. Recording a fetch assigns
+    /// new objects, so a reference check finds every change.
+    /// </summary>
+    private readonly record struct CalendarFields(
+        string Title, string? Location, string? ListedOn, string? Rating, IReadOnlyList<string> LinkTexts, ListingAbout? About)
+    {
+        public static CalendarFields Of(CachedListing listing) =>
+            new(listing.Title, listing.Location, listing.ListedOn, listing.Rating, listing.LinkTexts, listing.About);
+
+        public bool Same(CalendarFields other) =>
+            ReferenceEquals(Title, other.Title) && ReferenceEquals(Location, other.Location) && ReferenceEquals(ListedOn, other.ListedOn)
+            && ReferenceEquals(Rating, other.Rating) && ReferenceEquals(LinkTexts, other.LinkTexts);
+    }
+
+    /// <param name="cache">The listings to list; marks matched to places are saved through <paramref name="saveCache"/>.</param>
+    /// <param name="gazetteer">Worlds, for the address parser and to correct venues' and events' worlds when shown.</param>
+    /// <param name="places">The zones outside housing that ads and locations name, for Location.</param>
+    /// <param name="configuration">The settings and filters the list reads, and the selection it forgets once unlisted.</param>
+    /// <param name="region">The worlds the logged-in character can travel to, or null while none is; only listings on them are shown.</param>
+    /// <param name="saveCache">Saves the listing cache, after a mark changes.</param>
+    /// <param name="saveConfiguration">Saves the settings, after the selection is forgotten.</param>
+    /// <param name="fold">Third-party text as the font can draw it, for titles, About and search.</param>
+    /// <param name="parseFailed">Told why the first list's ads couldn't be parsed ahead, as they then are as the list is worked out.</param>
+    /// <param name="zone">The zone days and day headings are in.</param>
+    public BrowserList(
+        ListingCache cache, Gazetteer gazetteer, GamePlaces places, ConfigurationBase configuration, Func<TravelRegion?> region,
+        Action saveCache, Action saveConfiguration, Func<string, string> fold, Action<Exception?> parseFailed, TimeZoneInfo zone)
+    {
+        this.cache = cache;
+        this.gazetteer = gazetteer;
+        parser = new AddressParser(gazetteer);
+        this.places = places;
+        this.configuration = configuration;
+        this.region = region;
+        this.saveCache = saveCache;
+        this.saveConfiguration = saveConfiguration;
+        this.fold = fold;
+        this.parseFailed = parseFailed;
+        this.zone = zone;
+    }
+
+    /// <summary>The listed entries the search and filters let through, by day, as last worked out.</summary>
+    public IReadOnlyList<DayGroup<BrowserRow>> Groups { get; private set; } = [];
+
+    /// <summary>Entries listed, each once however many of its openings are listed.</summary>
+    public int ListingCount { get; private set; }
+
+    /// <summary>Entries listed before the filters, hidden ones too.</summary>
+    public int UnfilteredCount => unfiltered.Count;
+
+    /// <summary>Whether no character was logged in when the list was last worked out.</summary>
+    public bool LoggedOut { get; private set; }
+
+    /// <summary>Whether the first list's memos are warm (<see cref="WarmStep"/>).</summary>
+    public bool Warmed => firstBuilt;
+
+    /// <summary>The listing last selected in the browser, or null.</summary>
+    public (ListingSource, string)? SelectedKey =>
+        configuration.SelectedSource is { } source && configuration.SelectedId is { } id ? (source, id) : null;
+
+    /// <summary>The entry the filters let through that shows the listing, if any.</summary>
+    public bool TryGetRow((ListingSource, string) key, out BrowserRow row) => rowsByKey.TryGetValue(key, out row!);
+
+    /// <summary>Whether the listing is shown by an entry the filters let through.</summary>
+    public bool Lists((ListingSource, string) key) => rowsByKey.ContainsKey(key);
+
+    /// <summary>Forgets the selection.</summary>
+    public void ClearSelection()
+    {
+        configuration.SelectedSource = null;
+        configuration.SelectedId = null;
+        saveConfiguration();
+    }
+
+    /// <summary>Makes the next <see cref="Refresh"/> work the list out again, as after a mark changes.</summary>
+    public void Invalidate() => nextRebuild = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// Whether the list must be worked out again: the clock reached a time it could change at, or the
+    /// cache, the character's region or a setting it reads changed since it was.
+    /// </summary>
+    public bool Stale(DateTimeOffset now) =>
+        now >= nextRebuild
+        || cache.Changes != builtChanges
+        || !ReferenceEquals(region(), builtRegion)
+        || builtSettings != (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
+
+    /// <summary>Works the list out again if it is out of date (<see cref="Stale"/>); returns whether it did.</summary>
+    public bool Refresh(DateTimeOffset now)
+    {
+        if (!Stale(now))
+            return false;
+        Rebuild(now);
+        return true;
+    }
+
+    /// <summary>
+    /// Works out the listed rows and groups them by day, parsing only ad text, locations and venue and
+    /// event fields that changed, and when the clock next changes them (<see cref="ListChanges"/>). An
+    /// xivpf ad the game has also sent shows once, as the in-game copy. Forgets the selection when its
+    /// listing is no longer listed, whatever the filters.
+    /// </summary>
+    private void Rebuild(DateTimeOffset now)
+    {
+        unfiltered.Clear();
+        unfilteredKeys.Clear();
+        var travel = region();
+        builtRegion = travel;
+        builtSettings = (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
+        LoggedOut = travel is null;
+        if (travel is null)
+        {
+            rowsByKey.Clear();
+            ListingCount = 0;
+            Groups = [];
+            nextRebuild = DateTimeOffset.MaxValue;
+            builtChanges = cache.Changes;
+            return;
+        }
+
+        nextChange = ListChanges.NextDay(now, zone);
+
+        var adRegion = AdRegion(travel);
+        QuietFor(adRegion, configuration.RefreshCooldownMinutes);
+        var rows = new List<(BrowserRow Row, AddressKey? Address)>();
+        foreach (var listing in cache.Listings)
+        {
+            // A venue's world is checked once it is shown, as that corrects misspellings. Hidden
+            // listings and places are merged too, so hiding a venue also hides the ads listed as it
+            if (listing.Source != ListingSource.FfxivVenues && !travel.Includes(listing))
+                continue;
+
+            if (RowFor(listing, travel, adRegion, now) is { } row)
+                rows.Add((row, row.Details.Addresses.Count > 0 ? AddressKey.Of(row.Details.Addresses[0]) : null));
+        }
+
+        var candidates = new List<MergeCandidate<BrowserRow>>(rows.Count);
+        foreach (var (row, address) in WithAddressZones(rows, adRegion, now))
+        {
+            ChangesAt(ListChanges.Next(row.Schedule, now), now);
+            var listed = Schedules.Listed(row.Schedule, now);
+            if (listed.Count > 0)
+                candidates.Add(new MergeCandidate<BrowserRow>(row, address, row.Schedule, listed, row.Listing.Source.IsAd() ? row.Listing.Description : null));
+        }
+
+        var merged = Duplicates.Merge(candidates, now).Select(Entry).ToList();
+        var matched = PlaceMarks.Match(cache, [.. merged.Select(m => m.Marks)]);
+        if (cache.MarksUnsaved)
+            saveCache();
+        for (var i = 0; i < merged.Count; i++)
+        {
+            var row = merged[i];
+            row.Place = matched[i];
+            unfiltered.Add(row);
+            foreach (var member in row.Members)
+                unfilteredKeys.Add(member.Key);
+        }
+
+        // A listing the filters leave out stays selected, so it shows again once they let it through
+        if (SelectedKey is { } selected && !unfilteredKeys.Contains(selected))
+            ClearSelection();
+
+        ApplyFilters(now);
+        Forget();
+        nextRebuild = nextChange;
+        // Counted last, so marks matched above don't make the list out of date
+        builtChanges = cache.Changes;
+    }
+
+    /// <summary>The region whose default zone reads the times of ads seen from <paramref name="travel"/>.</summary>
+    public static PartyFinderRegion AdRegion(TravelRegion travel) =>
+        travel.DataCentres.Select(Schedules.RegionOf).FirstOrDefault(r => r is not null) ?? PartyFinderRegion.Europe;
+
+    /// <summary>
+    /// One step of making the first list cheap to work out: true once the ads <see cref="Refresh"/> would
+    /// read are parsed on another thread (<see cref="AdParses"/>) and every listing's row has been worked out
+    /// once, about <paramref name="milliseconds"/> a call, so the memos it fills are warm; or while no
+    /// character is logged in, as the list is then empty. The parse reads copies of the ads' fields; an ad
+    /// whose text, world or times seen have changed since misses the memos and is parsed again as usual.
+    /// </summary>
+    public bool WarmStep(DateTimeOffset now, int milliseconds)
+    {
+        if (firstBuilt)
+            return true;
+
+        // With no character logged in the list is empty; warming picks up where it was once one is
+        if (region() is not { } travel)
+            return true;
+
+        var adRegion = AdRegion(travel);
+        var cooldown = configuration.RefreshCooldownMinutes;
+        QuietFor(adRegion, cooldown);
+        if (warming is null)
+        {
+            if (firstParse is null)
+            {
+                var ads = new List<AdParses.Ad>();
+                foreach (var listing in cache.Listings)
+                {
+                    if (listing.Source.IsAd() && travel.Includes(listing)
+                        && !Xivpf.ShownInGame(cache, listing) && !Xivpf.ShownFromXivpf(cache, listing))
+                        ads.Add(AdParses.Ad.Of(listing));
+                }
+
+                firstParse = Task.Run(() => firstParses = AdParses.Run(ads, parser, adRegion, cooldown, now));
+                return false;
+            }
+
+            if (!firstParse.IsCompleted)
+                return false;
+
+            if (firstParses is { } parses)
+                Remember(parses);
+            else
+                parseFailed(firstParse.Exception?.GetBaseException());
+            firstParses = null;
+            warming = [.. cache.Listings];
+            return false;
+        }
+
+        // Rows only fill the memos here; the list is worked out once all are warm
+        var stop = Stopwatch.GetTimestamp() + (Stopwatch.Frequency * milliseconds / 1000);
+        while (warmed < warming.Count && Stopwatch.GetTimestamp() < stop)
+        {
+            var listing = warming[warmed++];
+            if ((listing.Source == ListingSource.FfxivVenues || travel.Includes(listing)) && RowFor(listing, travel, adRegion, now) is not null)
+                TaggingOf(listing);
+        }
+
+        if (warmed < warming.Count)
+            return false;
+        warming = null;
+        firstParse = null;
+        return firstBuilt = true;
+    }
+
+    /// <summary>Puts what <see cref="AdParses.Run"/> parsed in the memos <see cref="RowFor"/> reads.</summary>
+    private void Remember(IReadOnlyList<AdParses.Parse> parses)
+    {
+        foreach (var (ad, times, details, quietUntil) in parses)
+        {
+            var key = (ad.Source, ad.Id);
+            adTimes[key] = (ad.Description, DateOnly.FromDateTime(ad.LastSeen.UtcDateTime), times);
+            if (details is not null)
+                parsed[key] = (ad.Description, ad.ListedOn, details);
+            if (quietUntil is { } until)
+                quietAds[key] = (ad.Description, ad.LastSeen, ad.FirstSeen, until);
+        }
+    }
+
+    /// <summary>Forgets the quiet ads when the region or cooldown they were worked out for changes.</summary>
+    private void QuietFor(PartyFinderRegion adRegion, int cooldown)
+    {
+        if (quietFor == (adRegion, cooldown))
+            return;
+        quietAds.Clear();
+        quietFor = (adRegion, cooldown);
+    }
+
+    /// <summary>
+    /// Until when the ad goes on listing nothing, as last worked out (<see cref="AdParses.QuietUntil"/>),
+    /// or null when that has passed, was never worked out, or the ad has been seen again since.
+    /// </summary>
+    private DateTimeOffset? QuietUntil(CachedListing listing, DateTimeOffset now) =>
+        quietAds.TryGetValue((listing.Source, listing.Id), out var quiet) && now < quiet.Until
+        && quiet.LastSeen == listing.LastSeen && quiet.FirstSeen == listing.FirstSeen
+        && string.Equals(quiet.Text, listing.Description, StringComparison.Ordinal)
+            ? quiet.Until
+            : null;
+
+    /// <summary>Brings <see cref="nextChange"/> forward to <paramref name="at"/> if that is sooner and after <paramref name="now"/>.</summary>
+    private void ChangesAt(DateTimeOffset? at, DateTimeOffset now) => nextChange = ListChanges.Earliest(nextChange, at, now) ?? nextChange;
+
+    /// <summary>
+    /// Lists the entries the search and filters let through, grouped by day, with their count; cheap
+    /// enough to run on every keystroke.
+    /// </summary>
+    public void ApplyFilters(DateTimeOffset now)
+    {
+        var filters = configuration.Filters;
+        if (!ReferenceEquals(searchParsed, filters.Search))
+        {
+            query = SearchQuery.Parse(filters.Search);
+            searchParsed = filters.Search;
+        }
+
+        rowsByKey.Clear();
+        var count = 0;
+        var entries = new List<BrowserEntry<BrowserRow>>();
+        foreach (var row in unfiltered)
+        {
+            var entry = new FilterEntry(
+                row.Tagging, EntryMarks.Has(row.Marks, row.Place, EntryMark.Favourite), EntryMarks.Has(row.Marks, row.Place, EntryMark.Visited),
+                EntryMarks.Has(row.Marks, row.Place, EntryMark.Hidden), row.SearchFields);
+            if (!ListingFilters.Shows(filters, query, entry))
+                continue;
+            count++;
+            foreach (var member in row.Members)
+                rowsByKey[member.Key] = row;
+            var key = $"{(int)row.Listing.Source}:{row.Listing.Id}";
+            foreach (var when in row.Listed)
+                entries.Add(new BrowserEntry<BrowserRow>(row, row.Title, key, when, row.Schedule.AlwaysOpen));
+        }
+
+        ListingCount = count;
+        Groups = DayGroups.Group(entries, now, zone);
+    }
+
+    /// <summary>
+    /// Marks visited each entry open now at the player's address (<see cref="AutoVisits.Check"/>) in the
+    /// list last worked out, and makes the list out of date if any was.
+    /// </summary>
+    public void CheckVisits(AutoVisits visits, DateTimeOffset now)
+    {
+        var marked = false;
+        foreach (var row in unfiltered)
+        {
+            var place = row.Place;
+            if (!visits.Check(cache, row.Marks, ref place, row.Listed, now))
+                continue;
+            row.Place = place;
+            marked = true;
+        }
+
+        if (!marked)
+            return;
+        // Other entries at the same place show the change too, and Hide visited takes it out of the list
+        Invalidate();
+        saveCache();
+    }
+
+    /// <summary>
+    /// The rows, with each ad's times that state no zone read in the zone of a venue or event at its
+    /// address (<see cref="Duplicates.UnstatedZone"/>) rather than the region default.
+    /// </summary>
+    private IEnumerable<(BrowserRow Row, AddressKey? Address)> WithAddressZones(List<(BrowserRow Row, AddressKey? Address)> rows, PartyFinderRegion adRegion, DateTimeOffset now)
+    {
+        var venueZones = new Dictionary<AddressKey, TimeZoneInfo>();
+        var starts = new Dictionary<AddressKey, HashSet<DateTimeOffset>>();
+        foreach (var (row, address) in rows)
+        {
+            if (address is not { } key || row.Listing.Source is not (ListingSource.FfxivVenues or ListingSource.Partake))
+                continue;
+            if (row.Listing.Source == ListingSource.FfxivVenues && FfxivVenues.Zone(row.Listing.Venue) is { } venueZone)
+                venueZones.TryAdd(key, venueZone);
+            if (!starts.TryGetValue(key, out var set))
+                starts[key] = set = [];
+            foreach (var occurrence in row.Schedule.Occurrences)
+            {
+                if (occurrence.Start is { } start)
+                    set.Add(start);
+            }
+        }
+
+        foreach (var (row, address) in rows)
+        {
+            if (address is not { } key || !starts.TryGetValue(key, out var there)
+                || !row.Listing.Source.IsAd())
+            {
+                yield return (row, address);
+                continue;
+            }
+
+            var listing = row.Listing;
+            var times = AdTimes(listing);
+            if (Duplicates.UnstatedZone(times, listing.LastSeen, venueZones.GetValueOrDefault(key), there) is not { } unstated)
+            {
+                yield return (row, address);
+                continue;
+            }
+
+            var stillListed = Schedules.StillListed(listing.Source, listing.LastSeen, now, configuration.RefreshCooldownMinutes);
+            yield return (row with { Schedule = Schedules.ForAd(times, listing.LastSeen, adRegion, stillListed, now, unstated, listing.FirstSeen) }, address);
+        }
+    }
+
+    /// <summary>
+    /// The entry for listings shown as one: the title of the member <see cref="Duplicates.TitleRank"/>
+    /// puts first, the addresses and world of the one <see cref="Duplicates.AddressRank"/> does among
+    /// those naming a plot or apartment, every member's links once each, and the About and lineup
+    /// (performers in that order) of the member <see cref="Duplicates.AboutRank"/> puts first, ties going
+    /// to the one that stops being listed soonest.
+    /// </summary>
+    private BrowserRow Entry(MergedListing<BrowserRow> merged)
+    {
+        if (merged.Members.Count == 1)
+        {
+            var only = merged.Members[0];
+            return Filterable(only with { Members = merged.Members, Listed = merged.Listed, Marks = MarksOf(only, merged.Members) });
+        }
+
+        var byTitle = merged.Members.OrderBy(m => Duplicates.TitleRank(m.Listing.Source)).ToList();
+        var byAddress = merged.Members
+            .OrderBy(m => m.Details.Addresses.Count == 0 || AddressKey.Of(m.Details.Addresses[0]) is not { WardOnly: false })
+            .ThenBy(m => Duplicates.AddressRank(m.Listing.Source))
+            .First();
+        var links = Duplicates.Links(byTitle.Select(m => m.Details.Links));
+
+        // A shout, then an ad or event, is about the opening listed, so its text wins over a venue's standing description
+        var byAbout = byTitle.OrderBy(m => Duplicates.AboutRank(m.Listing.Source))
+            .ThenBy(m => Schedules.ListedUntil(m.Listing.Source, m.Listing.LastSeen, configuration.RefreshCooldownMinutes))
+            .ToList();
+        var about = byAbout.Find(m => m.About is { Length: > 0 });
+        var first = byTitle[0];
+        var row = new BrowserRow(
+            first.Listing, first.Title, byAddress.Details with { Links = links, Performers = Performers.Merge(byAbout.Select(m => m.Details.Performers)) },
+            byAddress.World, merged.Schedule, about?.About,
+            byTitle.Select(m => m.Event).FirstOrDefault(e => e is not null),
+            byTitle.Select(m => m.CalendarEvent).FirstOrDefault(e => e is not null),
+            about?.AboutCut ?? false)
+        {
+            Members = byTitle,
+            Listed = merged.Listed,
+        };
+        return Filterable(row with { Marks = MarksOf(row, byTitle) });
+    }
+
+    /// <summary>The entry with what the filters read: its members' tagging and the texts search looks in.</summary>
+    private BrowserRow Filterable(BrowserRow row)
+    {
+        var tagging = ListingTags.Combine(row.Members.Select(m => TaggingOf(m.Listing)));
+        var fields = new List<string>(row.Members.Count + 2);
+        foreach (var member in row.Members)
+        {
+            var title = SearchQuery.Fold(Title(member.Title));
+            if (!fields.Contains(title))
+                fields.Add(title);
+        }
+
+        if (row.About is { Length: > 0 } about)
+            fields.Add(SearchQuery.Fold(about));
+        fields.AddRange(ListingFilters.LabelsOf(tagging.Interests));
+        return row with { Tagging = tagging, SearchFields = fields };
+    }
+
+    /// <summary>A listing's interests and NSFW, worked out once per change to the fields they come from.</summary>
+    private Tagging TaggingOf(CachedListing listing)
+    {
+        var key = (listing.Source, listing.Id);
+        var fields = TaggedFields.Of(listing);
+        if (!taggings.TryGetValue(key, out var entry) || !entry.Fields.Same(fields))
+        {
+            entry = (fields, ListingTags.Of(listing));
+            taggings[key] = entry;
+        }
+
+        return entry.Tagging;
+    }
+
+    /// <summary>
+    /// The entry as its marks see it: its listings, every plot or apartment its members give (the one
+    /// it shows first), its title and first address as shown, and its links.
+    /// </summary>
+    private MarkEntry MarksOf(BrowserRow row, IReadOnlyList<BrowserRow> members)
+    {
+        var keys = new List<AddressKey>();
+        foreach (var address in row.Details.Addresses.Take(1).Concat(members.SelectMany(m => m.Details.Addresses.Take(1))))
+        {
+            if (AddressKey.Of(address) is { WardOnly: false } key && !keys.Contains(key))
+                keys.Add(key);
+        }
+
+        var shown = row.Details.Addresses.Count > 0 ? AddressText.Format(row.Details.Addresses[0]) : "";
+        return new MarkEntry([.. members.Select(m => m.Listing)], keys, Title(row.Title), shown, [.. row.Details.Links.Select(l => l.Uri)]);
+    }
+
+    /// <summary>The row for a listing, or null when it isn't one the browser lists (such as an ad with no address).</summary>
+    private BrowserRow? RowFor(CachedListing listing, TravelRegion travel, PartyFinderRegion adRegion, DateTimeOffset now)
+    {
+        switch (listing.Source)
+        {
+            case ListingSource.FfxivVenues:
+                {
+                    // Recording a fetch assigns new name and field objects, so a reference check finds every change
+                    if (!shownVenues.TryGetValue(listing.Id, out var venue)
+                        || !ReferenceEquals(venue.Name, listing.Title) || !ReferenceEquals(venue.Fields, listing.Venue))
+                    {
+                        venue = (listing.Title, listing.Venue, FfxivVenues.Show(listing, gazetteer));
+                        shownVenues[listing.Id] = venue;
+                    }
+
+                    var shown = venue.Shown;
+                    if (shown.Address is not { } address || !travel.Includes(shown))
+                        return null;
+                    return new BrowserRow(listing, shown.Title, new ListingDetails([address], WebLinks(shown.Links)), address.World,
+                        Schedules.ForVenue(listing.Venue, now), Described(listing), AboutCut: listing.About?.Cut ?? false);
+                }
+
+            case ListingSource.Partake:
+                {
+                    // Shown without an address too: the location is free text the parser may not read
+                    var item = Partake.Show(listing, gazetteer);
+                    var location = Parsed(listing, item.Location, item.World);
+                    return new BrowserRow(listing, item.Title, location with { Links = WebLinks(item.Links) }, item.World,
+                        Schedules.ForEvent(listing.StartsAt, listing.EndsAt), Described(listing), Event: item,
+                        AboutCut: listing.About?.Cut ?? false);
+                }
+
+            case ListingSource.RpEventCalendar:
+                {
+                    var fields = CalendarFields.Of(listing);
+                    if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields))
+                    {
+                        calendar = (fields, RpEventCalendar.Show(listing, parser));
+                        shownEvents[listing.Id] = calendar;
+                    }
+
+                    // Events in the open world have only a location, which the detail shows as text
+                    var calendarEvent = calendar.Shown;
+                    if (calendarEvent.Address is null && calendarEvent.Location is null)
+                        return null;
+                    var details = new ListingDetails(calendarEvent.Address is { } at ? [at] : [], WebLinks(calendarEvent.Links));
+                    return new BrowserRow(listing, calendarEvent.Title, details, calendarEvent.Address?.World ?? listing.ListedOn,
+                        Schedules.ForOpenings(listing.Openings, listing.OneOff), Described(listing), CalendarEvent: calendarEvent,
+                        AboutCut: listing.About?.Cut ?? false);
+                }
+
+            case ListingSource.InGamePartyFinder or ListingSource.Xivpf or ListingSource.Shout:
+                {
+                    if (Xivpf.ShownInGame(cache, listing) || Xivpf.ShownFromXivpf(cache, listing))
+                        return null;
+                    if (QuietUntil(listing, now) is { } quiet)
+                    {
+                        ChangesAt(quiet, now);
+                        return null;
+                    }
+
+                    var times = AdTimes(listing);
+                    var stillListed = Schedules.StillListed(listing.Source, listing.LastSeen, now, configuration.RefreshCooldownMinutes);
+                    var schedule = Schedules.ForAd(times, listing.LastSeen, adRegion, stillListed, now, firstSeen: listing.FirstSeen);
+                    // It changes when it stops counting as listed, and one listing nothing now may list a time once it comes within range
+                    ChangesAt(Schedules.ListedUntil(listing.Source, listing.LastSeen, configuration.RefreshCooldownMinutes), now);
+                    ChangesAt(ListChanges.Next(schedule, now), now);
+                    // Most cached ads are no longer listed, so this spares parsing their addresses
+                    if (Duplicates.ListsNothingAnywhere(times, schedule, now))
+                    {
+                        quietAds[(listing.Source, listing.Id)] = (listing.Description, listing.LastSeen, listing.FirstSeen,
+                            AdParses.QuietUntil(listing.Source, listing.LastSeen, configuration.RefreshCooldownMinutes, schedule, now));
+                        return null;
+                    }
+
+                    var adDetails = Parsed(listing, listing.Description, listing.ListedOn);
+                    if (adDetails.Addresses.Count == 0)
+                        return null;
+                    if (Recruitment.OnlyRecruits(adDetails, times))
+                        return null;
+                    return new BrowserRow(listing, listing.Title, adDetails, adDetails.Addresses[0].World ?? listing.ListedOn, schedule, About(listing));
+                }
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>Forgets ads, venues and events the cache no longer holds (cleared or expired).</summary>
+    private void Forget()
+    {
+        ForgetMissing(parsed);
+        ForgetMissing(adTimes);
+        ForgetMissing(quietAds);
+        ForgetMissing(taggings);
+        if (shownVenues.Count > cache.Count)
+        {
+            foreach (var key in shownVenues.Keys.Where(k => cache.Find(ListingSource.FfxivVenues, k) is null).ToList())
+                shownVenues.Remove(key);
+        }
+
+        if (shownEvents.Count > cache.Count)
+        {
+            foreach (var key in shownEvents.Keys.Where(k => cache.Find(ListingSource.RpEventCalendar, k) is null).ToList())
+                shownEvents.Remove(key);
+        }
+    }
+
+    private void ForgetMissing<T>(Dictionary<(ListingSource, string), T> memo)
+    {
+        if (memo.Count <= cache.Count)
+            return;
+        foreach (var key in memo.Keys.Where(k => cache.Find(k.Item1, k.Item2) is null).ToList())
+            memo.Remove(key);
+    }
+
+    // Equals checks the reference first, so an unchanged ad costs no character comparison
+    private ListingDetails Parsed(CachedListing listing, string text, string? listedOn)
+    {
+        var key = (listing.Source, listing.Id);
+        if (!parsed.TryGetValue(key, out var entry)
+            || !string.Equals(entry.Text, text, StringComparison.Ordinal) || !string.Equals(entry.ListedOn, listedOn, StringComparison.Ordinal))
+        {
+            entry = (text, listedOn, listing.Source == ListingSource.Partake
+                ? new ListingDetails(Partake.Addresses(text, listedOn ?? "", parser), [])
+                : ListingDetails.Parse(parser, text, ReferenceEquals(text, listing.Description) ? listing.Normalised : PartyFinderText.Normalise(text), listedOn));
+            parsed[key] = entry;
+        }
+
+        return entry.Details;
+    }
+
+    /// <summary>An ad's opening times as written, parsed once per text and day seen.</summary>
+    private IReadOnlyList<OpeningTime> AdTimes(CachedListing listing)
+    {
+        var key = (listing.Source, listing.Id);
+        var seen = DateOnly.FromDateTime(listing.LastSeen.UtcDateTime);
+        if (!adTimes.TryGetValue(key, out var entry) || entry.Seen != seen || !string.Equals(entry.Text, listing.Description, StringComparison.Ordinal))
+        {
+            entry = (listing.Description, seen, Schedules.ParseAd(listing.Normalised, listing.LastSeen));
+            adTimes[key] = entry;
+        }
+
+        return entry.Times;
+    }
+
+    /// <summary>A listing's title as the font can draw it, or "(untitled)".</summary>
+    private string Title(string title) => title.Length > 0 ? fold(title) : "(untitled)";
+
+    /// <summary>An ad's text for About, with the game's glyphs decoded.</summary>
+    private string About(CachedListing listing) => fold(listing.Normalised.Text);
+
+    /// <summary>A venue's or event's description for About, as the font can draw it; null when it has none.</summary>
+    private string? Described(CachedListing listing) => listing.About is { } about ? fold(about.Text) : null;
+
+    private static IReadOnlyList<WebLink> WebLinks(IEnumerable<Uri> links) => [.. links.Select(uri => new WebLink(uri.OriginalString, uri))];
+
+    /// <summary>Works out <see cref="DetailView"/> for the entry; the status line is of the opening listed first.</summary>
+    /// <param name="dataCentre">The data centre the character is on, for which Party Finder ads the game can open.</param>
+    public DetailView DetailOf(BrowserRow row, DateTimeOffset now, CultureInfo locale, string? dataCentre)
+    {
+        string? status = null;
+        var open = false;
+        if (row.Listed.Count > 0)
+        {
+            var first = row.Listed[0];
+            var always = row.Schedule.AlwaysOpen;
+            status = StatusText.Detail(first, always, now, zone, configuration.TimeFormat, configuration.DateFormat, locale);
+            open = always || first.IsOpen(now);
+        }
+
+        var addresses = row.Details.Addresses;
+        var links = row.Details.Links;
+        var page = PageIndex(links);
+        var discord = DiscordIndex(links);
+        LineupEntry[] lineup = [.. row.Details.Performers.Select(p => new LineupEntry(fold(p.Shown), p.Twitch?.Uri))];
+        var (found, locationPlaced) = PlacesOf(row);
+        var members = row.Members.Count > 0 ? row.Members : [row];
+        var ad = PartyFinderAds.Openable(
+            members.Select(m => m.Listing), now, configuration.RefreshCooldownMinutes, gazetteer, dataCentre);
+        var sources = members.Select(m => m.Listing.Source).Distinct().ToList();
+        var exported = CalendarExport.Exportable(row.Listed, row.Schedule.AlwaysOpen);
+        // An ad xivpf collected is in the game's Party Finder too, which the footer opens from there while it can
+        if (ad is not null && !sources.Contains(ListingSource.InGamePartyFinder))
+            sources.Insert(Math.Max(0, sources.IndexOf(ListingSource.Xivpf)), ListingSource.InGamePartyFinder);
+        AddressLine[] lines =
+        [
+            .. addresses.Take(MaxAddresses).Select(a => new AddressLine(AddressText.Display(a), AddressText.Format(a), a.WorldFrom == WorldSource.Listing, a)),
+            .. found.Take(MaxAddresses - Math.Min(addresses.Count, MaxAddresses)).Select(p => new AddressLine(p.Display(), p.Copied(), p.ListedWorld, null, p)),
+        ];
+        CalendarEvent? calendarEvent = null;
+        var calendarWhen = "";
+        if (exported?.Start is { } start)
+        {
+            var local = TimeZoneInfo.ConvertTime(start, zone).DateTime;
+            calendarWhen = $"{DisplayFormats.FormatDate(local, configuration.DateFormat, locale)} {DisplayFormats.FormatTime(local, configuration.TimeFormat, locale)}";
+            calendarEvent = new CalendarEvent(
+                CalendarExport.UidFor(row.Listing.Source.ToString(), row.Listing.Id, start), row.Title, start, exported.End,
+                lines.Length > 0 ? lines[0].Shown : FreeLocation(row), row.About, page >= 0 ? links[page].Uri : null);
+        }
+
+        return new DetailView(
+            row, status, open,
+            lines,
+            locationPlaced,
+            addresses.Count > 0 ? TravelRequest.From(addresses[0]) : null,
+            page, discord, [.. sources], RatingOf(row),
+            [.. ListingFilters.LabelsOf(row.Tagging.Interests)], lineup,
+            CopyLinks.Choose(links, [.. row.Members.Select(m => (m.Listing.Source, m.Listing.Id))]), ad,
+            calendarEvent, calendarWhen);
+    }
+
+    /// <summary>
+    /// The places outside housing the entry's members name, each once, in member order: in a venue's or
+    /// event's location, or in an ad's text; and whether the location shown as text (with no address)
+    /// named any, as the places then stand in for it.
+    /// </summary>
+    private (List<GamePlace> Found, bool LocationPlaced) PlacesOf(BrowserRow row)
+    {
+        var found = new List<GamePlace>();
+        var locationPlaced = false;
+        var freeText = FreeLocation(row);
+        foreach (var member in row.Members.Count > 0 ? row.Members : [row])
+        {
+            IReadOnlyList<GamePlace> named;
+            if (member.CalendarEvent is { } calendarEvent)
+                named = places.InLocation(calendarEvent.Location, member.World);
+            else if (member.Event is { } item)
+                named = places.InLocation(item.Location, item.World);
+            else if (member.Listing.Source.IsAd())
+                named = places.InAd(member.Listing.Normalised.Text, member.Listing.ListedOn);
+            else
+                continue;
+
+            if (named.Count > 0 && freeText is not null && ReferenceEquals(freeText, member.CalendarEvent?.Location ?? member.Event?.Location))
+                locationPlaced = true;
+            foreach (var place in named.Where(p => !found.Contains(p)))
+                found.Add(place);
+        }
+
+        return (found, locationPlaced);
+    }
+
+    /// <summary>A location the parser couldn't read as an address, which Location shows as text; null when there are addresses.</summary>
+    public static string? FreeLocation(BrowserRow row) =>
+        row.Details.Addresses.Count == 0
+            ? row.CalendarEvent?.Location ?? (row.Event is { Location.Length: > 0 } item ? item.Location : null)
+            : null;
+
+    /// <summary>
+    /// Each age or rating the entry's members give, once each, then SFW or NSFW as the safety filter
+    /// counts the entry ("18+ · SFW", "Mature · NSFW").
+    /// </summary>
+    private static string RatingOf(BrowserRow row)
+    {
+        var ages = row.Members.Select(m => ListingTags.AgeOf(m.Listing)).OfType<string>().Distinct();
+        return string.Join(" · ", ages.Append(row.Tagging.Nsfw ? "NSFW" : "SFW"));
+    }
+
+    /// <summary>The first link that isn't a Discord invite, for Open page, or -1.</summary>
+    private static int PageIndex(IReadOnlyList<WebLink> links)
+    {
+        for (var i = 0; i < links.Count; i++)
+        {
+            if (!Text.WebLinks.IsDiscordInvite(links[i].Uri))
+                return i;
+        }
+
+        return -1;
+    }
+
+    /// <summary>The first Discord invite, for the footer, or -1.</summary>
+    private static int DiscordIndex(IReadOnlyList<WebLink> links)
+    {
+        for (var i = 0; i < links.Count; i++)
+        {
+            if (Text.WebLinks.IsDiscordInvite(links[i].Uri))
+                return i;
+        }
+
+        return -1;
+    }
+}
