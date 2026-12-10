@@ -42,6 +42,7 @@ public class ShoutsTests
     [Fact]
     public void AnAdvertIsRecordedAsAnAdWithItsTextAndTitle()
     {
+        // revert-check: not revert-sensitive (only lost its performer assertion: the rest pins existing behaviour)
         var cache = new ListingCache();
 
         var listing = Shouts.Record(cache, TestGazetteer.Parser, "a", Advert, "Cuchulainn", Now);

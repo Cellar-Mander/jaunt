@@ -151,6 +151,7 @@ public class ShoutPartsTests
     [Fact]
     public void AJoinedAdvertIsRecordedWithBothParts()
     {
+        // revert-check: not revert-sensitive (only lost its performer assertion: the rest pins existing behaviour)
         var cache = new ListingCache();
         var parts = new ShoutParts();
         Assert.Null(Shouts.Record(cache, TestGazetteer.Parser, "a", Join(parts, Lineup, 0), "Cuchulainn", Now));
