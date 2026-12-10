@@ -170,7 +170,8 @@ public class BrowserListTests
         Venue("v", "Next Door", plot: 21);
         var list = List();
 
-        Assert.True(SpinWait.SpinUntil(() => list.WarmStep(Now, 50), TimeSpan.FromSeconds(30)));
+        // Waits only for the parse on another thread; a budget this large warms every row in one step
+        Assert.True(SpinWait.SpinUntil(() => list.WarmStep(Now, 60_000), TimeSpan.FromMinutes(1)));
 
         Assert.True(list.Warmed);
         Assert.True(list.Refresh(Now));

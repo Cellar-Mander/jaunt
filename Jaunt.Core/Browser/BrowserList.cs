@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Jaunt.Core.Display;
 using Jaunt.Core.Listings;
@@ -208,7 +209,7 @@ public sealed class BrowserList
         configuration.SelectedSource is { } source && configuration.SelectedId is { } id ? (source, id) : null;
 
     /// <summary>The entry the filters let through that shows the listing, if any.</summary>
-    public bool TryGetRow((ListingSource, string) key, out BrowserRow row) => rowsByKey.TryGetValue(key, out row!);
+    public bool TryGetRow((ListingSource, string) key, [MaybeNullWhen(false)] out BrowserRow row) => rowsByKey.TryGetValue(key, out row);
 
     /// <summary>Whether the listing is shown by an entry the filters let through.</summary>
     public bool Lists((ListingSource, string) key) => rowsByKey.ContainsKey(key);
