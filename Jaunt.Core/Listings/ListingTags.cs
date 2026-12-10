@@ -44,7 +44,8 @@ public enum Interests
 }
 
 /// <summary>A listing's interests and whether it counts as not safe for work.</summary>
-public readonly record struct Tagging(Interests Interests, bool Nsfw);
+/// <param name="Described">Those of <paramref name="Interests"/> that only a description gives, not a name, an ad or a source's tag.</param>
+public readonly record struct Tagging(Interests Interests, bool Nsfw, Interests Described = Interests.None);
 
 /// <summary>
 /// Tags listings with <see cref="Interests"/> from developer-maintained keyword lists and the
@@ -104,8 +105,18 @@ public static class ListingTags
     private static readonly HashSet<string> OtherClubKinds = new(StringComparer.Ordinal)
     {
         "social", "host", "hostess", "gentleman", "gentlemen", "gentlemens", "strip", "book", "fight", "fighting",
-        "supper", "members",
+        "supper", "members", "criminal",
     };
+
+    // Keywords that say little in a description: taverns serve food, cafes serve drinks, streets are quiet and
+    // music "dances". "Game" after "in" isn't one either (InterestsOfDescription).
+    private static readonly HashSet<string> NotInDescriptions = new(StringComparer.Ordinal)
+    {
+        "food", "foods", "drink", "drinks", "quiet", "dances",
+    };
+
+    // What ends a clause of a description, for the words a negation or "run by" covers
+    private static readonly char[] ClauseEnds = ['.', ',', ';', ':', '!', '?', '(', ')', '—', '–', '\n'];
 
     // The tags FFXIV Venues owners and Partake hosts choose from, matched ignoring case
     internal static readonly Dictionary<string, Interests> SourceTagInterests = new(StringComparer.OrdinalIgnoreCase)
@@ -245,7 +256,9 @@ public static class ListingTags
                     var rating = string.IsNullOrWhiteSpace(listing.Rating) ? taggedRating : listing.Rating.Trim();
                     var text = Read(name);
                     var adultsOnly = string.Equals(rating, "Adults Only", StringComparison.OrdinalIgnoreCase);
-                    return new Tagging(Interests.Roleplay | text.Interests, text.Nsfw ?? adultsOnly);
+                    var named = Interests.Roleplay | text.Interests;
+                    var described = listing.About is { } about ? InterestsOfDescription(about.Text) & ~named : Interests.None;
+                    return new Tagging(named | described, text.Nsfw ?? adultsOnly, described);
                 }
 
             default:
@@ -296,15 +309,16 @@ public static class ListingTags
     /// </summary>
     public static Tagging Combine(IEnumerable<Tagging> members)
     {
-        var interests = Interests.None;
+        Interests interests = Interests.None, named = Interests.None;
         var nsfw = false;
         foreach (var tagging in members)
         {
             interests |= tagging.Interests;
+            named |= tagging.Interests & ~tagging.Described;
             nsfw |= tagging.Nsfw;
         }
 
-        return new Tagging(interests, nsfw);
+        return new Tagging(interests, nsfw, interests & ~named);
     }
 
     /// <summary>What a text says.</summary>
@@ -315,6 +329,33 @@ public static class ListingTags
     {
         /// <summary>Whether it gives an age restriction.</summary>
         public bool AgeRestricted => MinAge > 0;
+    }
+
+    /// <summary>
+    /// The interests of an event's description, whose keywords may say what the venue isn't or who runs it.
+    /// Left out, besides <see cref="NotInDescriptions"/>: the word after "no" ("no bard to be seen"), and the rest
+    /// of the clause after "not a" ("isn't another café with a bard") or "run by" ("Managed by the Miqo'te Bard").
+    /// </summary>
+    internal static Interests InterestsOfDescription(string description)
+    {
+        var kept = new List<string>();
+        foreach (var clause in PartyFinderText.Normalise(description).Text.Split(ClauseEnds))
+        {
+            var words = Split(clause);
+            for (var i = 0; i < words.Count; i++)
+            {
+                var before = i > 0 ? words[i - 1].ToLowerInvariant() : null;
+                var word = words[i].ToLowerInvariant();
+                // The "t" is that of "isn't" or "aren't"
+                if ((before is "not" or "t" && word is "a" or "an" or "another")
+                    || (before is "managed" or "run" or "ran" or "owned" && word == "by"))
+                    break;
+                if (before != "no" && !(before == "in" && word == "game") && !NotInDescriptions.Contains(word))
+                    kept.Add(words[i]);
+            }
+        }
+
+        return Read(new NormalisedText(string.Join(' ', kept), [])).Interests;
     }
 
     /// <summary>Reads a listing's text, Party Finder glyphs included, for keywords and SFW, NSFW, age and adult words.</summary>

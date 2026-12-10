@@ -59,7 +59,11 @@ public class PerFrameAllocationTests
     [Fact]
     public void IconInterestDoesNotAllocatePerFrame()
     {
-        Interests[] taggings = [Interests.None, Interests.Chill, Interests.Bars | Interests.Cafes | Interests.Roleplay];
+        Tagging[] taggings =
+        [
+            new(Interests.None, false), new(Interests.Chill, false),
+            new(Interests.Bars | Interests.Cafes | Interests.Roleplay, false, Interests.Bars),
+        ];
         AssertNoAllocation(() =>
         {
             var found = 0;
