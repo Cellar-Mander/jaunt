@@ -5,7 +5,7 @@ using Jaunt.Core.Text;
 
 namespace Jaunt.Core.Tests;
 
-public class BrowserListTests
+public partial class BrowserListTests
 {
     // A Saturday evening
     private static readonly DateTimeOffset Now = new(2026, 11, 14, 20, 0, 0, TimeSpan.Zero);
@@ -36,14 +36,16 @@ public class BrowserListTests
     private CachedListing Ad(string id, string text, string world = "Siren", ListingSource source = ListingSource.InGamePartyFinder) =>
         cache.SeenAd(source, id, text, world, Now.AddMinutes(-5));
 
-    private CachedListing Venue(string id, string title, int plot = 20)
+    private CachedListing Venue(string id, string title, int plot = 20, DateTimeOffset? opens = null, IReadOnlyList<string?>? tags = null)
     {
         var listing = cache.Seen(ListingSource.FfxivVenues, id, title, Now.AddHours(-1));
-        listing.Venue = new FfxivVenues.Fields(
-            new FfxivVenues.Location("Siren", "Empyreum", 16, plot, 0, 0, false), null, null,
-            [new FfxivVenues.Opening(6, new(19, 0, false), new(23, 0, false), new(0, 1), new(Now.AddHours(-1), Now.AddHours(3)))]);
+        listing.Venue = VenueFields(plot, opens ?? Now.AddHours(-1), tags);
         return listing;
     }
+
+    private static FfxivVenues.Fields VenueFields(int plot, DateTimeOffset opens, IReadOnlyList<string?>? tags = null) =>
+        new(new FfxivVenues.Location("Siren", "Empyreum", 16, plot, 0, 0, false), null, null,
+            [new FfxivVenues.Opening(6, new(19, 0, false), new(23, 0, false), new(0, 1), new(opens, opens.AddHours(4)))], Tags: tags);
 
     [Fact]
     public void ListsOnlyAdsWithAnAddressOnAWorldTheCharacterCanReach()

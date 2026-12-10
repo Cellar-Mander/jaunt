@@ -730,7 +730,8 @@ public sealed class BrowserList
             memo.Remove(key);
     }
 
-    // Equals checks the reference first, so an unchanged ad costs no character comparison
+    // Equals checks the reference first, so an unchanged ad costs no character comparison. Only an
+    // ad's own text takes the second branch, so its normalisation is the listing's
     private ListingDetails Parsed(CachedListing listing, string text, string? listedOn)
     {
         var key = (listing.Source, listing.Id);
@@ -739,7 +740,7 @@ public sealed class BrowserList
         {
             entry = (text, listedOn, listing.Source == ListingSource.Partake
                 ? new ListingDetails(Partake.Addresses(text, listedOn ?? "", parser), [])
-                : ListingDetails.Parse(parser, text, ReferenceEquals(text, listing.Description) ? listing.Normalised : PartyFinderText.Normalise(text), listedOn));
+                : ListingDetails.Parse(parser, text, listing.Normalised, listedOn));
             parsed[key] = entry;
         }
 
