@@ -815,7 +815,6 @@ internal sealed class ListingsWindow : Window
 
         DrawLocation(view);
         DrawAbout(view, width);
-        DrawLineup(view);
         DrawRatingAndTags(view);
         DrawFooter(view);
     }
@@ -1083,34 +1082,6 @@ internal sealed class ListingsWindow : Window
         {
             if (ImGui.SmallButton(aboutExpanded ? "Show less" : "Read more"))
                 aboutExpanded = !aboutExpanded;
-        }
-    }
-
-    /// <summary>
-    /// The performers the entry's ads name, separated by dots and wrapping as needed, each linking to
-    /// their Twitch channel when an ad gives it. Nothing when no ad names any.
-    /// </summary>
-    private static void DrawLineup(DetailView view)
-    {
-        var lineup = view.Lineup;
-        if (lineup.Length == 0)
-            return;
-
-        Section("Lineup");
-        for (var i = 0; i < lineup.Length; i++)
-        {
-            var entry = lineup[i];
-            if (i > 0)
-            {
-                ImGui.SameLine();
-                ImGui.TextDisabled("·");
-                FlowNext(ImGui.CalcTextSize(entry.Text).X);
-            }
-
-            if (entry.Twitch is { } twitch)
-                DrawLinkText(entry.Text, twitch);
-            else
-                ImGui.TextUnformatted(entry.Text);
         }
     }
 

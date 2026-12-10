@@ -166,8 +166,8 @@ The rules come from spike `fe1b7d02`, which also scored them on 534 later ads fr
   REIKO).
 - A twitch.tv link (from `WebLinks.Find`) is a performer's stream. It goes with a named performer
   when its handle contains the name without spaces ("XIANA", `xianaforever`) or the ad writes the
-  name just before it ("DJ Saber @ twitch.tv/0xsabrieln"); otherwise it is a performer shown by
-  handle. Each channel counts once.
+  name just before it ("DJ Saber @ twitch.tv/0xsabrieln"); otherwise it is a performer known
+  only by handle. Each channel counts once.
 - Names without a marker are left out, as the corpus can't tell performers from hosts and birthdays
   ("HOPE / POTATE / KIO", "IANNA THOT BAE AND PHILIP", "HAPPY BIRTHDAY OPHE"). Known misses: a marker
   followed by "|" ("DJs | Damsca / Radio Sundae", read as a marker it would turn "DJs | Courts" into a
@@ -390,7 +390,7 @@ no cooldown; Clear and expiry treat it as a Party Finder ad (see "Listing cache"
   word only.
 - **Matching**: a shout merges with other listings like an ad (see "Duplicates" under "Listing
   browser"): at the same address with overlapping openings, or with exactly the same text as an ad.
-  It gives a merged entry its About and Lineup first.
+  It gives a merged entry its About first.
 
 ### Blacklist
 
@@ -694,8 +694,7 @@ right, under a line of search and filters.
     page. About is a shout's text, as a shout is usually longer than a Party Finder ad and about the
     opening at hand; failing that, the text of the ad or event that stops being
     listed soonest (for an ad or shout, last seen plus 1 hour, plus the cooldown for xivpf), as it is about the
-    opening listed; failing that, the FFXIV Venues description. Two shouts go by the same rule. The
-    Lineup lists the performers in that same order of members. The footer names every member's
+    opening listed; failing that, the FFXIV Venues description. Two shouts go by the same rule. The footer names every member's
     source, plus the calendar's licence and the Partake line when a member is from them.
   - Selecting any member selects the entry, and a saved selection of any member still finds it.
   - An ad's times that state no zone take the zone of an FFXIV Venues venue at its address; failing
@@ -730,10 +729,7 @@ right, under a line of search and filters.
   icon before its label (a compass, an external-link square and two overlapping squares); Location: each
   of the first 6 addresses and then places outside housing with Copy and Map (below), and a location given only as text that names no place, never links (Location is only for in-game places and addresses); About: an ad's normalised text, or else the
   description (see "Descriptions"), cut with "…" to 6 lines with "Read more" (then "Show
-  less"), with "Read the rest on the website" after a description cut at the limit; Lineup: the
-  performers its ads name (see "Performers in ad text"), each once across the entry's ads, separated
-  by dots and wrapping as needed, a name or handle linking to the performer's Twitch channel when an
-  ad gives it; Age / rating: each age or rating its listings give, once each (Partake's `ageRating` as "Mature", the RP
+  less"), with "Read the rest on the website" after a description cut at the limit; Age / rating: each age or rating its listings give, once each (Partake's `ageRating` as "Mature", the RP
   calendar's rating or `[M]`-style tag, else an age in the text such as "18+" or "21+", the highest
   if several; FFXIV Venues gives none), then SFW or NSFW as the safety filter counts the entry
   ("18+ · SFW", or just "SFW"); Tags: its interests as outlined chips, not clickable, left out when
