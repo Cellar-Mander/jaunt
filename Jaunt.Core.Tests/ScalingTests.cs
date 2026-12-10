@@ -33,6 +33,7 @@ public class ScalingTests
     public static TheoryData<Spread, bool> Spreads => Every(Enum.GetValues<Spread>(), [true, false]);
 
     // Counts reads of the candidates and of their openings, so comparing each with every other shows.
+    // Merge does compare every pair at one address or in one ward (ebd cdc73027), so those get a dozen each.
     // Not seen: passes over Merge's own indexes (a long chain of parents, a list searched for each
     // entry), comparing texts, and sorting a merged entry's openings
     [Theory]
