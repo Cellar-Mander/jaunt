@@ -3,8 +3,7 @@ using Jaunt.Core.Listings;
 namespace Jaunt.Core.Text;
 
 /// <summary>
-/// The worlds and data centres a character can travel to: every public world in its home world's
-/// region, as data-centre travel doesn't cross regions. Names match ignoring case and surrounding spaces.
+/// A region's public worlds and data centres. Names match ignoring case and surrounding spaces.
 /// </summary>
 public sealed class TravelRegion
 {
@@ -37,8 +36,8 @@ public sealed class TravelRegion
     public bool IncludesDataCentre(string? dataCentre) => dataCentre is not null && dataCentres.Contains(dataCentre.Trim());
 
     /// <summary>
-    /// Whether a cached listing is in the region, by the same fields its source is filtered on when
-    /// recorded: the world it is listed on, or for Partake that world or its data centre. An FFXIV
+    /// Whether a cached listing is in the region, by the world it is listed on, or for Partake
+    /// that world or its data centre. An FFXIV
     /// Venues venue is matched by its shown address instead; see <see cref="Includes(FfxivVenues.Shown)"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The listing is an FFXIV Venues venue.</exception>

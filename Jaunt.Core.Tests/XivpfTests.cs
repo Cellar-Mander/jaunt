@@ -36,18 +36,17 @@ public class XivpfTests
     private static Xivpf.Ad Single(string itemJson) => Assert.Single(Xivpf.Parse($"[{itemJson}]"));
 
     [Fact]
-    public void RecordingForARegionLeavesOutAdsOnOtherWorldsOrNone()
+    public void RecordingKeepsEveryRegionsAdsButNotOnUnknownWorldsOrNone()
     {
         var cache = new ListingCache();
-        var region = TestGazetteer.Instance.TravelRegion("Gilgamesh");
 
-        Xivpf.Record(cache, [new("1", Venue, "Cuchulainn"), new("2", Venue, "Moogle"), new("3", Venue, null)], Now, region);
+        Xivpf.Record(cache, [new("1", Venue, "Cuchulainn"), new("2", Venue, "Moogle"), new("3", Venue, null), new("4", Venue, "Nowhere")], Now, TestGazetteer.Instance);
 
-        Assert.Equal(["1"], cache.Listings.Select(l => l.Id));
+        Assert.Equal(["1", "2"], cache.Listings.Select(l => l.Id).Order());
     }
 
     [Fact]
-    public void RecordingWithoutARegionKeepsEveryAd()
+    public void RecordingWithoutAGazetteerKeepsEveryAd()
     {
         var cache = new ListingCache();
 

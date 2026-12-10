@@ -4,6 +4,7 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 
 ## Unreleased
 
+- Browse another region: the new region chip beside Tags lists Europe's, Japan's, North America's or Oceania's listings. It starts on your character's own region, and goes back to it when you log out. xivpf, Partake and the FFXIV RP Event Calendar now keep every region's listings from the same downloads as before; FFXIV Venues is asked for another region's venues only when you pick it, at most every 8 hours. Travel is off for an address your character can't reach by Data Centre Travel.
 - Party Finder ads, from the game or xivpf, and shouts from players on your in-game blacklist are no longer shown or merged into a venue's listing. Taking a player off the blacklist brings their ads back. Their other characters aren't recognised. The blacklist is never saved, and ads keep only a hash of their poster's name and home world.
 - A listing's details no longer show a Lineup of performers.
 - An "open now" Party Finder ad or shout and an ad for the same address that opened in the last 3 hours without a closing time now show as one listing, not two.

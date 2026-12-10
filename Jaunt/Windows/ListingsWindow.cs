@@ -28,7 +28,7 @@ namespace Jaunt.Windows;
 /// The listing browser: the day-grouped list of listings on the left and the selected listing's
 /// details on the right, or one column showing either when the window is narrow. Lists in-game and xivpf Party Finder ads with an address, FFXIV Venues venues
 /// with an address, Partake events and FFXIV RP Event Calendar events with an address or location, on
-/// worlds the character can travel to, at the openings <see cref="Schedules.Listed"/> picks. Listings at
+/// worlds in the region picked (<see cref="RegionFilter"/>), at the openings <see cref="Schedules.Listed"/> picks. Listings at
 /// one address with overlapping openings, and ads with identical text, show as one entry
 /// (<see cref="Duplicates"/>). Search and
 /// filter chips above the list narrow it (<see cref="ListingFilters"/>).
@@ -67,6 +67,7 @@ internal sealed class ListingsWindow : Window
     private static readonly Dictionary<(FontAwesomeIcon, float), (Vector2 Min, Vector2 Max, string Text)?> IconShapes = [];
 
     // The list itself, and the frame it was last warmed on, as the window and the visit check both warm it
+    private readonly RegionFilter regions;
     private readonly BrowserList browserList;
     private int warmFrame = -1;
     private const int WarmMillisecondsPerFrame = 4;
@@ -116,9 +117,9 @@ internal sealed class ListingsWindow : Window
     private static readonly string[] TagChipLabels = [.. ListingFilters.Labels.Select(l => $"{l.Label} ×")];
     private static readonly string[] TagChipTips = [.. ListingFilters.Labels.Select(l => $"Stop requiring {l.Label}")];
 
-    // The single-column layout's Filters button for each count of filters on, so drawing it doesn't allocate
+    // The single-column layout's Filters button for each count of filters on, the region among them, so drawing it doesn't allocate
     private static readonly string[] FilterButtonLabels =
-        [.. Enumerable.Range(0, ListingFilters.MaxOnCount + 1).Select(n => (n == 0 ? "Filters" : $"Filters · {n}") + "##filtersMenu")];
+        [.. Enumerable.Range(0, ListingFilters.MaxOnCount + 2).Select(n => (n == 0 ? "Filters" : $"Filters · {n}") + "##filtersMenu")];
 
     // Below this many font heights of width the list and details share one column; in font heights, so a raised font scale switches at a wider window
     private const float TwoColumnFontHeights = 45;
@@ -129,9 +130,9 @@ internal sealed class ListingsWindow : Window
     /// <param name="gazetteer">Worlds, for the address parser and to correct venues' and events' worlds when shown.</param>
     /// <param name="places">The zones outside housing that ads and locations name, for Location.</param>
     /// <param name="partyFinder">Opens Party Finder ads in the game, from the footer's Party Finder.</param>
-    /// <param name="fetchSources">Fetches each fetched source whose cooldown has passed; called on opening.</param>
+    /// <param name="fetchSources">Fetches each fetched source whose cooldown has passed; called on opening and when another region is picked.</param>
     /// <param name="saveCache">Saves the listing cache, after a mark changes.</param>
-    /// <param name="region">The worlds the logged-in character can travel to, or null while none is; only listings on them are shown.</param>
+    /// <param name="regions">The region to list, which the Region chip picks.</param>
     /// <param name="blacklist">The players blacklisted (<see cref="Blacklist.Players"/>), whose ads and shouts aren't shown.</param>
     /// <param name="openSettings">Opens the Settings window, from the title bar's cog.</param>
     /// <param name="titleFont">The larger font listing titles are drawn in; owned by the caller.</param>
@@ -142,7 +143,7 @@ internal sealed class ListingsWindow : Window
     /// <param name="calendar">Adds an opening to the user's calendar, from the detail pane's calendar button.</param>
     public ListingsWindow(
         ListingCache cache, Gazetteer gazetteer, GamePlaces places, Lifestream lifestream, GamePartyFinder partyFinder, HousingMap housingMap, INotificationManager notifications, Configuration configuration, Action fetchSources,
-        Action saveCache, Func<TravelRegion?> region, Func<IReadOnlySet<string>> blacklist, Action openSettings, HeldFont titleFont, HeldFont iconFont, ImageStore images, ITextureProvider textures,
+        Action saveCache, RegionFilter regions, Func<IReadOnlySet<string>> blacklist, Action openSettings, HeldFont titleFont, HeldFont iconFont, ImageStore images, ITextureProvider textures,
         Backdrops backdrops, CalendarOpener calendar)
         : base("Jaunt###JauntListings")
     {
@@ -160,8 +161,9 @@ internal sealed class ListingsWindow : Window
         this.housingMap = housingMap;
         this.notifications = notifications;
         this.configuration = configuration;
+        this.regions = regions;
         browserList = new BrowserList(
-            cache, gazetteer, places, configuration, region, blacklist, saveCache, configuration.Save, ShownText.Fold,
+            cache, gazetteer, places, configuration, regions, blacklist, saveCache, configuration.Save, ShownText.Fold,
             e => Plugin.Log.Warning(e, "Parsing the cached ads for the first list failed; parsing them as it is worked out"),
             TimeZoneInfo.Local);
         Size = new Vector2(900, 600);
@@ -208,17 +210,20 @@ internal sealed class ListingsWindow : Window
         titleFont.BeginFrame();
         iconFont.BeginFrame();
         var now = DateTimeOffset.UtcNow;
-        if (!Warm(now))
+        // A region just picked keeps the last one's list up for the few frames it takes to warm
+        if (Warm(now))
+        {
+            Refresh(now);
+        }
+        else if (!browserList.Built)
         {
             ImGui.TextUnformatted("Loading listings...");
             return;
         }
 
-        Refresh(now);
-
         if (browserList.LoggedOut)
         {
-            ImGui.TextWrapped("Log in to a character to see the venues it can travel to.");
+            ImGui.TextWrapped("Log in to a character to see its region's venues.");
             return;
         }
 
@@ -275,7 +280,7 @@ internal sealed class ListingsWindow : Window
     {
         var filters = configuration.Filters;
         var style = ImGui.GetStyle();
-        var label = FilterButtonLabels[ListingFilters.OnCount(filters)];
+        var label = FilterButtonLabels[ListingFilters.OnCount(filters) + (regions.Changed ? 1 : 0)];
         var buttonWidth = ImGui.CalcTextSize(label, true).X + (style.FramePadding.X * 2);
         ImGui.SetNextItemWidth(Math.Max(1, ImGui.GetContentRegionAvail().X - buttonWidth - style.ItemSpacing.X));
         DrawSearch(now);
@@ -300,6 +305,9 @@ internal sealed class ListingsWindow : Window
                 on = filters.ShowHidden;
                 if (FilterCheckbox("Show hidden", ref on, "List hidden venues too"))
                     (changed, filters.ShowHidden) = (true, on);
+                ImGui.Separator();
+                ImGui.TextDisabled("Region");
+                DrawRegionButtons();
                 ImGui.Separator();
                 ImGui.TextDisabled("Tags");
                 changed |= DrawTagCheckboxes(filters);
@@ -331,6 +339,26 @@ internal sealed class ListingsWindow : Window
             var on = (filters.Tags & interest) != 0;
             if (ImGui.Checkbox(label, ref on))
                 (changed, filters.Tags) = (true, filters.Tags ^ interest);
+        }
+
+        return changed;
+    }
+
+    /// <summary>A radio button per region, the one listed filled; picking another lists it and fetches what is due there.</summary>
+    /// <returns>Whether one was picked.</returns>
+    private bool DrawRegionButtons()
+    {
+        var current = regions.Current;
+        var changed = false;
+        for (var i = 0; i < regions.Regions.Count; i++)
+        {
+            var (region, label) = regions.Regions[i];
+            if (!ImGui.RadioButton(label, ReferenceEquals(region, current)) || ReferenceEquals(region, current))
+                continue;
+            // Not saved: it lasts until logout
+            regions.Pick(region);
+            fetchSources();
+            changed = true;
         }
 
         return changed;
@@ -375,7 +403,9 @@ internal sealed class ListingsWindow : Window
         if (Chip("Show hidden", filters.ShowHidden, "List hidden venues too"))
             (changed, filters.ShowHidden) = (true, !filters.ShowHidden);
 
-        if (MenuChip("##tagsMenu", "Tags", "List only listings with every tag picked"))
+        if (MenuChip("##regionMenu", regions.CurrentLabel, regions.Changed, "List another region's listings until you log out"))
+            ImGui.OpenPopup("##region");
+        if (MenuChip("##tagsMenu", "Tags", false, "List only listings with every tag picked"))
             ImGui.OpenPopup("##tags");
 
         // Indexed, as enumerating through the list's interface allocates
@@ -395,6 +425,13 @@ internal sealed class ListingsWindow : Window
         ImGui.TextDisabled(count);
 
         // Last, so its items don't count as the line's last item for the chips' wrapping
+        using (var popup = ImRaii.Popup("##region"))
+        {
+            // One can be picked, so the menu is done with then
+            if (popup.Success && DrawRegionButtons())
+                ImGui.CloseCurrentPopup();
+        }
+
         using (var popup = ImRaii.Popup("##tags"))
         {
             if (popup.Success)
@@ -424,9 +461,9 @@ internal sealed class ListingsWindow : Window
         return clicked;
     }
 
-    /// <summary>An off <see cref="Chip"/> that opens a menu, with a downward caret after its label to say so.</summary>
+    /// <summary>A <see cref="Chip"/> that opens a menu, with a downward caret after its label to say so.</summary>
     /// <param name="id">The button's ID, hidden ("##tagsMenu").</param>
-    private bool MenuChip(string id, string label, string tip)
+    private bool MenuChip(string id, string label, bool on, string tip)
     {
         var style = ImGui.GetStyle();
         var labelWidth = ImGui.CalcTextSize(label).X;
@@ -436,13 +473,13 @@ internal sealed class ListingsWindow : Window
         bool clicked;
         using (Scoped.Style(ImGuiStyleVar.FrameRounding, ImGui.GetFrameHeight() / 2))
         using (Scoped.Style(ImGuiStyleVar.FrameBorderSize, Math.Max(1, ImGuiHelpers.GlobalScale)))
-        using (Scoped.Color(ImGuiCol.Button, Vector4.Zero))
+        using (Scoped.Color(ImGuiCol.Button, on ? style.Colors[(int)ImGuiCol.Header] : Vector4.Zero))
             clicked = ImGui.Button(id, new Vector2(width, ImGui.GetFrameHeight()));
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(tip);
         var min = ImGui.GetItemRectMin();
         var drawList = ImGui.GetWindowDrawList();
-        var colour = ImGui.GetColorU32(ImGuiCol.TextDisabled);
+        var colour = ImGui.GetColorU32(on ? ImGuiCol.Text : ImGuiCol.TextDisabled);
         drawList.AddText(min + style.FramePadding, colour, label);
         var caretX = min.X + style.FramePadding.X + labelWidth + style.ItemInnerSpacing.X + (caretSize / 2);
         DrawIcon(drawList, FontAwesomeIcon.CaretDown, new Vector2(caretX, (min.Y + ImGui.GetItemRectMax().Y) / 2), caretSize, colour);
@@ -857,12 +894,13 @@ internal sealed class ListingsWindow : Window
     /// list last built, rebuilding it first only if it is out of date (<see cref="BrowserList.Stale"/>). Call inside
     /// an ImGui frame, as rebuilding fits titles to the current font.
     /// </summary>
-    internal void CheckVisits(AutoVisits visits, DateTimeOffset now)
+    /// <returns>Whether it checked; false while there are listings to warm first.</returns>
+    internal bool CheckVisits(AutoVisits visits, DateTimeOffset now)
     {
         if (!Warm(now))
-            return;
+            return false;
         Refresh(now);
-        browserList.CheckVisits(visits, now);
+        return browserList.CheckVisits(visits, now);
     }
 
     /// <summary>
@@ -970,6 +1008,7 @@ internal sealed class ListingsWindow : Window
             var request = view.Travel;
             var whyNot = !lifestream.Available ? "Install and enable Lifestream to travel from Jaunt."
                 : request is null ? "This address is missing a world, district, plot or apartment, so Lifestream can't travel there."
+                : view.OutOfReach ? "Your character can't travel to this region."
                 : null;
 
             using (Scoped.Disabled(whyNot is not null))
@@ -1326,7 +1365,7 @@ internal sealed class ListingsWindow : Window
     }
 
     /// <summary>
-    /// Whether the first list can be worked out without a frame long enough to stall the game
+    /// Whether the list can be worked out without a frame long enough to stall the game
     /// (<see cref="BrowserList.WarmStep"/>), warming it a few milliseconds a frame.
     /// </summary>
     /// <remarks>

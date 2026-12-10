@@ -58,6 +58,8 @@ public sealed class Gazetteer
             Add(world.DataCenter).DataCenter = true;
         }
 
+        Regions = [.. worldsByName.Values.Select(w => w.Region).Distinct().Select(r => new TravelRegion(r, worldsByName.Values))];
+
         foreach (var (name, world) in CommunityAliases.Worlds)
         {
             if (worldsByName.TryGetValue(world, out var w))
@@ -92,9 +94,15 @@ public sealed class Gazetteer
 
     internal Entry? Find(string key) => entries.GetValueOrDefault(key);
 
-    /// <summary>The worlds a character whose home world is <paramref name="homeWorld"/> can travel to, or null for an unknown world.</summary>
-    public TravelRegion? TravelRegion(string? homeWorld) =>
-        FindWorld(homeWorld?.Trim()) is { } home ? new TravelRegion(home.Region, worldsByName.Values) : null;
+    /// <summary>Every region with a public world, always the same objects, so they compare by reference.</summary>
+    public IReadOnlyList<TravelRegion> Regions { get; }
+
+    /// <summary>The one of <see cref="Regions"/> the world is in, or null for an unknown world.</summary>
+    public TravelRegion? TravelRegion(string? world) => Regions.FirstOrDefault(r => r.IncludesWorld(world));
+
+    /// <summary>Whether the world or the data centre is in any region, so a listing there can be listed.</summary>
+    public bool Knows(string? world, string? dataCentre = null) =>
+        Regions.Any(r => r.IncludesWorld(world) || r.IncludesDataCentre(dataCentre));
 
     /// <summary>
     /// The world whose name starts with <paramref name="word"/>, which ads use as an abbreviation

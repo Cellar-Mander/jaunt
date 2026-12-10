@@ -262,20 +262,23 @@ Checks the fetch, the cooldown and the list; the reading rules are covered by `F
    shows as "«The Aurora Theater»", "✦✦✦ 🌴 DESERT ROSE 🌴 ✦✦✦" as "◆◆◆ DESERT ROSE ◆◆◆", and
    "♥ Crafty Cafe ♥" and "☆KITSU☆" are unchanged.
 
-## Travel region
+## Region
 
-Checks that only the character's region is fetched, kept and listed; the matching rules are covered by
-`TravelRegionTests` and each source's tests.
+Checks the region chip and what is fetched for it; the matching and picking rules are covered by
+`TravelRegionTests`, `RegionFilterTests` and each source's tests.
 
-1. **Not logged in**: at the title screen with `/jaunt` open, `/xllog` shows no fetch.
-2. **One region**: logged in, open `/jaunt` after clearing `fetch-state.json` as in each source's
-   first fetch. `cache/Xivpf.json`, `cache/Partake.json` and `cache/RpEventCalendar.json` hold only
-   listings on your region's worlds. *(self-test: an xivpf ad on Bismarck and a Partake event on Gilgamesh aren't recorded, against stand-ins)*
-3. **Another region**: log in a character in another region and open `/jaunt`. FFXIV Venues fetches
-   at once for that region's data centres (new `FfxivVenues/<data centre>` times); xivpf, Partake and
-   the RP calendar don't fetch until their cooldowns pass, and then record only that region's listings.
-   The first region's cached listings are still in the cache files.
-4. **List follows the character**: with `/jaunt` open, log out: within a second the list shows only
-   "Log in to a character to see the venues it can travel to." Log in a character in the first
-   region: only its region's listings show again, though the other region's are still cached. Every
-   row's world (or a Partake event's data centre) is in the logged-in character's region.
+1. **Not logged in**: at the title screen with `/jaunt` open, the window says "Log in to a character to
+   see its region's venues." and `/xllog` shows no fetch.
+2. **Default**: logged in, the chip before Tags names your home world's region, unlit, and every row's
+   world is in it.
+3. **Another region**: pick another from the chip. It lights, only that region's listings show, without
+   a stutter, and `/xllog` shows one FFXIV Venues fetch for it and none from the other sources. Picking
+   your own again unlights the chip and shows your list; picking the other once more fetches nothing.
+4. **Every region is kept**: after clearing `fetch-state.json` and opening `/jaunt`, `cache/Xivpf.json`,
+   `cache/Partake.json` and `cache/RpEventCalendar.json` hold listings from several regions. *(self-test: an xivpf ad on Bismarck and a Partake event on Gilgamesh are recorded for a character elsewhere, against stand-ins)*
+5. **Sticky until logout**: with another region picked, close and reopen `/jaunt`: it stays. Log out and
+   back in, then pick again and restart the game: each time the chip is back on your own region.
+6. **Travel**: Travel is enabled on an Oceanian address from any region, and between North America and
+   Europe; on a Japanese address from elsewhere it is greyed out with a tooltip saying why.
+7. **Narrow window**: in one column, the Filters menu lists the regions above Tags, and the button's count
+   goes up by one while another region is picked.

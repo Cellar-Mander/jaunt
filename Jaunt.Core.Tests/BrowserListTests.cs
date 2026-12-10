@@ -15,14 +15,17 @@ public partial class BrowserListTests
     private readonly ListingCache cache = new();
     private readonly TestConfiguration configuration = new();
     private TravelRegion? region = TestGazetteer.Instance.TravelRegion("Siren");
+    private readonly RegionFilter regions;
     private readonly Blacklist blacklist = new();
     private int cacheSaves;
     private int configurationSaves;
 
     private sealed class TestConfiguration : ConfigurationBase;
 
+    public BrowserListTests() => regions = new RegionFilter(TestGazetteer.Instance, () => region);
+
     private BrowserList List() => new(
-        cache, TestGazetteer.Instance, TestGamePlaces.Create(), configuration, () => region,
+        cache, TestGazetteer.Instance, TestGamePlaces.Create(), configuration, regions,
         () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => { }, TimeZoneInfo.Utc);
 
     private static BrowserList Refreshed(BrowserList list)
@@ -49,7 +52,7 @@ public partial class BrowserListTests
             [new FfxivVenues.Opening(6, new(19, 0, false), new(23, 0, false), new(0, 1), new(opens, opens.AddHours(4)))], Tags: tags);
 
     [Fact]
-    public void ListsOnlyAdsWithAnAddressOnAWorldTheCharacterCanReach()
+    public void ListsOnlyAdsWithAnAddressInTheRegion()
     {
         Ad("here", TavernAd);
         Ad("no-address", "Tavern night come by, all welcome");
@@ -158,7 +161,7 @@ public partial class BrowserListTests
         Ad("more", TavernAd);
         Assert.True(list.Refresh(Now));
 
-        region = TestGazetteer.Instance.TravelRegion("Siren");
+        region = TestGazetteer.Instance.TravelRegion("Moogle");
         Assert.True(list.Refresh(Now));
 
         configuration.RefreshCooldownMinutes++;

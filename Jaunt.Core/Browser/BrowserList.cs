@@ -52,13 +52,14 @@ public sealed record BrowserRow(
 /// shows them, whether its free-text location named a place, the Lifestream request for the first, which link Open page and the footer's Discord take (or -1),
 /// its sources, its age or rating with SFW or NSFW ("18+ · SFW"), its interests' labels,
 /// what Copy link copies, the Party Finder ad the footer's Party Finder opens, if it can, and the
-/// opening Add to calendar adds with its start as the tooltip shows it, if any.
+/// opening Add to calendar adds with its start as the tooltip shows it, if any; and whether the first
+/// address is in a region the character can't travel to (<see cref="RegionFilter.CanTravel"/>).
 /// </summary>
 #pragma warning disable CA1819 // Arrays, as the detail pane indexes them every frame and an interface's indexer is a slower call
 public sealed record DetailView(
     BrowserRow Row, string? Status, bool Open, AddressLine[] Addresses, bool LocationPlaced, TravelRequest? Travel, int Page, int Discord,
     ListingSource[] Sources, string Rating, string[] Tags, CopyLink Copy, ulong? PartyFinderAd,
-    CalendarEvent? Calendar, string CalendarWhen);
+    CalendarEvent? Calendar, string CalendarWhen, bool OutOfReach);
 #pragma warning restore CA1819
 
 /// <summary>
@@ -70,7 +71,7 @@ public sealed record AddressLine(string Shown, string Copied, bool ListedWorld, 
 
 /// <summary>
 /// The listing browser's list: which cached listings list, at which openings (<see cref="Schedules.Listed"/>),
-/// on worlds the character can travel to, merged where they are one place or ad (<see cref="Duplicates"/>),
+/// in the region picked (<see cref="RegionFilter"/>), merged where they are one place or ad (<see cref="Duplicates"/>),
 /// and which of those the search and filters let through, grouped by day. Parses ad text, locations and
 /// venue and event fields once per change, and works the list out again only when it is out of date
 /// (<see cref="Stale"/>). Use from one thread.
@@ -85,7 +86,7 @@ public sealed class BrowserList
     private readonly AddressParser parser;
     private readonly GamePlaces places;
     private readonly ConfigurationBase configuration;
-    private readonly Func<TravelRegion?> region;
+    private readonly RegionFilter regions;
     private readonly Func<IReadOnlySet<string>> blacklist;
     private readonly Action saveCache;
     private readonly Action saveConfiguration;
@@ -106,16 +107,21 @@ public sealed class BrowserList
     private volatile IReadOnlyList<AdParses.Parse>? firstParses;
     // Then each listing's row, worked out a few milliseconds at a time to warm the memos, and how many have been
     private List<CachedListing>? warming;
-    private int warmed;
-    private bool firstBuilt;
+    private int warmingAt;
+    // The region being warmed, and those that are: the one listed and the one the player is in, if any.
+    // Others go cold, as fetches add listings there that nothing parses until it is picked
+    private TravelRegion? warmingFor;
+    private readonly HashSet<TravelRegion> warm = [];
+    private TravelRegion? visiting;
     // Ads that list nothing, until when they go on doing so, by the fields that would change were they
-    // seen again; for the region and cooldown in quietFor. Most cached ads are such, so a rebuild passes them by
+    // seen again; for the cooldown in quietFor. An ad's region is its world's, so it never changes. Most cached ads are such, so a rebuild passes them by
     private readonly Dictionary<(ListingSource, string), (string Text, DateTimeOffset LastSeen, DateTimeOffset? FirstSeen, DateTimeOffset Until)> quietAds = [];
-    private (PartyFinderRegion, int)? quietFor;
+    private int? quietFor;
 
     // Every entry listed before the filters, hidden ones too, and the keys of their listings
-    private readonly List<BrowserRow> unfiltered = [];
-    private readonly HashSet<(ListingSource, string)> unfilteredKeys = [];
+    private readonly RegionEntries shown = new();
+    // The same for the region the player is in while another is listed, for CheckVisits
+    private readonly RegionEntries visited = new();
     // The search box's text last parsed, and what it parsed to
     private string? searchParsed;
     private SearchQuery query = SearchQuery.Empty;
@@ -124,13 +130,26 @@ public sealed class BrowserList
     private readonly Dictionary<(ListingSource, string), BrowserRow> rowsByKey = [];
     // While the list is worked out, the soonest time the clock changes it
     private DateTimeOffset nextChange;
-    // The list is worked out again when the clock reaches this (ListChanges), or MinValue to force it;
-    // or when the cache, the character's region or blacklist, or a setting it reads changes from what it was built from
-    private DateTimeOffset nextRebuild;
-    private int builtChanges;
-    private TravelRegion? builtRegion;
-    private IReadOnlySet<string>? builtBlacklist;
-    private (int CooldownMinutes, TimeFormat Time, DateFormat Date) builtSettings;
+
+    /// <summary>
+    /// A region's entries before the filters, and what they were worked out from: they are again when the
+    /// clock reaches <see cref="NextRebuild"/> (<see cref="ListChanges"/>), MinValue to force it, or when
+    /// the cache, the region, the blacklist or a setting they read changes.
+    /// </summary>
+    private sealed class RegionEntries
+    {
+        public List<BrowserRow> Rows { get; } = [];
+
+        public DateTimeOffset NextRebuild { get; set; }
+
+        public int Changes { get; set; }
+
+        public TravelRegion? Region { get; set; }
+
+        public IReadOnlySet<string>? Blacklist { get; set; }
+
+        public (int CooldownMinutes, TimeFormat Time, DateFormat Date) Settings { get; set; }
+    }
 
     /// <summary>
     /// The fields <see cref="ListingTags.Of"/> reads. Recording a fetch assigns new objects, so a
@@ -168,7 +187,7 @@ public sealed class BrowserList
     /// <param name="gazetteer">Worlds, for the address parser and to correct venues' and events' worlds when shown.</param>
     /// <param name="places">The zones outside housing that ads and locations name, for Location.</param>
     /// <param name="configuration">The settings and filters the list reads, and the selection it forgets once unlisted.</param>
-    /// <param name="region">The worlds the logged-in character can travel to, or null while none is; only listings on them are shown.</param>
+    /// <param name="regions">The region to list, and the character's own, for which addresses it can travel to.</param>
     /// <param name="blacklist">
     /// The players blacklisted (<see cref="Blacklist.Players"/>), whose ads and shouts are neither listed nor
     /// merged; another object once they change.
@@ -179,7 +198,7 @@ public sealed class BrowserList
     /// <param name="parseFailed">Told why the first list's ads couldn't be parsed ahead, as they then are as the list is worked out.</param>
     /// <param name="zone">The zone days and day headings are in.</param>
     public BrowserList(
-        ListingCache cache, Gazetteer gazetteer, GamePlaces places, ConfigurationBase configuration, Func<TravelRegion?> region,
+        ListingCache cache, Gazetteer gazetteer, GamePlaces places, ConfigurationBase configuration, RegionFilter regions,
         Func<IReadOnlySet<string>> blacklist, Action saveCache, Action saveConfiguration, Func<string, string> fold, Action<Exception?> parseFailed, TimeZoneInfo zone)
     {
         this.cache = cache;
@@ -187,7 +206,7 @@ public sealed class BrowserList
         parser = new AddressParser(gazetteer);
         this.places = places;
         this.configuration = configuration;
-        this.region = region;
+        this.regions = regions;
         this.blacklist = blacklist;
         this.saveCache = saveCache;
         this.saveConfiguration = saveConfiguration;
@@ -203,13 +222,29 @@ public sealed class BrowserList
     public int ListingCount { get; private set; }
 
     /// <summary>Entries listed before the filters, hidden ones too.</summary>
-    public int UnfilteredCount => unfiltered.Count;
+    public int UnfilteredCount => shown.Rows.Count;
 
     /// <summary>Whether no character was logged in when the list was last worked out.</summary>
     public bool LoggedOut { get; private set; }
 
-    /// <summary>Whether the first list's memos are warm (<see cref="WarmStep"/>).</summary>
-    public bool Warmed => firstBuilt;
+    /// <summary>Whether a region's list has been worked out since a character last logged in, so there is one to show while another is warmed.</summary>
+    public bool Built => shown.Region is not null;
+
+    /// <summary>
+    /// Whether the list can be worked out without a long frame (<see cref="WarmStep"/>): its region's
+    /// memos are warm, and those of the region the player is in, or no character is logged in.
+    /// </summary>
+    public bool Warmed => Cold() is null;
+
+    /// <summary>The next region to warm, if any.</summary>
+    private TravelRegion? Cold()
+    {
+        if (regions.Current is not { } current)
+            return null;
+        if (!warm.Contains(current))
+            return current;
+        return visiting is { } there && !warm.Contains(there) ? there : null;
+    }
 
     /// <summary>The listing last selected in the browser, or null.</summary>
     public (ListingSource, string)? SelectedKey =>
@@ -230,18 +265,20 @@ public sealed class BrowserList
     }
 
     /// <summary>Makes the next <see cref="Refresh"/> work the list out again, as after a mark changes.</summary>
-    public void Invalidate() => nextRebuild = DateTimeOffset.MinValue;
+    public void Invalidate() => shown.NextRebuild = DateTimeOffset.MinValue;
 
     /// <summary>
     /// Whether the list must be worked out again: the clock reached a time it could change at, or the
-    /// cache, the character's region or blacklist, or a setting it reads changed since it was.
+    /// cache, the region, the blacklist, or a setting it reads changed since it was.
     /// </summary>
-    public bool Stale(DateTimeOffset now) =>
-        now >= nextRebuild
-        || cache.Changes != builtChanges
-        || !ReferenceEquals(region(), builtRegion)
-        || !ReferenceEquals(blacklist(), builtBlacklist)
-        || builtSettings != (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
+    public bool Stale(DateTimeOffset now) => Stale(shown, regions.Current, now);
+
+    private bool Stale(RegionEntries entries, TravelRegion? travel, DateTimeOffset now) =>
+        now >= entries.NextRebuild
+        || cache.Changes != entries.Changes
+        || !ReferenceEquals(travel, entries.Region)
+        || !ReferenceEquals(blacklist(), entries.Blacklist)
+        || entries.Settings != (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
 
     /// <summary>Works the list out again if it is out of date (<see cref="Stale"/>); returns whether it did.</summary>
     public bool Refresh(DateTimeOffset now)
@@ -253,35 +290,64 @@ public sealed class BrowserList
     }
 
     /// <summary>
-    /// Works out the listed rows and groups them by day, parsing only ad text, locations and venue and
-    /// event fields that changed, and when the clock next changes them (<see cref="ListChanges"/>). An
-    /// xivpf ad the game has also sent shows once, as the in-game copy. Forgets the selection when its
-    /// listing is no longer listed, whatever the filters.
+    /// Works out the region's listed rows and groups them by day. Forgets the selection when its listing
+    /// is no longer listed, whatever the filters, unless that is for being in another region.
     /// </summary>
     private void Rebuild(DateTimeOffset now)
     {
-        unfiltered.Clear();
-        unfilteredKeys.Clear();
-        var travel = region();
-        builtRegion = travel;
-        var blacklisted = blacklist();
-        builtBlacklist = blacklisted;
-        builtSettings = (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
+        var travel = regions.Current;
         LoggedOut = travel is null;
+        Build(shown, travel, now);
         if (travel is null)
         {
             rowsByKey.Clear();
             ListingCount = 0;
             Groups = [];
-            nextRebuild = DateTimeOffset.MaxValue;
-            builtChanges = cache.Changes;
+            return;
+        }
+
+        // A listing the filters leave out stays selected, so it shows again once they let it through
+        if (SelectedKey is { } selected && !shown.Rows.Any(row => row.Members.Any(m => m.Key == selected)) && !InAnotherRegion(selected, travel))
+            ClearSelection();
+
+        ApplyFilters(now);
+        // Stryker disable once Statement : forgetting only frees memory, as each memo is checked against its listing's fields before use
+        Forget();
+        // Stryker disable once Statement : a region left warm only has its new listings parsed as it is listed
+        warm.RemoveWhere(r => !ReferenceEquals(r, travel) && !ReferenceEquals(r, visiting));
+    }
+
+    /// <summary>Whether the cache holds the listing in a region other than <paramref name="travel"/>, where it would list if picked.</summary>
+    private bool InAnotherRegion((ListingSource Source, string Id) key, TravelRegion travel) =>
+        cache.Find(key.Source, key.Id) is { } listing && !Includes(travel, listing) && regions.Regions.Any(r => Includes(r.Region, listing));
+
+    /// <summary>Whether the region lists the listing: a venue by its world as shown, as that corrects misspellings.</summary>
+    private bool Includes(TravelRegion travel, CachedListing listing) =>
+        listing.Source == ListingSource.FfxivVenues ? travel.Includes(ShownVenue(listing)) : travel.Includes(listing);
+
+    /// <summary>
+    /// Works out a region's entries, parsing only ad text, locations and venue and event fields that
+    /// changed, and when the clock next changes them (<see cref="ListChanges"/>). An xivpf ad the game has
+    /// also sent shows once, as the in-game copy.
+    /// </summary>
+    private void Build(RegionEntries entries, TravelRegion? travel, DateTimeOffset now)
+    {
+        entries.Rows.Clear();
+        entries.Region = travel;
+        var blacklisted = blacklist();
+        entries.Blacklist = blacklisted;
+        entries.Settings = (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
+        if (travel is null)
+        {
+            entries.NextRebuild = DateTimeOffset.MaxValue;
+            entries.Changes = cache.Changes;
             return;
         }
 
         nextChange = ListChanges.NextDay(now, zone);
 
         var adRegion = AdRegion(travel);
-        QuietFor(adRegion, configuration.RefreshCooldownMinutes);
+        QuietFor(configuration.RefreshCooldownMinutes);
         var rows = new List<(BrowserRow Row, AddressKey? Address)>();
         foreach (var listing in cache.Listings)
         {
@@ -314,29 +380,20 @@ public sealed class BrowserList
         {
             var row = merged[i];
             row.Place = matched[i];
-            unfiltered.Add(row);
-            foreach (var member in row.Members)
-                unfilteredKeys.Add(member.Key);
+            entries.Rows.Add(row);
         }
 
-        // A listing the filters leave out stays selected, so it shows again once they let it through
-        if (SelectedKey is { } selected && !unfilteredKeys.Contains(selected))
-            ClearSelection();
-
-        ApplyFilters(now);
-        // Stryker disable once Statement : forgetting only frees memory, as each memo is checked against its listing's fields before use
-        Forget();
-        nextRebuild = nextChange;
+        entries.NextRebuild = nextChange;
         // Counted last, so marks matched above don't make the list out of date
-        builtChanges = cache.Changes;
+        entries.Changes = cache.Changes;
     }
 
     /// <summary>The region whose default zone reads the times of ads seen from <paramref name="travel"/>.</summary>
     public static PartyFinderRegion AdRegion(TravelRegion travel) =>
-        travel.DataCentres.Select(Schedules.RegionOf).FirstOrDefault(r => r is not null) ?? PartyFinderRegion.Europe;
+        RegionFilter.KindOf(travel) ?? PartyFinderRegion.Europe;
 
     /// <summary>
-    /// One step of making the first list cheap to work out: true once the ads <see cref="Refresh"/> would
+    /// One step of making a region's first list cheap to work out: true once the ads <see cref="Refresh"/> would
     /// read are parsed on another thread (<see cref="AdParses"/>) and every listing's row has been worked out
     /// once, about <paramref name="milliseconds"/> a call, so the memos it fills are warm; or while no
     /// character is logged in, as the list is then empty. The parse reads copies of the ads' fields; an ad
@@ -344,17 +401,17 @@ public sealed class BrowserList
     /// </summary>
     public bool WarmStep(DateTimeOffset now, int milliseconds)
     {
-        if (firstBuilt)
+        // With no character logged in the list is empty
+        if (Cold() is not { } travel)
             return true;
 
-        // With no character logged in the list is empty; warming picks up where it was once one is
-        if (region() is not { } travel)
-            return true;
+        if (!ReferenceEquals(travel, warmingFor))
+            (warmingFor, warming, firstParse, warmingAt) = (travel, null, null, 0);
 
         var adRegion = AdRegion(travel);
         var cooldown = configuration.RefreshCooldownMinutes;
-        // Stryker disable once Statement : a rebuild forgets quiet ads worked out for another region or cooldown itself
-        QuietFor(adRegion, cooldown);
+        // Stryker disable once Statement : a rebuild forgets quiet ads worked out for another cooldown itself
+        QuietFor(cooldown);
         if (warming is null)
         {
             if (firstParse is null)
@@ -363,7 +420,7 @@ public sealed class BrowserList
                 // Stryker disable once Block,Logical,Boolean,Statement : which ads are parsed ahead only warms memos; the list parses any it misses
                 foreach (var listing in cache.Listings)
                 {
-                    if (listing.Source.IsAd() && travel.Includes(listing)
+                    if (listing.Source.IsAd() && travel.Includes(listing) && !adTimes.ContainsKey((listing.Source, listing.Id))
                         && !Xivpf.ShownInGame(cache, listing) && !Xivpf.ShownFromXivpf(cache, listing))
                         ads.Add(AdParses.Ad.Of(listing));
                 }
@@ -389,19 +446,19 @@ public sealed class BrowserList
         // Stryker disable once Arithmetic : the budget only spreads warming over calls
         var stop = Stopwatch.GetTimestamp() + (Stopwatch.Frequency * milliseconds / 1000);
         // Stryker disable once Equality : stopping a tick later or sooner only moves where warming pauses
-        while (warmed < warming.Count && Stopwatch.GetTimestamp() < stop)
+        while (warmingAt < warming.Count && Stopwatch.GetTimestamp() < stop)
         {
-            var listing = warming[warmed++];
+            var listing = warming[warmingAt++];
             // Stryker disable once Logical,Boolean,Equality,Statement : rows here only warm memos; the list works each out again
             if ((listing.Source == ListingSource.FfxivVenues || travel.Includes(listing)) && RowFor(listing, travel, adRegion, now) is not null)
                 TaggingOf(listing);
         }
 
-        if (warmed < warming.Count)
+        if (warmingAt < warming.Count)
             return false;
-        warming = null;
-        firstParse = null;
-        return firstBuilt = true;
+        (warmingFor, warming) = (null, null);
+        warm.Add(travel);
+        return Warmed;
     }
 
     /// <summary>Puts what <see cref="AdParses.Run"/> parsed in the memos <see cref="RowFor"/> reads.</summary>
@@ -418,14 +475,14 @@ public sealed class BrowserList
         }
     }
 
-    /// <summary>Forgets the quiet ads when the region or cooldown they were worked out for changes.</summary>
-    private void QuietFor(PartyFinderRegion adRegion, int cooldown)
+    /// <summary>Forgets the quiet ads when the cooldown they were worked out for changes.</summary>
+    private void QuietFor(int cooldown)
     {
-        if (quietFor == (adRegion, cooldown))
+        if (quietFor == cooldown)
             // Stryker disable once Statement : clearing the quiet ads again only loses work
             return;
         quietAds.Clear();
-        quietFor = (adRegion, cooldown);
+        quietFor = cooldown;
     }
 
     /// <summary>
@@ -458,7 +515,7 @@ public sealed class BrowserList
         rowsByKey.Clear();
         var count = 0;
         var entries = new List<BrowserEntry<BrowserRow>>();
-        foreach (var row in unfiltered)
+        foreach (var row in shown.Rows)
         {
             var entry = new FilterEntry(
                 row.Tagging, EntryMarks.Has(row.Marks, row.Place, EntryMark.Favourite), EntryMarks.Has(row.Marks, row.Place, EntryMark.Visited),
@@ -479,12 +536,27 @@ public sealed class BrowserList
 
     /// <summary>
     /// Marks visited each entry open now at the player's address (<see cref="AutoVisits.Check"/>) in the
-    /// list last worked out, and makes the list out of date if any was.
+    /// list last worked out, or while that is of another region, in the entries of the one the player is
+    /// in; and makes the list out of date if any was marked.
     /// </summary>
-    public void CheckVisits(AutoVisits visits, DateTimeOffset now)
+    /// <returns>Whether it checked; false until the player's region is warm (<see cref="WarmStep"/>).</returns>
+    public bool CheckVisits(AutoVisits visits, DateTimeOffset now)
     {
+        var there = gazetteer.TravelRegion(visits.Here?.World);
+        var entries = shown;
+        visiting = null;
+        if (there is not null && !ReferenceEquals(there, shown.Region))
+        {
+            visiting = there;
+            if (!Warmed)
+                return false;
+            entries = visited;
+            if (Stale(visited, there, now))
+                Build(visited, there, now);
+        }
+
         var marked = false;
-        foreach (var row in unfiltered)
+        foreach (var row in entries.Rows)
         {
             var place = row.Place;
             if (!visits.Check(cache, row.Marks, ref place, row.Listed, now))
@@ -494,11 +566,12 @@ public sealed class BrowserList
         }
 
         if (!marked)
-            return;
+            return true;
         // Other entries at the same place show the change too, and Hide visited takes it out of the list
         // Stryker disable once Statement : marking a place visited changes the cache, which makes the list out of date anyway
         Invalidate();
         saveCache();
+        return true;
     }
 
     /// <summary>
@@ -645,18 +718,10 @@ public sealed class BrowserList
         {
             case ListingSource.FfxivVenues:
                 {
-                    // Recording a fetch assigns new name and field objects, so a reference check finds every change
-                    if (!shownVenues.TryGetValue(listing.Id, out var venue)
-                        || !ReferenceEquals(venue.Name, listing.Title) || !ReferenceEquals(venue.Fields, listing.Venue))
-                    {
-                        venue = (listing.Title, listing.Venue, FfxivVenues.Show(listing, gazetteer));
-                        shownVenues[listing.Id] = venue;
-                    }
-
-                    var shown = venue.Shown;
-                    if (shown.Address is not { } address || !travel.Includes(shown))
+                    var venue = ShownVenue(listing);
+                    if (venue.Address is not { } address || !travel.Includes(venue))
                         return null;
-                    return new BrowserRow(listing, shown.Title, new ListingDetails([address], WebLinks(shown.Links)), address.World,
+                    return new BrowserRow(listing, venue.Title, new ListingDetails([address], WebLinks(venue.Links)), address.World,
                         Schedules.ForVenue(listing.Venue, now), Described(listing), AboutCut: listing.About?.Cut ?? false);
                 }
 
@@ -727,6 +792,20 @@ public sealed class BrowserList
             default:
                 return null;
         }
+    }
+
+    /// <summary>The venue's title, address and links as shown, derived once per change to its fields.</summary>
+    private FfxivVenues.Shown ShownVenue(CachedListing listing)
+    {
+        // Recording a fetch assigns new name and field objects, so a reference check finds every change
+        if (!shownVenues.TryGetValue(listing.Id, out var venue)
+            || !ReferenceEquals(venue.Name, listing.Title) || !ReferenceEquals(venue.Fields, listing.Venue))
+        {
+            venue = (listing.Title, listing.Venue, FfxivVenues.Show(listing, gazetteer));
+            shownVenues[listing.Id] = venue;
+        }
+
+        return venue.Shown;
     }
 
     // Stryker disable all : forgetting only frees memory, as each memo is checked against its listing's fields before use
@@ -858,7 +937,8 @@ public sealed class BrowserList
             page, discord, [.. sources], RatingOf(row),
             [.. ListingFilters.LabelsOf(row.Tagging.Interests)],
             CopyLinks.Choose(links, [.. row.Members.Select(m => (m.Listing.Source, m.Listing.Id))]), ad,
-            calendarEvent, calendarWhen);
+            calendarEvent, calendarWhen,
+            addresses.Count > 0 && regions.Home is { } home && gazetteer.TravelRegion(addresses[0].World) is { } to && !RegionFilter.CanTravel(home, to));
     }
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace Jaunt.Core.Tests;
 public class TravelRegionTests
 {
     [Fact]
-    public void ACharacterCanTravelToEveryDataCentreInItsHomeWorldsRegion()
+    public void AWorldsRegionHasEveryDataCentreInIt()
     {
         var region = TestGazetteer.Instance.TravelRegion("Gilgamesh");
 
@@ -52,8 +52,15 @@ public class TravelRegionTests
     [InlineData("Nowhere")]
     [InlineData("")]
     [InlineData(null)]
-    public void AnUnknownHomeWorldHasNoRegion(string? homeWorld) =>
-        Assert.Null(TestGazetteer.Instance.TravelRegion(homeWorld));
+    public void AnUnknownWorldHasNoRegion(string? world) =>
+        Assert.Null(TestGazetteer.Instance.TravelRegion(world));
+
+    [Fact]
+    public void WorldsInOneRegionShareItsObject()
+    {
+        Assert.Same(TestGazetteer.Instance.TravelRegion("Siren"), TestGazetteer.Instance.TravelRegion("Goblin"));
+        Assert.Equal(4, TestGazetteer.Instance.Regions.Count);
+    }
 
     private static TravelRegion NorthAmerica => TestGazetteer.Instance.TravelRegion("Gilgamesh")!;
 
