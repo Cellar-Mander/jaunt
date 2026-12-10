@@ -37,9 +37,15 @@ public static class Shouts
     /// <param name="id">The shouter's ID (<see cref="IdOf"/>).</param>
     /// <param name="text">The shout as the game sends it, glyphs included.</param>
     /// <param name="heardOn">The world the shout was heard on; the listing is listed on it.</param>
-    /// <returns>The listing, or null when the shout isn't an advert.</returns>
-    public static CachedListing? Record(ListingCache cache, AddressParser parser, string id, string text, string? heardOn, DateTimeOffset now) =>
-        IsAdvert(parser, text, heardOn) ? cache.SeenAd(ListingSource.Shout, id, WithoutAdTag(text), heardOn, now) : null;
+    /// <param name="shouter">The shouter's key (<see cref="Blacklist.KeyOf"/>), or null when their home world isn't known.</param>
+    /// <param name="blacklist">The players blacklisted (<see cref="Blacklist.Players"/>), whose shouts change nothing.</param>
+    /// <returns>The listing, or null when the shout isn't an advert or its shouter is blacklisted.</returns>
+    public static CachedListing? Record(
+        ListingCache cache, AddressParser parser, string id, string text, string? heardOn, DateTimeOffset now, string? shouter = null,
+        IReadOnlySet<string>? blacklist = null) =>
+        (shouter is null || blacklist?.Contains(shouter) != true) && IsAdvert(parser, text, heardOn)
+            ? cache.SeenAd(ListingSource.Shout, id, WithoutAdTag(text), heardOn, now, poster: shouter)
+            : null;
 
     /// <summary>
     /// The shout without the "VENUEAD" tag some shouters start each part with so players can filter

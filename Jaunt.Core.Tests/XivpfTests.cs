@@ -21,10 +21,12 @@ public class XivpfTests
         string id = "270149",
         string category = "\"None\"",
         string? description = null,
-        string world = "{\"id\":96,\"name\":\"Cuchulainn\"}") => $$"""
+        string world = "{\"id\":96,\"name\":\"Cuchulainn\"}",
+        string recruiter = "\"Some Player\"",
+        string homeWorld = "{\"id\":1,\"name\":\"Elsewhere\"}") => $$"""
         {"created_at":"2026-11-14T19:44:13.692Z","time_left":40.05,
-         "listing":{"id":{{id}},"recruiter":"Some Player","description":{{description ?? Texts(Venue)}},
-          "created_world":{{world}},"home_world":{"id":1,"name":"Elsewhere"},"current_world":{"id":2,"name":"Anywhere"},
+         "listing":{"id":{{id}},"recruiter":{{recruiter}},"description":{{description ?? Texts(Venue)}},
+          "created_world":{{world}},"home_world":{{homeWorld}},"current_world":{"id":2,"name":"Anywhere"},
           "category":{{category}},"slots":[["SMN"]],"slots_filled":["SMN",null]} }
         """;
 
@@ -59,8 +61,16 @@ public class XivpfTests
     {
         var ad = Single(ItemJson());
 
-        Assert.Equal(new Xivpf.Ad("270149", Venue, "Cuchulainn"), ad);
+        Assert.Equal(new Xivpf.Ad("270149", Venue, "Cuchulainn", Blacklist.KeyOf("Some Player", "Elsewhere")), ad);
     }
+
+    [Theory]
+    [InlineData("null", "{\"name\":\"Elsewhere\"}")]
+    [InlineData("\" \"", "{\"name\":\"Elsewhere\"}")]
+    [InlineData("\"Some Player\"", "null")]
+    [InlineData("\"Some Player\"", "{\"name\":null}")]
+    public void KeepsAnAdWhoseRecruiterOrTheirHomeWorldIsMissing(string recruiter, string homeWorld) =>
+        Assert.Null(Single(ItemJson(recruiter: recruiter, homeWorld: homeWorld)).Poster);
 
     [Theory]
     [InlineData("\"HighEndDuty\"")]

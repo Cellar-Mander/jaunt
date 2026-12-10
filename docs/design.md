@@ -243,7 +243,8 @@ as separate files, each with a `version` (1); sources are named, not numbered:
   values), with when it was last seen. Written only when that source records, re-sees or loses a
   listing. An xivpf ad the game also sent writes both ad files when it moves the in-game copy's
   last-seen time. Shouts (`cache/Shout.json`) are kept in an ad's shape: their text and the world
-  they were heard on.
+  they were heard on. An ad or shout is saved with its poster's key, a hash of their name and home
+  world (see "Blacklist").
 
 Nothing derived is saved: titles shown, an ad's title, addresses, opening times, 24/7 and
 whether a listing is marked are worked out again from what the source sent. An ad's title is
@@ -352,8 +353,9 @@ before it is sent, so a failed one counts too. Download and parsing run off the 
 - A listing without a whole-number ID of 0 or more, or whose fields have the wrong types, is skipped
   without failing the others. A response that isn't a JSON array fails the fetch, which is logged,
   and the cached ads stay.
-- Only the fields above are read; others, such as the recruiter's name and the party's jobs, are
-  never stored.
+- **Recruiter**: the name (`recruiter`) and home world (`home_world.name`) are kept only as the
+  poster's key (see "Blacklist").
+- Only the fields above are read; others, such as the party's jobs, are never stored.
 
 ### Shout chat
 
@@ -388,6 +390,28 @@ no cooldown; Clear and expiry treat it as a Party Finder ad (see "Listing cache"
 - **Matching**: a shout merges with other listings like an ad (see "Duplicates" under "Listing
   browser"): at the same address with overlapping openings, or with exactly the same text as an ad.
   It gives a merged entry its About and Lineup first.
+
+### Blacklist
+
+An ad or shout from a player on the character's in-game blacklist is neither listed nor merged into
+another listing. Jaunt only reads the blacklist, and never saves or logs its names.
+
+- **Matching**: by name and home world together, case and surrounding spaces ignored, as a hash (the
+  first 16 hex digits of a SHA-256), the poster's key. The in-game Party Finder and xivpf give both for
+  every ad, and a shout's player link does. A listing whose poster's name or home world is missing is
+  never left out, nor is a name alone matched, as it may be another player's on another world.
+- **Not matched**: a blacklisted player's other characters, which the game blocks by account ID.
+  Dalamud's plugin rules forbid collecting other players' account IDs, so Jaunt doesn't read the
+  blacklist entries' IDs. A character renamed or moved to another home world since the game last
+  updated its entry isn't matched either, nor an ad cached by a version that kept no poster, until it
+  is seen again.
+- **Reading**: the names and home worlds the game holds for its Blacklist window, checked at most once
+  a second while a list is shown or a shout is heard. A change makes the list out of date, so it applies
+  at the next draw. Until the game has loaded a character's blacklist, nobody counts as blacklisted;
+  another character's blacklist is dropped on switching.
+- **Ads** stay in the cache, so they list again once their poster is taken off the blacklist.
+- **Shouts** from a blacklisted player aren't recorded. One recorded before stays in the cache, unlisted,
+  until it expires like any other, and lists again if the player is taken off before then.
 
 ### FFXIV RP Event Calendar
 
@@ -1020,6 +1044,8 @@ Caps on user-configurable lists and text, and how input from other players or th
 - An xivpf response (about 700 listings, 1.6 MB) is read in one pass over its listings, off the
   game thread, keeping about 150 ads; their text is at most a few hundred characters. Checking
   whether the game also sent an ad is one cache lookup.
+- The blacklist holds at most 200 players. Checking it for a change hashes their names and worlds once a
+  second without allocating; leaving out a listing is one hash set lookup per ad on each rebuild.
 - A Partake fetch is at most 5 pages of 200 events, read off the game thread. Each event's location
   is parsed once per text, like an ad; its title, world and links are worked out once per rebuild
   of the list, about 150 events.

@@ -89,6 +89,7 @@ public sealed class BrowserList
     private readonly GamePlaces places;
     private readonly ConfigurationBase configuration;
     private readonly Func<TravelRegion?> region;
+    private readonly Func<IReadOnlySet<string>> blacklist;
     private readonly Action saveCache;
     private readonly Action saveConfiguration;
     private readonly Func<string, string> fold;
@@ -127,10 +128,11 @@ public sealed class BrowserList
     // While the list is worked out, the soonest time the clock changes it
     private DateTimeOffset nextChange;
     // The list is worked out again when the clock reaches this (ListChanges), or MinValue to force it;
-    // or when the cache, the character's region or a setting it reads changes from what it was built from
+    // or when the cache, the character's region or blacklist, or a setting it reads changes from what it was built from
     private DateTimeOffset nextRebuild;
     private int builtChanges;
     private TravelRegion? builtRegion;
+    private IReadOnlySet<string>? builtBlacklist;
     private (int CooldownMinutes, TimeFormat Time, DateFormat Date) builtSettings;
 
     /// <summary>
@@ -170,6 +172,10 @@ public sealed class BrowserList
     /// <param name="places">The zones outside housing that ads and locations name, for Location.</param>
     /// <param name="configuration">The settings and filters the list reads, and the selection it forgets once unlisted.</param>
     /// <param name="region">The worlds the logged-in character can travel to, or null while none is; only listings on them are shown.</param>
+    /// <param name="blacklist">
+    /// The players blacklisted (<see cref="Blacklist.Players"/>), whose ads and shouts are neither listed nor
+    /// merged; another object once they change.
+    /// </param>
     /// <param name="saveCache">Saves the listing cache, after a mark changes.</param>
     /// <param name="saveConfiguration">Saves the settings, after the selection is forgotten.</param>
     /// <param name="fold">Third-party text as the font can draw it, for titles, About and search.</param>
@@ -177,7 +183,7 @@ public sealed class BrowserList
     /// <param name="zone">The zone days and day headings are in.</param>
     public BrowserList(
         ListingCache cache, Gazetteer gazetteer, GamePlaces places, ConfigurationBase configuration, Func<TravelRegion?> region,
-        Action saveCache, Action saveConfiguration, Func<string, string> fold, Action<Exception?> parseFailed, TimeZoneInfo zone)
+        Func<IReadOnlySet<string>> blacklist, Action saveCache, Action saveConfiguration, Func<string, string> fold, Action<Exception?> parseFailed, TimeZoneInfo zone)
     {
         this.cache = cache;
         this.gazetteer = gazetteer;
@@ -185,6 +191,7 @@ public sealed class BrowserList
         this.places = places;
         this.configuration = configuration;
         this.region = region;
+        this.blacklist = blacklist;
         this.saveCache = saveCache;
         this.saveConfiguration = saveConfiguration;
         this.fold = fold;
@@ -230,12 +237,13 @@ public sealed class BrowserList
 
     /// <summary>
     /// Whether the list must be worked out again: the clock reached a time it could change at, or the
-    /// cache, the character's region or a setting it reads changed since it was.
+    /// cache, the character's region or blacklist, or a setting it reads changed since it was.
     /// </summary>
     public bool Stale(DateTimeOffset now) =>
         now >= nextRebuild
         || cache.Changes != builtChanges
         || !ReferenceEquals(region(), builtRegion)
+        || !ReferenceEquals(blacklist(), builtBlacklist)
         || builtSettings != (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
 
     /// <summary>Works the list out again if it is out of date (<see cref="Stale"/>); returns whether it did.</summary>
@@ -259,6 +267,8 @@ public sealed class BrowserList
         unfilteredKeys.Clear();
         var travel = region();
         builtRegion = travel;
+        var blacklisted = blacklist();
+        builtBlacklist = blacklisted;
         builtSettings = (configuration.RefreshCooldownMinutes, configuration.TimeFormat, configuration.DateFormat);
         LoggedOut = travel is null;
         if (travel is null)
@@ -281,6 +291,9 @@ public sealed class BrowserList
             // A venue's world is checked once it is shown, as that corrects misspellings. Hidden
             // listings and places are merged too, so hiding a venue also hides the ads listed as it
             if (listing.Source != ListingSource.FfxivVenues && !travel.Includes(listing))
+                continue;
+
+            if (listing.Poster is { } poster && blacklisted.Contains(poster))
                 continue;
 
             if (RowFor(listing, travel, adRegion, now) is { } row)

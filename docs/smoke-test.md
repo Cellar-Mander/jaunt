@@ -181,6 +181,18 @@ Checks the fetch, the cooldown and the list; the reading rules are covered by `X
 4. **Offline**: as in FFXIV Venues 7, with the `Xivpf` fetch time: `/xllog` shows a warning
    "Couldn't fetch Party Finder ads from xivpf", and the cached ads stay listed.
 
+## Blacklist
+
+Checks the game read, which only the game can; matching is covered by `BlacklistTests` and `BrowserListTests`.
+
+1. **At login**: with someone on your blacklist, log in and open `/jaunt` without opening the Blacklist
+   window. `/xllog` (Debug) shows `Read the blacklist: … entries, … with a name and home world`, the two
+   numbers equal unless an entry couldn't be retrieved, and no names.
+2. **Adding**: with an ad listed, blacklist its host. Within a couple of seconds the ad is gone, or its
+   text is gone from the venue's entry, and the other listings stay.
+3. **Removing**: take them off again. The ad is back.
+4. **Switching character**: log in a character with another blacklist. Only that one's applies.
+
 ## Partake
 
 Checks the fetch, the cooldown and the list; the reading rules are covered by `PartakeTests`.

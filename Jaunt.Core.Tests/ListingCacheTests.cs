@@ -198,6 +198,23 @@ public class ListingCacheTests
         Assert.Equal((Now.AddMinutes(-30), Now), (back.FirstSeen, back.LastSeen));
     }
 
+    [Theory]
+    [InlineData(ListingSource.InGamePartyFinder)]
+    [InlineData(ListingSource.Xivpf)]
+    [InlineData(ListingSource.Shout)]
+    public void AnAdsPosterIsSavedAndIsTheOneLastSeen(ListingSource source)
+    {
+        var cache = new ListingCache();
+        cache.SeenAd(source, "1", "Ad", "Siren", Now.AddMinutes(-5), poster: "earlier");
+        cache.SeenAd(source, "1", "Ad", "Siren", Now, poster: "poster");
+        cache.SeenAd(source, "2", "Ad", "Siren", Now);
+
+        var loaded = SavedFiles.RoundTrip(cache);
+
+        Assert.Equal("poster", loaded.Find(source, "1")!.Poster);
+        Assert.Null(loaded.Find(source, "2")!.Poster);
+    }
+
     [Fact]
     public void AnAdSavedWithoutItsFirstSightingWasFirstSeenWhenLastSeen()
     {

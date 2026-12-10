@@ -168,4 +168,22 @@ public class ShoutsTests
             listed: true, Now, firstSeen: listing.FirstSeen);
         return new MergeCandidate<CachedListing>(listing, AddressKey.Of(details.Addresses[0]), schedule, Schedules.Listed(schedule, Now), listing.Description);
     }
+
+    [Fact]
+    public void ABlacklistedPlayersShoutChangesNothing()
+    {
+        var cache = new ListingCache();
+        var blocked = Blacklist.KeyOf("Some Player", "Siren");
+        var blacklist = new Blacklist();
+        blacklist.Set([("Some Player", "Siren")]);
+        Shouts.Record(cache, TestGazetteer.Parser, "a", Advert, "Cuchulainn", Now.AddMinutes(-10), blocked);
+
+        Assert.Null(Shouts.Record(cache, TestGazetteer.Parser, "a", "Club Nine, Goblet W5 P12", "Cuchulainn", Now, blocked, blacklist.Players));
+        var namesake = Shouts.Record(cache, TestGazetteer.Parser, "b", Advert, "Cuchulainn", Now, Blacklist.KeyOf("Some Player", "Odin"), blacklist.Players);
+        var unknown = Shouts.Record(cache, TestGazetteer.Parser, "c", Advert, "Cuchulainn", Now, null, blacklist.Players);
+
+        Assert.Equal((Advert, Now.AddMinutes(-10)), (cache.Find(ListingSource.Shout, "a")!.Description, cache.Find(ListingSource.Shout, "a")!.LastSeen));
+        Assert.Equal(Blacklist.KeyOf("Some Player", "Odin"), namesake?.Poster);
+        Assert.NotNull(unknown);
+    }
 }

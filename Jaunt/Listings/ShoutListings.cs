@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
@@ -30,12 +31,13 @@ internal sealed class ShoutListings : IDisposable
     private readonly AddressParser parser;
     private readonly ShoutParts parts = new();
     private readonly Func<TravelRegion?> region;
+    private readonly Func<IReadOnlySet<string>> blacklist;
     private readonly Action save;
     private DateTimeOffset? saveDue;
 
     public ShoutListings(
         IChatGui chatGui, IFramework framework, IPlayerState player, IPluginLog log, ListingCache cache, Gazetteer gazetteer, Func<TravelRegion?> region,
-        Action save)
+        Func<IReadOnlySet<string>> blacklist, Action save)
     {
         this.chatGui = chatGui;
         this.framework = framework;
@@ -44,6 +46,7 @@ internal sealed class ShoutListings : IDisposable
         this.cache = cache;
         parser = new AddressParser(gazetteer);
         this.region = region;
+        this.blacklist = blacklist;
         this.save = save;
         chatGui.ChatMessage += OnChatMessage;
         framework.Update += OnUpdate;
@@ -64,13 +67,13 @@ internal sealed class ShoutListings : IDisposable
 
             // The sender carries a player link with their home world, except on the character's own shouts
             var sender = message.OriginalSender.ToDalamudString();
-            var id = sender.Payloads.OfType<PlayerPayload>().FirstOrDefault() is { } shouter
-                ? Shouts.IdOf(shouter.PlayerName, shouter.World.ValueNullable?.Name.ExtractText())
-                : Shouts.IdOf(sender.TextValue, null);
+            var shouter = sender.Payloads.OfType<PlayerPayload>().FirstOrDefault();
+            var homeWorld = shouter?.World.ValueNullable?.Name.ExtractText();
+            var id = Shouts.IdOf(shouter?.PlayerName ?? sender.TextValue, homeWorld);
             var now = DateTimeOffset.UtcNow;
             // As text with the game's glyphs, like a Party Finder ad's, so the same parsers read it
             var text = parts.Join(parser, id, message.OriginalMessage.ToDalamudString().TextValue, world, now);
-            if (Shouts.Record(cache, parser, id, text, world, now) is not null)
+            if (Shouts.Record(cache, parser, id, text, world, now, Blacklist.KeyOf(shouter?.PlayerName, homeWorld), blacklist()) is not null)
                 saveDue ??= now + SaveDelay;
         }
         catch (Exception e)
