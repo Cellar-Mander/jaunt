@@ -115,7 +115,8 @@ public sealed class ImageStore : IDisposable
     private readonly Dictionary<string, IndexEntry> index;
     private bool saveScheduled;
     private int pending;
-    private TaskCompletionSource idle = NewIdle(completed: true);
+    private TaskCompletionSource idle = NewSignal(completed: true);
+    private TaskCompletionSource saved = NewSignal(completed: false);
 
     // Each invite looked up at most once per session, shared by its icon and splash
     private readonly ConcurrentDictionary<string, Task<Lookup<DiscordInvites.Images?>>> invites = new(StringComparer.Ordinal);
@@ -188,11 +189,21 @@ public sealed class ImageStore : IDisposable
         lock (gate)
         {
             if (pending++ == 0)
-                idle = NewIdle(completed: false);
+                idle = NewSignal(completed: false);
         }
 
         queue.Writer.TryWrite(slot);
         return true;
+    }
+
+    /// <summary>Completes when the index is next saved, or fails to save, for tests.</summary>
+    internal Task NextSave
+    {
+        get
+        {
+            lock (gate)
+                return saved.Task;
+        }
     }
 
     /// <summary>Completes once no fetch is waiting or running, for tests.</summary>
@@ -530,6 +541,15 @@ public sealed class ImageStore : IDisposable
             // Stryker disable once String,Statement : the message is for the developer reading the log, not behaviour
             log("Couldn't save the image index; images may be fetched again", e);
         }
+
+        TaskCompletionSource done;
+        lock (gate)
+        {
+            done = saved;
+            saved = NewSignal(completed: false);
+        }
+
+        done.SetResult();
     }
 
     /// <summary>
@@ -589,7 +609,7 @@ public sealed class ImageStore : IDisposable
         }
     }
 
-    private static TaskCompletionSource NewIdle(bool completed)
+    private static TaskCompletionSource NewSignal(bool completed)
     {
         var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (completed)

@@ -219,13 +219,25 @@ public class PerformersTests
     }
 
     [Fact]
-    public void ALongListStaysFast()
+    public void TheWorkGrowsInLineWithTheText()
     {
-        // Linear in the text's length: every word here is a marker or a name
-        var ad = string.Concat(Enumerable.Repeat("DJ Ab, Cd, ", 20_000));
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        Assert.NotEmpty(Find(ad));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"took {watch.Elapsed}");
+        // Work counted as bytes allocated, which is the same on every run, unlike time. Reading a word
+        // allocates it, so a pass that reads words again or copies the text for each one allocates
+        // about four times as much for twice the text. A rescan that allocates nothing goes unseen.
+        static long Allocated(int repeats)
+        {
+            // Every word here is a marker or a name
+            var ad = string.Concat(Enumerable.Repeat("DJ Ab, Cd, ", repeats));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.NotEmpty(Performers.Find(ad, WebLinks.Find(ad)));
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        // revert-check: not revert-sensitive (replaces a stopwatch check on unchanged parsing code; planted faults check it instead)
+        Allocated(10); // first-call setup out of the way
+        var once = Allocated(2_000);
+        var twice = Allocated(4_000);
+        Assert.True(twice < once * 5 / 2, $"{once} bytes for n, {twice} for 2n");
     }
 }
 

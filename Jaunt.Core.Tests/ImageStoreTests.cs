@@ -83,22 +83,28 @@ public sealed class ImageStoreTests : IDisposable
         Assert.Equal(["Jaunt/test"], network.UserAgents);
     }
 
+    /// <summary>Waits for a save the clock has let happen. The limit only stops a missed save hanging the run.</summary>
+    private static Task Saved(Task save) => save.WaitAsync(TimeSpan.FromSeconds(30));
+
     [Fact]
     public async Task TheIndexIsSavedSoonAfterAFetchNotOnlyOnUnload()
     {
         network.Image(Banner);
         network.Image(Other);
-        using var store = NewStore(saveDelay: TimeSpan.Zero);
-        var index = Path.Combine(folder, "index.json");
+        // Not the 5 s default, so a store that ignores the delay it is given saves too early
+        using var store = NewStore(saveDelay: TimeSpan.FromSeconds(10));
+        var save = store.NextSave;
         await Fetched(store, ImageKind.Icon, Pictures(Banner));
-        for (var i = 0; i < 200 && !File.Exists(index); i++)
-            await Task.Delay(10);
+        time.Advance(TimeSpan.FromSeconds(9));
+        Assert.False(save.IsCompleted); // not before the delay, so a burst of fetches saves once
+        time.Advance(TimeSpan.FromSeconds(1));
+        await Saved(save);
 
         // A later fetch is saved too, not only the first
+        save = store.NextSave;
         await Fetched(store, ImageKind.Icon, Pictures(Other));
-        var otherKey = JsonSerializer.Serialize(ImageStore.KeyOf(ImageKind.Icon, Pictures(Other)));
-        for (var i = 0; i < 200 && !(File.Exists(index) && (await ReadShared(index)).Contains(otherKey, StringComparison.Ordinal)); i++)
-            await Task.Delay(10);
+        time.Advance(TimeSpan.FromSeconds(10));
+        await Saved(save);
 
         // Copied while the store still runs, as if the game then crashed
         var copy = folder + "-copy";
@@ -111,19 +117,6 @@ public sealed class ImageStoreTests : IDisposable
             Assert.NotNull(reopened.Slot(ImageKind.Icon, Pictures(Other)).Path);
         }
         Directory.Delete(copy, recursive: true);
-    }
-
-    private static async Task<string> ReadShared(string path)
-    {
-        try
-        {
-            return await File.ReadAllTextAsync(path);
-        }
-        catch (IOException)
-        {
-            // Being replaced at that moment
-            return "";
-        }
     }
 
     [Fact]
@@ -703,12 +696,72 @@ public sealed class ImageStoreTests : IDisposable
         public override bool CanSeek => false;
     }
 
+    /// <summary>A clock that moves only when a test advances it, running the timers then due on the test's thread.</summary>
+    /// <remarks>Timers fire once: the store's are <see cref="Task.Delay(TimeSpan, TimeProvider, CancellationToken)"/>'s, which have no period.</remarks>
     private sealed class ManualTime(DateTimeOffset now) : TimeProvider
     {
+        private readonly object gate = new();
+        private readonly List<Timer> timers = [];
         private DateTimeOffset now = now;
 
-        public override DateTimeOffset GetUtcNow() => now;
+        public override DateTimeOffset GetUtcNow()
+        {
+            lock (gate)
+                return now;
+        }
 
-        public void Advance(TimeSpan by) => now += by;
+        public void Advance(TimeSpan by)
+        {
+            List<Timer> due;
+            lock (gate)
+            {
+                now += by;
+                due = timers.FindAll(t => t.Due <= now);
+                timers.RemoveAll(due.Contains);
+            }
+
+            foreach (var timer in due)
+                timer.Fire();
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Timer(this, callback, state);
+            timer.Change(dueTime, period);
+            return timer;
+        }
+
+        private sealed class Timer(ManualTime clock, TimerCallback callback, object? state) : ITimer
+        {
+            public DateTimeOffset Due { get; private set; }
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (clock.gate)
+                {
+                    clock.timers.Remove(this);
+                    if (dueTime == Timeout.InfiniteTimeSpan)
+                        return true;
+                    Due = clock.now + dueTime;
+                    clock.timers.Add(this);
+                }
+
+                return true;
+            }
+
+            public void Fire() => callback(state);
+
+            public void Dispose()
+            {
+                lock (clock.gate)
+                    clock.timers.Remove(this);
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 }
