@@ -185,6 +185,22 @@ public partial class BrowserListTests
     }
 
     [Fact]
+    public void WarmingWithNoTimeLeftWarmsNoRows()
+    {
+        Ad("here", TavernAd);
+        var list = List();
+
+        // Time enough for the parse on another thread to finish
+        for (var i = 0; i < 200; i++)
+        {
+            Assert.False(list.WarmStep(Now, 0));
+            Thread.Sleep(1);
+        }
+
+        Assert.False(list.Warmed);
+    }
+
+    [Fact]
     public void WarmingIsDoneWhileLoggedOut()
     {
         region = null;

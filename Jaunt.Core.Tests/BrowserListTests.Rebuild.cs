@@ -180,7 +180,7 @@ public partial class BrowserListTests
         cache.SeenAd(ListingSource.InGamePartyFinder, "a", Dated, "Siren", Now.AddMinutes(-5));
         list.Refresh(Now);
 
-        Assert.Equal(1, list.ListingCount);
+        Assert.Equal(new DateTimeOffset(2026, 11, 20, 21, 0, 0, TimeSpan.Zero), Assert.Single(Rows(list)).Listed[0].Start);
     }
 
     [Fact]
@@ -225,6 +225,22 @@ public partial class BrowserListTests
         list.Refresh(Now);
 
         Assert.True(list.Stale(Schedules.ListedUntil(ad.Source, ad.LastSeen, configuration.RefreshCooldownMinutes)));
+    }
+
+    [Fact]
+    public void AnAdPassedOverIsWorkedOutAgainOnceFirstSeenEarlier()
+    {
+        // A closing time on its own counts from the first sighting
+        var ad = Ad("a", "Tavern night Siren Empyreum W16 P20 till 9pm ST");
+        ad.FirstSeen = Now.AddDays(-1);
+        var list = Refreshed(List());
+        Assert.Equal(0, list.ListingCount);
+
+        ad.FirstSeen = Now.AddHours(-2);
+        list.Invalidate();
+        list.Refresh(Now);
+
+        Assert.Equal(1, list.ListingCount);
     }
 
     [Fact]

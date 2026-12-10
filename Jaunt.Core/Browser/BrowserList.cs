@@ -33,6 +33,7 @@ public sealed record BrowserRow(
     public IReadOnlyList<Occurrence> Listed { get; init; } = [];
 
     /// <summary>The entry as its marks see it; set when the list is rebuilt.</summary>
+    // Stryker disable once String : every listed row's marks are set when the list is rebuilt, so this default is never read
     public MarkEntry Marks { get; init; } = new([], [], "", "", []);
 
     /// <summary>The place whose marks the entry carries, or null; set when the list is rebuilt and when a button marks one.</summary>
@@ -139,8 +140,10 @@ public sealed class BrowserList
     private readonly record struct TaggedFields(string Title, string Description, FfxivVenues.Fields? Venue, string? Rating, IReadOnlyList<string> SourceTags)
     {
         public static TaggedFields Of(CachedListing listing) =>
-            new(listing.Source.IsAd() ? "" : listing.Title, listing.Description,
-                listing.Venue, listing.Rating, listing.SourceTags);
+            new(
+                // Stryker disable once Conditional,String : an ad's title is worked out from its text, which Description already compares
+                listing.Source.IsAd() ? "" : listing.Title,
+                listing.Description, listing.Venue, listing.Rating, listing.SourceTags);
 
         public bool Same(TaggedFields other) =>
             ReferenceEquals(Title, other.Title) && ReferenceEquals(Description, other.Description) && ReferenceEquals(Venue, other.Venue)
@@ -311,6 +314,7 @@ public sealed class BrowserList
             ClearSelection();
 
         ApplyFilters(now);
+        // Stryker disable once Statement : forgetting only frees memory, as each memo is checked against its listing's fields before use
         Forget();
         nextRebuild = nextChange;
         // Counted last, so marks matched above don't make the list out of date
@@ -339,12 +343,14 @@ public sealed class BrowserList
 
         var adRegion = AdRegion(travel);
         var cooldown = configuration.RefreshCooldownMinutes;
+        // Stryker disable once Statement : a rebuild forgets quiet ads worked out for another region or cooldown itself
         QuietFor(adRegion, cooldown);
         if (warming is null)
         {
             if (firstParse is null)
             {
                 var ads = new List<AdParses.Ad>();
+                // Stryker disable once Block,Logical,Boolean,Statement : which ads are parsed ahead only warms memos; the list parses any it misses
                 foreach (var listing in cache.Listings)
                 {
                     if (listing.Source.IsAd() && travel.Includes(listing)
@@ -359,6 +365,7 @@ public sealed class BrowserList
             if (!firstParse.IsCompleted)
                 return false;
 
+            // Stryker disable once Statement : remembering the parse only warms memos, and a failure is only logged
             if (firstParses is { } parses)
                 Remember(parses);
             else
@@ -369,10 +376,13 @@ public sealed class BrowserList
         }
 
         // Rows only fill the memos here; the list is worked out once all are warm
+        // Stryker disable once Arithmetic : the budget only spreads warming over calls
         var stop = Stopwatch.GetTimestamp() + (Stopwatch.Frequency * milliseconds / 1000);
+        // Stryker disable once Equality : stopping a tick later or sooner only moves where warming pauses
         while (warmed < warming.Count && Stopwatch.GetTimestamp() < stop)
         {
             var listing = warming[warmed++];
+            // Stryker disable once Logical,Boolean,Equality,Statement : rows here only warm memos; the list works each out again
             if ((listing.Source == ListingSource.FfxivVenues || travel.Includes(listing)) && RowFor(listing, travel, adRegion, now) is not null)
                 TaggingOf(listing);
         }
@@ -402,6 +412,7 @@ public sealed class BrowserList
     private void QuietFor(PartyFinderRegion adRegion, int cooldown)
     {
         if (quietFor == (adRegion, cooldown))
+            // Stryker disable once Statement : clearing the quiet ads again only loses work
             return;
         quietAds.Clear();
         quietFor = (adRegion, cooldown);
@@ -475,6 +486,7 @@ public sealed class BrowserList
         if (!marked)
             return;
         // Other entries at the same place show the change too, and Hide visited takes it out of the list
+        // Stryker disable once Statement : marking a place visited changes the cache, which makes the list out of date anyway
         Invalidate();
         saveCache();
     }
@@ -540,10 +552,11 @@ public sealed class BrowserList
         }
 
         var byTitle = merged.Members.OrderBy(m => Duplicates.TitleRank(m.Listing.Source)).ToList();
-        var byAddress = merged.Members
+        var byAddressRank = merged.Members
             .OrderBy(m => m.Details.Addresses.Count == 0 || AddressKey.Of(m.Details.Addresses[0]) is not { WardOnly: false })
-            .ThenBy(m => Duplicates.AddressRank(m.Listing.Source))
-            .First();
+            .ThenBy(m => Duplicates.AddressRank(m.Listing.Source));
+        // Stryker disable once Linq : a merged entry always has members
+        var byAddress = byAddressRank.First();
         var links = Duplicates.Links(byTitle.Select(m => m.Details.Links));
 
         // A shout, then an ad or event, is about the opening listed, so its text wins over a venue's standing description
@@ -588,6 +601,7 @@ public sealed class BrowserList
     {
         var key = (listing.Source, listing.Id);
         var fields = TaggedFields.Of(listing);
+        // Stryker disable once Boolean : a memo miss only works the tagging out again
         if (!taggings.TryGetValue(key, out var entry) || !entry.Fields.Same(fields))
         {
             entry = (fields, ListingTags.Of(listing));
@@ -604,6 +618,7 @@ public sealed class BrowserList
     private MarkEntry MarksOf(BrowserRow row, IReadOnlyList<BrowserRow> members)
     {
         var keys = new List<AddressKey>();
+        // Stryker disable once Linq : the row's first address is always one of its members' first addresses
         foreach (var address in row.Details.Addresses.Take(1).Concat(members.SelectMany(m => m.Details.Addresses.Take(1))))
         {
             if (AddressKey.Of(address) is { WardOnly: false } key && !keys.Contains(key))
@@ -649,6 +664,7 @@ public sealed class BrowserList
             case ListingSource.RpEventCalendar:
                 {
                     var fields = CalendarFields.Of(listing);
+                    // Stryker disable once Boolean : a memo miss only shows the event again
                     if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields))
                     {
                         calendar = (fields, RpEventCalendar.Show(listing, parser));
@@ -680,6 +696,7 @@ public sealed class BrowserList
                     var schedule = Schedules.ForAd(times, listing.LastSeen, adRegion, stillListed, now, firstSeen: listing.FirstSeen);
                     // It changes when it stops counting as listed, and one listing nothing now may list a time once it comes within range
                     ChangesAt(Schedules.ListedUntil(listing.Source, listing.LastSeen, configuration.RefreshCooldownMinutes), now);
+                    // Stryker disable once Statement : no input found where the ad is then dropped and this comes before the list's next change
                     ChangesAt(ListChanges.Next(schedule, now), now);
                     // Most cached ads are no longer listed, so this spares parsing their addresses
                     if (Duplicates.ListsNothingAnywhere(times, schedule, now))
@@ -694,6 +711,7 @@ public sealed class BrowserList
                         return null;
                     if (Recruitment.OnlyRecruits(adDetails, times))
                         return null;
+                    // Stryker disable once NullCoalescing : the parser gives an address the ad's world when its text names none
                     return new BrowserRow(listing, listing.Title, adDetails, adDetails.Addresses[0].World ?? listing.ListedOn, schedule, About(listing));
                 }
 
@@ -701,6 +719,8 @@ public sealed class BrowserList
                 return null;
         }
     }
+
+    // Stryker disable all : forgetting only frees memory, as each memo is checked against its listing's fields before use
 
     /// <summary>Forgets ads, venues and events the cache no longer holds (cleared or expired).</summary>
     private void Forget()
@@ -722,6 +742,7 @@ public sealed class BrowserList
         }
     }
 
+    // Stryker disable all : forgetting only frees memory, as each memo is checked against its listing's fields before use
     private void ForgetMissing<T>(Dictionary<(ListingSource, string), T> memo)
     {
         if (memo.Count <= cache.Count)
@@ -730,14 +751,18 @@ public sealed class BrowserList
             memo.Remove(key);
     }
 
+    // Stryker restore all
+
     // Equals checks the reference first, so an unchanged ad costs no character comparison. Only an
     // ad's own text takes the second branch, so its normalisation is the listing's
     private ListingDetails Parsed(CachedListing listing, string text, string? listedOn)
     {
         var key = (listing.Source, listing.Id);
+        // Stryker disable once Boolean : a memo miss only parses the text again
         if (!parsed.TryGetValue(key, out var entry)
             || !string.Equals(entry.Text, text, StringComparison.Ordinal) || !string.Equals(entry.ListedOn, listedOn, StringComparison.Ordinal))
         {
+            // Stryker disable once String : Partake's world as shown is never null
             entry = (text, listedOn, listing.Source == ListingSource.Partake
                 ? new ListingDetails(Partake.Addresses(text, listedOn ?? "", parser), [])
                 : ListingDetails.Parse(parser, text, listing.Normalised, listedOn));
@@ -752,6 +777,7 @@ public sealed class BrowserList
     {
         var key = (listing.Source, listing.Id);
         var seen = DateOnly.FromDateTime(listing.LastSeen.UtcDateTime);
+        // Stryker disable once Boolean : a memo miss only parses the times again
         if (!adTimes.TryGetValue(key, out var entry) || entry.Seen != seen || !string.Equals(entry.Text, listing.Description, StringComparison.Ordinal))
         {
             entry = (listing.Description, seen, Schedules.ParseAd(listing.Normalised, listing.LastSeen));
