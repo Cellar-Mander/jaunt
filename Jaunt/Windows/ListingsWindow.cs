@@ -117,6 +117,9 @@ internal sealed class ListingsWindow : Window
     private static readonly string[] TagChipLabels = [.. ListingFilters.Labels.Select(l => $"{l.Label} ×")];
     private static readonly string[] TagChipTips = [.. ListingFilters.Labels.Select(l => $"Stop requiring {l.Label}")];
 
+    // On the chip and in the Filters menu
+    private const string SfwOnlyTip = "Leave out NSFW and adults-only listings";
+
     // The single-column layout's Filters button for each count of filters on, the region among them, so drawing it doesn't allocate
     private static readonly string[] FilterButtonLabels =
         [.. Enumerable.Range(0, ListingFilters.MaxOnCount + 2).Select(n => (n == 0 ? "Filters" : $"Filters · {n}") + "##filtersMenu")];
@@ -294,7 +297,7 @@ internal sealed class ListingsWindow : Window
             if (popup.Success)
             {
                 var on = filters.SfwOnly;
-                if (FilterCheckbox("SFW only", ref on, "Leave out listings marked NSFW or adults only"))
+                if (FilterCheckbox("SFW only", ref on, SfwOnlyTip))
                     (changed, filters.SfwOnly) = (true, on);
                 on = filters.Favourites;
                 if (FilterCheckbox("Favourites", ref on, "List only favourites"))
@@ -395,7 +398,7 @@ internal sealed class ListingsWindow : Window
         ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
         DrawSearch(now);
 
-        if (Chip("SFW only", filters.SfwOnly, "Leave out listings marked NSFW or adults only"))
+        if (Chip("SFW only", filters.SfwOnly, SfwOnlyTip))
             (changed, filters.SfwOnly) = (true, !filters.SfwOnly);
         if (Chip("Favourites", filters.Favourites, "List only favourites"))
             (changed, filters.Favourites) = (true, !filters.Favourites);
