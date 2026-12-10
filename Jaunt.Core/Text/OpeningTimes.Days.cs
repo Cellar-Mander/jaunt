@@ -189,10 +189,11 @@ public static partial class OpeningTimes
     /// </summary>
     private static bool AfterDistrict(List<Token> tokens, int i, Token b)
     {
-        if (tokens[i].Text.Length > 2 || b.Text.Length > 2
-            || int.Parse(tokens[i].Text, CultureInfo.InvariantCulture) is < 1 or > 30 || int.Parse(b.Text, CultureInfo.InvariantCulture) is < 1 or > 60)
+        // b needs no range check: outside 1-60 it is no day or month either
+        if (tokens[i].Text.Length > 2 || b.Text.Length > 2 || int.Parse(tokens[i].Text, CultureInfo.InvariantCulture) is < 1 or > 30)
             return false;
         var j = i - 1;
+        // Stryker disable once Equality : stopping at 0 instead leaves j on a symbol, which is no word, the same as running past it
         while (j >= 0 && tokens[j].Kind == Kind.Symbol && tokens[j].Text[0] is '-' or '|' or '.' or ',' or ':')
             j--;
         return j >= 0 && tokens[j].Kind == Kind.Word && DistrictWords.Contains(tokens[j].Text);

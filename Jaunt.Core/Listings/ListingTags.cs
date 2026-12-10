@@ -180,7 +180,7 @@ public static class ListingTags
 
     // Words saying the listing is age-restricted, with the age. Japanese ones are matched as substrings.
     // Words ending "18+" or "21+" count too (EndsWithAge).
-    private static readonly Dictionary<string, int> AgeWords = new(StringComparer.Ordinal) { ["+18"] = 18, ["+21"] = 21, ["r18"] = 18, ["r18+"] = 18 };
+    private static readonly Dictionary<string, int> AgeWords = new(StringComparer.Ordinal) { ["+18"] = 18, ["+21"] = 21, ["r18"] = 18 };
     private static readonly string[] AgePhrases = ["r 18", "adults only", "adult only"];
     private static readonly string[] AgeSubstrings = ["18禁", "成人向け"];
 
@@ -450,15 +450,17 @@ public static class ListingTags
     /// Whether the "+" at <paramref name="i"/> follows the last word, all digits, after only spaces, and
     /// no number follows it: "Dec 18 + 19" adds two dates.
     /// </summary>
+    /// <remarks>Without spaces the character before is no digit either, or the "+" would be part of a word.</remarks>
     private static bool SpacedPlus(string text, int i, List<string> words)
     {
         var j = i - 1;
+        // Stryker disable once Equality : stopping at 0 instead leaves j on a space, which is no digit, the same as running past it
         while (j >= 0 && text[j] == ' ')
             j--;
         var k = i + 1;
         while (k < text.Length && text[k] == ' ')
             k++;
-        return j < i - 1 && j >= 0 && char.IsAsciiDigit(text[j]) && words[^1].All(char.IsAsciiDigit)
+        return j >= 0 && char.IsAsciiDigit(text[j]) && words[^1].All(char.IsAsciiDigit)
             && !(k < text.Length && char.IsAsciiDigit(text[k]));
     }
 

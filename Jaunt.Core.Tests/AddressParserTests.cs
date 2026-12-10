@@ -244,6 +244,20 @@ public class AddressParserTests
         Assert.Equal(expected, P("PANDEMONIUM | Goblet W5 P3", listedOn));
 
     [Theory]
+    [InlineData("Pandemonium Goblet W5 P3", "Ridill", "Pandaemonium Goblet 5.3")]
+    [InlineData("Pandemonium Goblet W5 P3", "Balmung", "Balmung? Goblet 5.3")] // only in its region
+    [InlineData("Pandemonium qq qq qq qq qq Goblet W5 P3", "Ridill", "Ridill? Goblet 5.3")] // and not trusted away from an address
+    public void ANewGazetteerReadsMisspellings(string text, string listedOn, string expected)
+    {
+        // revert-check: not revert-sensitive (kills surviving mutants: the shared gazetteer is built before a mutant is switched on)
+        var parser = new AddressParser(new Gazetteer(
+            [new GameWorld("Pandaemonium", "Mana", "JP"), new GameWorld("Ridill", "Gaia", "JP"), new GameWorld("Balmung", "Crystal", "NA")],
+            [new(District.Goblet, "Goblet")]));
+
+        Assert.Equal(expected, Short(Assert.Single(parser.Parse(text, listedOn))));
+    }
+
+    [Theory]
     [InlineData("Lich Mist W5 P3 (B1)", "Lich Mist 5.3 roomB1")]
     [InlineData("Lich Mist W5 P3 (B1+)", "Lich Mist 5.3")] // more than the code inside the brackets
     [InlineData("Lich Mist W5 P3 (#B1)", "Lich Mist 5.3")]

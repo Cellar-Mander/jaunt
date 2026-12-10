@@ -181,6 +181,12 @@ public class ListingTagsTests
     public void AgeWordsGiveTheAge(string text, int age) => Assert.Equal(age, ListingTags.Read(text).MinAge);
 
     [Theory]
+    [InlineData("1 + bar", "1+ bar")] // a spaced plus after a number at the very start
+    [InlineData(" + bar", "bar")] // a plus after nothing but spaces
+    public void ASpacedPlusJoinsTheNumberBeforeIt(string text, string words) =>
+        Assert.Equal(words, string.Join(' ', ListingTags.Split(text)));
+
+    [Theory]
     [InlineData("SFW 18+ lounge", "18+")]
     [InlineData("(21+) lounge", "21+")]
     [InlineData("Chill lounge", null)]
