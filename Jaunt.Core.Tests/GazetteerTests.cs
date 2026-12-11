@@ -14,6 +14,8 @@ public class AddressTokenizerTests
     [InlineData("CLUBNoir", "clubnoir")] // upper to lower is not a boundary
     [InlineData("Raiden-LB-3-28", "raiden -lb -3 -28")]
     [InlineData("10ー58", "10 -58")] // long-vowel mark between digits is a dash
+    [InlineData("5の12", "5 -12")] // and so is の, from the text's first character on
+    [InlineData("ミストー10", "ミスト -10")] // and a long-vowel mark no name uses, touching a digit
     [InlineData("ユニコーン", "ユニコーン")] // but not inside a word
     [InlineData("マナパンデモゴブ27-10", "マナ パンデモ ゴブ 27 -10")] // split on known names
     [InlineData("アスララベ", "アスラ ラベ")]

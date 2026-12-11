@@ -14,6 +14,10 @@ public sealed class AddressParser(Gazetteer gazetteer)
 {
     private const int MaxWard = 30;
     private const int MaxPlot = 60;
+    private const int MaxApartment = 90;
+
+    /// <summary>No hour is higher, so a larger number before a time zone isn't a time.</summary>
+    private const int MaxHour = 24;
 
     /// <summary>Words skipped between an address and its district or world, and between those two.</summary>
     private const int DistrictReach = 6;
@@ -30,6 +34,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
         "am", "pm", "a", "p", "st", "et", "lt", "pt", "ct", "mt", "est", "edt", "pst", "pdt", "cst", "cdt", "mst",
         "mdt", "gmt", "bst", "cet", "cest", "aest", "aedt", "時",
     ];
+
+    /// <summary>Words that make the number before them a date, a length, a price or a head count.</summary>
+    private static readonly HashSet<string> Counters = ["mil", "m", "k", "min", "mins", "時", "月", "日", "分", "名", "人", "階", "万", "億", "件", "つ", "個", "台", "周", "回"];
 
     private static readonly HashSet<string> Ordinals = ["st", "nd", "rd", "th"];
 
@@ -105,11 +112,17 @@ public sealed class AddressParser(Gazetteer gazetteer)
             return WardFirst(i) ?? PlotFirst(i);
         }
 
-        /// <summary>"Mist 8-32", "Mist 29/45", "Goblet | 17 | 43", "ゴブ第23区32番地", "エンピ2区52号室", "Gob28 P5", "ミスト20-アパ51".</summary>
+        /// <summary>"Mist 8-32", "Mist 29/45", "Goblet | 17 | 43", "ゴブ第23区32番地", "エンピ2区52号室", "Gob28 P5", "ミスト20-アパ51", "ミスト拡張4区".</summary>
         private Core? DistrictLed(int i, int length, District district)
         {
             var core = new Core { Start = i, District = district };
             var k = i + length;
+            if (MatchAt(k) is { Keyword: Gazetteer.Keyword.Subdivision or Gazetteer.Keyword.MainDivision } side)
+            {
+                core.Subdivision = side.Keyword == Gazetteer.Keyword.Subdivision;
+                k += side.Length;
+            }
+
             if (Is(k, Gazetteer.Keyword.WardPrefix))
             {
                 k++;
@@ -131,7 +144,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 core.Plot = marked;
                 k += 2;
             }
-            else if (Number(k) is int plot and >= 1 and <= MaxPlot && !Is(k + 1, Gazetteer.Keyword.RoomSuffix) && !LooksLikeTime(k + 1)
+            else if (Number(k) is int plot and >= 1 and <= MaxPlot && !Is(k + 1, Gazetteer.Keyword.RoomSuffix)
+                && (!LooksLikeTime(k + 1) || (plot > MaxHour && StartsTime(k + 1)))
                 && (core.WardExplicit || IsDashOrSpace(t[k].Gap) || (IsSlashOrBar(t[k].Gap) && !(ward == 24 && plot == 7))))
             {
                 core.Plot = plot;
@@ -247,6 +261,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                         k += m.Length;
                         continue;
                     case Gazetteer.Keyword.Building:
+                    case Gazetteer.Keyword.Apartment when Number(k + m.Length) is null: // "アパ表50"
                         apartmentBuilding = true;
                         k += m.Length;
                         continue;
@@ -261,8 +276,29 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
                 if (Number(k) is >= 0 && Is(k + 1, Gazetteer.Keyword.RoomSuffix) && t[k + 1].Gap.Length == 0)
                 {
-                    RoomNumber(k, core, apartmentBuilding);
+                    if (apartmentBuilding)
+                    {
+                        k = ApartmentNumber(k, core);
+                        continue;
+                    }
+
+                    RoomNumber(k, core, false);
                     k += 2;
+                    continue;
+                }
+
+                // "ミスト9 トップマスト1-36": a bare number after the building, for a ward with no plot
+                if (apartmentBuilding && core.Plot is null && core.Apartment is null && StartsBuildingRoom(k))
+                {
+                    k = ApartmentNumber(k, core);
+                    continue;
+                }
+
+                // "ラベ17拡アパ14": 拡 for 拡張, but only touching アパ, as 拡散 asks readers to share the ad
+                if (core.Plot is null && t[k].Text == "拡" && t[k + 1].Gap.Length == 0 && StartsApartment(k + 1))
+                {
+                    core.Subdivision = true;
+                    k++;
                     continue;
                 }
 
@@ -296,13 +332,51 @@ public sealed class AddressParser(Gazetteer gazetteer)
         private bool StartsApartment(int k) =>
             LetterApartment(k) || (MatchAt(k) is { Keyword: Gazetteer.Keyword.Apartment } m && Number(k + m.Length) is >= 0);
 
-        /// <summary>"アパ61号室", "Apt 28", "アパ1- 24" (building 1, room 24).</summary>
+        /// <summary>
+        /// Whether a bare number after an apartment building's name is a room there: "トップマスト59",
+        /// "リリーヒルズ2-1" (wing 2, room 1). Not a time, a date, a count or another range.
+        /// </summary>
+        private bool StartsBuildingRoom(int k)
+        {
+            if (Number(k) is not (int first and >= 1 and <= MaxApartment)
+                || !t[k].Gap.All(c => IsMarker(c) || ClosingBrackets.Contains(c))) // "イングルサイド(拡張街)12"
+                return false;
+            k++;
+            if (Is(k, Gazetteer.Keyword.WingSuffix) || (first <= 2 && StartsRoom(k)))
+                return true;
+            if (first <= 2 && Number(k) is >= 1 and <= MaxApartment && IsDash(t[k].Gap))
+                k++;
+            var joined = t[k].Kind == TokenKind.Number && !char.IsWhiteSpace(t[k].Gap[0]);
+            var touches = t[k].Kind == TokenKind.Word && t[k].Gap.Length == 0; // "50gil"
+            var counted = Counters.Contains(t[k].Text) && string.IsNullOrWhiteSpace(t[k].Gap);
+            return !joined && !touches && !counted && !LooksLikeTime(k);
+        }
+
+        /// <summary>
+        /// "アパ61号室", "Apt 28", "アパ1- 24" and "アパ1号棟24号室" (wing 1, room 24). Wing 2 is the
+        /// building in the subdivision.
+        /// </summary>
         private int ApartmentNumber(int k, Core core)
         {
             if (Number(k) is not (int first and >= 0))
                 return k;
-            core.Apartment = first;
             k++;
+            var wing = Is(k, Gazetteer.Keyword.WingSuffix) || (t[k].Text == "号" && StartsRoom(k + 1)); // "1号 62号室"
+            if (wing)
+                k++;
+            else
+                wing = first <= 2 && StartsRoom(k); // "イングル1 18号室"
+            if (first == 2 && (wing || (Number(k) is >= 0 && IsDash(t[k].Gap))))
+                core.Subdivision = true;
+            if (wing)
+            {
+                if (Number(k) is not (int room and >= 0))
+                    return k;
+                core.Apartment = room;
+                return Is(k + 1, Gazetteer.Keyword.RoomSuffix) ? k + 2 : k + 1;
+            }
+
+            core.Apartment = first;
             if (Number(k) is int second and >= 0 && IsDash(t[k].Gap))
             {
                 core.Apartment = second;
@@ -311,6 +385,10 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
             return Is(k, Gazetteer.Keyword.RoomSuffix) ? k + 1 : k;
         }
+
+        /// <summary>" 18号室" or "/18号室" after a wing's number.</summary>
+        private bool StartsRoom(int k) =>
+            Number(k) is >= 1 && Is(k + 1, Gazetteer.Keyword.RoomSuffix) && t[k].Gap.Trim() is "" or "/";
 
         private void RoomNumber(int k, Core core, bool apartmentBuilding)
         {
@@ -502,15 +580,37 @@ public sealed class AddressParser(Gazetteer gazetteer)
                     return default;
             }
 
+            var runsOn = length == 1 && RunsOn(s);
+            if (runsOn && IsHiragana(t[s].Text[0]))
+                return default;
             var entry = g.Find(Gazetteer.Key(t.Skip(s).Take(length).Select(x => x.Text)));
             var world = entry?.Worlds.FirstOrDefault(w => w.Region == listing?.Region)
                 ?? (entry is { RegionOnly: true } && listing is not null ? null : entry?.Worlds.FirstOrDefault());
             if (world is null && length == 1 && t[s].Kind == TokenKind.Word)
                 world = g.WorldByPrefix(t[s].Text, listing?.Region);
+            if (runsOn && t[s].Text.Length == 2)
+                world = null;
             if (entry is null && world is null)
                 return default;
             return new Match(length, entry?.District, world, entry?.DataCenter ?? false, entry?.FullName ?? false, entry?.Keyword ?? Gazetteer.Keyword.None);
         }
+
+        /// <summary>
+        /// Whether the kana at <paramref name="s"/> touch an unread letter of the same kana before them, so
+        /// may only be the end of a longer word: "くらべ" (compare) is not らべ, nor "ロスガル" (Hrothgar) ガル.
+        /// A katakana district still counts, as ads run world names we don't know into one ("ラムラベ24-27").
+        /// </summary>
+        private bool RunsOn(int s)
+        {
+            if (s == 0 || t[s].Gap.Length > 0 || t[s - 1].Text.Length != 1 || t[s].Text.Length == 0)
+                return false;
+            var (before, first) = (t[s - 1].Text[0], t[s].Text[0]);
+            return (IsHiragana(before) && IsHiragana(first)) || (IsKatakana(before) && IsKatakana(first));
+        }
+
+        private static bool IsHiragana(char c) => c is >= 'ぁ' and <= 'ゖ';
+
+        private static bool IsKatakana(char c) => c is >= 'ァ' and <= 'ヺ'; // not ー, which can be a dash
 
         /// <summary>
         /// Whether <paramref name="k"/> is a token: the loops' bound, and the guard on reading one. The last
@@ -537,11 +637,16 @@ public sealed class AddressParser(Gazetteer gazetteer)
             return TimeWords.Contains(t[k].Text) && string.IsNullOrWhiteSpace(t[k].Gap);
         }
 
-        private static bool IsMarkerGap(string gap) => gap.All(c => char.IsWhiteSpace(c) || c is ':' or '.' or '#');
+        /// <summary>Whether a time zone at <paramref name="k"/> starts a time of its own: "7-55 LT 16:00".</summary>
+        private bool StartsTime(int k) => Word(k) is { Length: > 1 } zone && zone is not ("am" or "pm") && Number(k + 1) is not null;
+
+        private static bool IsMarkerGap(string gap) => gap.All(IsMarker);
+
+        private static bool IsMarker(char c) => char.IsWhiteSpace(c) || c is ':' or '.' or '#';
 
         private static bool IsNameGap(string gap) => gap.All(c => char.IsWhiteSpace(c) || c is '.' or '・' or '·');
 
-        private static bool IsSlashOrBar(string gap) => gap.Trim() is "/" or "|";
+        private static bool IsSlashOrBar(string gap) => gap.Trim() is "/" or "|" or "_";
 
         private static bool IsDash(string gap) => gap.Trim() is "-" or "‐" or "‑" or "–" or "—" or "~";
 

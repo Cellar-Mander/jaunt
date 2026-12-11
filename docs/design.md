@@ -66,10 +66,10 @@ from, a district, a ward and optionally a plot, subdivision, apartment and room.
 **Place names** come from a `Gazetteer`: every public world with its data centre and region, and each
 district's name in English, German, French and Japanese, read from the game's data
 (`Jaunt/Text/GazetteerLoader.cs`). A built-in community table adds Japanese world names and their
-short forms (パンデモ, ゆに, 槍), the abbreviations `Exl` (Excalibur) and `Gobby` (Goblin or Goblet), other abbreviations and misspellings
+short forms (パンデモ, ゆに, イフ, デュラ, 槍), the abbreviations `Exl` (Excalibur) and `Gobby` (Goblin or Goblet), other abbreviations and misspellings
 seen in ads (`Excl`, `Crl`, `Phx`, `Middy`, `CuChu`, `Saggi`, `Sagitarius`, `Omgea`, `Pandemonium`…), which
 name their world only when the ad is listed in its region, since some are also venue names,
-district shorthand (`LB`, `Lav`, `Gob`, `Shiro`, `Emp`, `Em`, the misspelling `Emperyum`, ラベ, ゴブ, エンピ…) and data-centre
+district shorthand (`LB`, `Lav`, `Gob`, `Shiro`, `Emp`, `Em`, the misspelling `Emperyum`, ラベ, ラベンダ, ゴブ, ゴブレ, エンピ…) and data-centre
 shorthand (`Dyn`, `Cry`, `Pri`, マナ, メテオ…). Names are matched case-insensitively and may span
 several words separated by spaces, `.` or `・`. Any word of three or more letters that starts exactly one
 world's name in the listing world's region is that world ("Krak", "Sagi"). When no world in that region
@@ -77,8 +77,12 @@ starts with it, the one world anywhere that does. `gil` is never an abbreviation
 
 **Words.** Latin text splits where a lower-case letter meets an upper-case one ("HypMist", "BalGob")
 and where letters meet digits ("W30"). Japanese text has no spaces, so it splits on known names,
-longest first ("マナパンデモゴブ" → マナ, パンデモ, ゴブ). A long-vowel mark ー between two digits is a
-dash.
+longest first ("マナパンデモゴブ" → マナ, パンデモ, ゴブ). Characters drawn like a katakana one are read as
+it: hiragana へ, べ, ぺ and the kanji 卜 ("ラべ", "ミス卜"). A name in hiragana, or a
+world's two-letter name in katakana, is not one when it ends a longer word ("くらべ", "ロスガル"). A long-vowel mark ー or の between two digits is a dash ("26の30"), and so is
+an ー no name uses that touches a digit ("ミストー10", "22ーアパ1"). A kanji number just before 区 is a
+number ("二十三区"). `subdivision` run onto the end of a word is a word of its own
+("Shiroganesubdivision21-39").
 
 **Ward and plot.** Wards are 1–30 and plots 1–60; a number outside those is not one. The shapes are:
 - `W20 P28`, `Ward 27 Plot 44`, `W:27P:43`, `W 22`, with any separators between the ward and plot.
@@ -86,23 +90,29 @@ dash.
   word follows.
 - `P29/30` after a ward: two addresses, one per plot.
 - Plot before ward: `Plot 40, Ward 5`, `P50 W1`, and ordinal wards `5th Ward` (the suffix touching the number).
-- A district followed by bare numbers, joined by a dash, a space, `/` or `|`: `Mist 8-32`, `Empy 6 12`,
+- A district followed by bare numbers, joined by a dash, a space, `/`, `|` or `_`: `Mist 8-32`, `Empy 6 12`,
   `Gob28 P5`, `Coeurl LB 16/46`, `Goblet | 17 | 43`. Every such `/` in the captured ads is an address,
   never a date; `24/7` is always open. Not when a time follows: `am`, `pm`, `a`, `p`, a zone (`ST`, `EST`, `AEDT`…),
-  時, or `:` and a number.
-- Japanese: `ゴブ第23区32番地`, `ラベ21区13`, `ゴブ27-10`.
+  時, or `:` and a number. A zone followed by a number starts the next time when the plot is over 24, so no
+  hour ("ラベ7-55 LT 16:00").
+- Japanese: `ゴブ第23区32番地`, `ラベ21区13`, `ゴブ27-10`. The side of the ward may come between the district
+  and the ward: `ミスト拡張4区`, `ミスト[拡張街] 30区`.
 - A world followed by a ward and plot joined by a dash, with no district: `Ifrit/6-51`.
 - A ward with no plot is an address only when an apartment follows, the ward is marked (`W`, `Ward`,
   区, 第), or a district is found for it. "Ward 2" alone is not an address; "Mist 22" alone is not.
   A number followed by 号室 or 号 is never a plot.
 
-**After the plot** (up to 8 words): 拡張 or `subdivision` sets subdivision true, and 表 or `main` sets it false,
+**After the plot** (up to 8 words): 拡張, or 拡 touching アパ, or `subdivision` sets subdivision true, and 表 or `main` sets it false,
 also inside brackets ("(拡張街南東)"). アパ or `Apt` then a number is an apartment. After a ward with no plot,
 so is `A15`, with the A touching its number. A lone S sets subdivision true just before the ward
-(`S W4 A15`), or between a ward with no plot and its apartment (`W4 S A15`). In `アパ1- 24` the second
-number is the room in building 1, so the apartment is 24. A room number (`room 3`, `Room#6`, `個室001`,
+(`S W4 A15`), or between a ward with no plot and its apartment (`W4 S A15`). A ward has two apartment
+buildings: wing 1, and wing 2 in the subdivision. So `アパ1- 24`, `アパ1号棟24号室`, `アパ1号 24号室` and
+`アパ1 24号室` are all apartment 24, and with a 2 for the wing they also set subdivision true. A room number (`room 3`, `Room#6`, `個室001`,
 `4号室`) is a room after a plot, and an apartment after a ward with no plot or after an apartment building's
-name (トップマスト, Lily Hills, `LHS`…). A bracket right after the plot holding at most 4 letters and
+name (トップマスト, Lily Hills, ナナモ, `LHS`…). After a building's name, or アパ with no number of its own, a bare
+number from 1 to 90 is an apartment too when the ward has no plot (`ミスト9 トップマスト1-36`, `アパ表50`), unless
+a time follows, another number is joined to it (`8-11`, `24/7`), it touches a Latin letter, or a
+counter follows (21時, 12月, 5名, 50万, 50 mil). A bracket right after the plot holding at most 4 letters and
 digits, touching and including a digit, with nothing else inside, is a room (`【B1】`, not `(18+)`). Other brackets are skipped. A bracket never
 closed within 10 words ends the address.
 

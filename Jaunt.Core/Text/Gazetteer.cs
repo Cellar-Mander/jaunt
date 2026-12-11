@@ -13,6 +13,7 @@ public sealed class Gazetteer
         WardPrefix, // 第
         PlotSuffix, // 番地, 番
         RoomSuffix, // 号室, 号
+        WingSuffix, // 号棟
         Apartment, // アパ, apt
         Building, // an apartment building's name
         Room, // 個室, room
