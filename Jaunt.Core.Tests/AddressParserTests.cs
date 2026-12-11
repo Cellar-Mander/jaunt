@@ -424,6 +424,7 @@ public class AddressParserTests
 
     [Theory]
     [InlineData("Faerie, Lavender Beds, W30 Wing 2 A29 discord.gg/x We chill!", "Faerie LavenderBeds 30._ sub apt29")]
+    [InlineData("ADA Shirogane Ward 30 Kobai Goten Wing 2 Room #42", "Adamantoise Shirogane 30._ sub apt42")]
     [InlineData("ADA Shirogane Ward 30 Kobai Wing 2 Room #42", "Adamantoise Shirogane 30._ sub apt42")]
     [InlineData("UNICORN / Lavender Beds / LilyHillssubdivision Ward 2 Wing 2 Room 48, Come on in", "Unicorn LavenderBeds 2._ sub apt48")]
     [InlineData("Mateus|Empy|Ward29|Wing1|Apt19", "Mateus Empyreum 29._ apt19")]
