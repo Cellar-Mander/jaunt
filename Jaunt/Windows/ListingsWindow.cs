@@ -82,6 +82,12 @@ internal sealed class ListingsWindow : Window
     private readonly Dictionary<(string Text, int Width, int FontSize), string> fitted = [];
     private readonly Dictionary<(string Text, int Width), string> aboutCuts = [];
 
+    // The selected listing's About, whole and cut, and its location as text, as UTF-8: Dalamud copies
+    // a string of 511 bytes or more into a buffer rented from ArrayPool, which can allocate
+    private readonly Utf8Slot aboutText = new();
+    private readonly Utf8Slot aboutCutText = new();
+    private readonly Utf8Slot freeLocationText = new();
+
     // Worked out once each time the list is worked out (see BrowserList.Stale) rather than every
     // frame, as formatting allocates: each day's heading, each row's status line on its first draw,
     // the count, and what the detail pane shows of the selected entry
@@ -1099,7 +1105,7 @@ internal sealed class ListingsWindow : Window
         }
 
         if (freeText is not null)
-            ImGui.TextWrapped(ShownText.Fold(freeText));
+            ImGui.TextWrapped(freeLocationText.Of(ShownText.Fold(freeText)));
     }
 
     private bool ShowOnMap(AddressLine line, MapSpot? at) =>
@@ -1117,8 +1123,8 @@ internal sealed class ListingsWindow : Window
 
         Section("About");
         var cut = aboutExpanded ? about : CutToLines(about, width);
-        ImGui.TextWrapped(cut);
         var whole = ReferenceEquals(cut, about);
+        ImGui.TextWrapped(whole ? aboutText.Of(about) : aboutCutText.Of(cut));
         if (whole && row.AboutCut && view.Page is var page and >= 0)
             DrawLinkText("Read the rest on the website", row.Details.Links[page].Uri);
         if (!whole || aboutExpanded)
@@ -1283,11 +1289,11 @@ internal sealed class ListingsWindow : Window
         return shown;
     }
 
-    /// <summary>The text cut with "…" to <see cref="AboutLines"/> wrapped lines, or the text itself when it fits.</summary>
+    /// <summary>The About text cut with "…" to <see cref="AboutLines"/> wrapped lines, or the text itself when it fits.</summary>
     private string CutToLines(string text, float width)
     {
         var maxHeight = ImGui.GetTextLineHeight() * AboutLines;
-        if (ImGui.CalcTextSize(text, false, width).Y <= maxHeight + 1)
+        if (ImGui.CalcTextSize(aboutText.Of(text), false, width).Y <= maxHeight + 1)
             return text;
 
         var key = (text, (int)width);
