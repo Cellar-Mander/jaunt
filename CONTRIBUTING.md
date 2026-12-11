@@ -91,6 +91,8 @@ A suppression covers every mutant of that kind in the code that follows it, so k
 
 It also tells local `--since` runs to ignore changes to test data, project files and lock files (`since.ignore-changes-in`). Without that, Stryker treats any non-C# file changed in the test project as touching everything and tests all mutants. CI doesn't use `--since`: PR runs test the mutants on changed lines, and manual and labelled runs test everything.
 
+Mutation runs leave `ScalingTests` out (`test-case-filter`); the normal test run keeps it. It takes about as long as the rest of the suite, and mutants in static data run every test, so with it they hit Stryker's time limit. Stryker counts a timeout as caught, which hides survivors. `additional-timeout` adds 5 s to each mutant's limit for the same reason: tests run slower beside the other test runners than in the run Stryker times. Mutants only `ScalingTests` catches show as survivors, and the kill report and `mutant-triage redundant` see no kills by it.
+
 ### Adding and dropping tests
 
 Every test should catch a fault no other test catches, or pin behaviour that [the design](docs/design.md) states:
