@@ -413,8 +413,14 @@ public class AddressParserTests
     [InlineData("Typhon ミスト28区アパート2-10", "Typhon Mist 28._ sub apt10")]
     [InlineData("Anima ミスト9 アパ3-10", "Anima Mist 9._ apt10")] // there are only two wings
     [InlineData("Anima ミスト9 アパ2 10", "Anima Mist 9._ apt2")]
-    [InlineData("Anima ミスト9 アパ2-0", "Anima Mist 9._ sub apt0")] // read as written, as Room 0 is
     public void WingsOfAnApartmentBuilding(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Fact]
+    public void ARoomNumberedZeroInAWingIsReadAsWritten()
+    {
+        // revert-check: not revert-sensitive (kills surviving mutants: pins existing behaviour)
+        Assert.Equal("Anima Mist 9._ sub apt0", P("Anima ミスト9 アパ2-0"));
+    }
 
     [Theory]
     [InlineData("Faerie, Lavender Beds, W30 Wing 2 A29 discord.gg/x We chill!", "Faerie LavenderBeds 30._ sub apt29")]
