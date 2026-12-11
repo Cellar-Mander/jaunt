@@ -331,12 +331,23 @@ public class AddressParserTests
     [Theory]
     [InlineData("Gob S W4 A15", "Lich? Goblet 4._ sub apt15")]
     [InlineData("Gob W4 A15", "Lich? Goblet 4._ apt15")]
+    [InlineData("BRY GOB W4 S A15 star-burger.org", "Brynhildr Goblet 4._ sub apt15")] // S after the ward
+    [InlineData("Gob W4S A15", "Lich? Goblet 4._ sub apt15")]
+    [InlineData("Gob W4 S Apt 15", "Lich? Goblet 4._ sub apt15")]
+    [InlineData("Gob W4's A15", "Lich? Goblet 4._")] // a possessive s is not the subdivision
+    [InlineData("Gob W4 S/A15", "Lich? Goblet 4._")] // only a space may come between S and the apartment
+    [InlineData("Gob W4 S 15", "Lich? Goblet 4._")] // S needs an apartment after it
+    [InlineData("Gob W4 S Apt", "Lich? Goblet 4._")] // and the apartment a number
+    [InlineData("Gob W4 P5 S A15", "Lich? Goblet 4.5")] // a house has no apartment
     [InlineData("Gob S W4 P5", "Lich? Goblet 4.5 sub")]
     [InlineData("Gob S/W4 P5", "Lich? Goblet 4.5")] // only a space may come between S and the ward
     [InlineData("Mist's W4 P5", "Lich? Mist 4.5")] // a possessive s is not the subdivision
     [InlineData("Gob W4 P5 A15", "Lich? Goblet 4.5")] // a house has no apartment
     [InlineData("Gob W4 A 15", "Lich? Goblet 4._")] // the A must touch its number
     [InlineData("Gob W4 A15-3", "Lich? Goblet 4._ apt3")] // building then room, as after Apt
+    [InlineData("Gob W4 A0", "Lich? Goblet 4._ apt0")] // read as written, as Room 0 is
+    [InlineData("Gob W4 S Apt 0", "Lich? Goblet 4._ sub apt0")]
+    [InlineData("Gob one two three four five six S W4 A15", "Lich? Goblet 4._ sub apt15")] // the S isn't one of the 6 words skipped
     public void SingleLetterSubdivisionAndApartment(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]

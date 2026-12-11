@@ -266,8 +266,17 @@ public sealed class AddressParser(Gazetteer gazetteer)
                     continue;
                 }
 
+                // "W4 S A15": a lone S between a ward with no plot and its apartment is the subdivision
+                if (core.Plot is null && Word(k) == "s" && string.IsNullOrWhiteSpace(t[k].Gap)
+                    && string.IsNullOrWhiteSpace(t[k + 1].Gap) && StartsApartment(k + 1))
+                {
+                    core.Subdivision = true;
+                    k++;
+                    continue;
+                }
+
                 // "W4 A15": an A touching a number, after a ward with no plot, is an apartment
-                if (core.Plot is null && Word(k) == "a" && Number(k + 1) is >= 0 && t[k + 1].Gap.Length == 0)
+                if (core.Plot is null && LetterApartment(k))
                 {
                     k = ApartmentNumber(k + 1, core);
                     continue;
@@ -279,6 +288,13 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
             return k;
         }
+
+        /// <summary>"A15": an A touching its number.</summary>
+        private bool LetterApartment(int k) => Word(k) == "a" && Number(k + 1) is >= 0 && t[k + 1].Gap.Length == 0;
+
+        /// <summary>"A15" or "Apt 15".</summary>
+        private bool StartsApartment(int k) =>
+            LetterApartment(k) || (MatchAt(k) is { Keyword: Gazetteer.Keyword.Apartment } m && Number(k + m.Length) is >= 0);
 
         /// <summary>"アパ61号室", "Apt 28", "アパ1- 24" (building 1, room 24).</summary>
         private int ApartmentNumber(int k, Core core)
