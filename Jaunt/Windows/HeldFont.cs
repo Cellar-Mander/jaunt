@@ -1,6 +1,7 @@
 using System;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ManagedFontAtlas;
+using Jaunt.Core.Display;
 
 namespace Jaunt.Windows;
 
