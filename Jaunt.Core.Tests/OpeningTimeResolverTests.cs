@@ -109,6 +109,7 @@ public class OpeningTimeResolverTests
     }
 
     [Theory]
+    // revert-check: not revert-sensitive (near misses of offsets, which must keep using the region default)
     [InlineData("GMT+15")]
     [InlineData("UTC+14:01")]
     [InlineData("GMT+8:60")]
