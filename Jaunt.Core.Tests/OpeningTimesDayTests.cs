@@ -72,6 +72,31 @@ public class OpeningTimesDayTests
     public void Dates(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
+    [InlineData("FIRE ICE FESTIVAL! 4PMDec5-5PMDec7 AEDT", "2026-12-05 16:00- AEDT")] // the end, days later, is left out
+    [InlineData("12AMDec 5–1AMDec7 EST", "2026-12-05 00:00- EST")]
+    [InlineData("4pm Dec 5 - 5pm Dec 7", "2026-12-05 16:00-")]
+    [InlineData("4pm ST Dec 5 - 5pm Dec 7", "2026-12-05 16:00- ST")]
+    [InlineData("4pm Dec 5 - 5pm ST Dec 7", "2026-12-05 16:00- ST")]
+    [InlineData("Nov 30 4PMDec5-5PMDec7 ST 8pm", "2026-12-05 16:00- ST ; 2026-12-07 20:00-")]
+    [InlineData("8PMDec5 ST", "2026-12-05 20:00-")] // one time and date
+    [InlineData("4PMDec5-5PM", "2026-12-05 16:00- ; 2026-12-05 17:00-")]
+    [InlineData("4PMDec5-Dec7", "2026-12-05 16:00-")]
+    [InlineData("AMDec 5", "")] // no hour before it
+    [InlineData("8PMish 5", "")]
+    public void TimesRunOnIntoDates(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("2NIGHT.10pm.est", "today 22:00- EST")]
+    [InlineData("2NITE 8PM AEDT", "today 20:00- AEDT")]
+    [InlineData("2ORROW.10pmEST", "tomorrow 22:00- EST")]
+    [InlineData("2morrow 8pm", "tomorrow 20:00-")]
+    [InlineData("W2night 8pm", "20:00-")]
+    [InlineData("2 night 8pm", "20:00-")]
+    [InlineData("3night 8pm", "20:00-")]
+    [InlineData("Goth night 8pm", "20:00-")]
+    public void TonightAndTomorrowWrittenWithATwo(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("1/2 8pm", "2026-12-30", "2027-01-02 20:00-")] // across the new year
     [InlineData("12/30 8pm", "2027-01-02", "2026-12-30 20:00-")]
     [InlineData("2/29 8pm", "2027-01-10", "2028-02-29 20:00-")] // only a leap year has it

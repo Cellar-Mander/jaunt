@@ -19,12 +19,23 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
 - **Times** need AM/PM, a zone, minutes or 時 after the hour; a bare number ("Gob 14-35", "W30") is
   not a time. Bare hours 1–11 read as evening ("8-12" is 20:00–00:00); a leading zero, an hour over
   12 or Japanese text in the ad means the 24-hour clock. In a range, the side without AM/PM takes
-  the reading within 12 hours of the other. A dot between hour and minutes needs AM/PM.
+  the reading within 12 hours of the other. A dot or semicolon between hour and minutes needs AM/PM
+  or a zone (`18.00 ST`, `10;30pm`). PM joined to an hour from 13 to 23 is ignored, and needs a zone
+  (`18pm ST`). A time with no colon needs AM or PM joined to it, or either with a zone (`830PM`,
+  `130aPST`), so prices and IDs aren't times; `Till 430 EST` isn't read. AM and PM may have points
+  (`9 P.M.`), and a dot may join a word, time and zone (`2NIGHT.10pm.est`).
+- **Japanese forms**: LT before a time is local time, so no zone is stated, and the time may lack a
+  colon (`LT1430`). A time is a closing time before 〆, まで, 迄, 終了, 閉店 or "close", with 頃, ごろ,
+  くらい or ぐらい allowed between, or after 閉店 or 〆. A four-digit one needs 〆, 終了 or 閉店
+  (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). まで離席 is how long
+  the host is away, not a time.
+- **A date after each time** (`4PMDec5-5PMDec7 AEDT`): only the start is read, as an opening holds no
+  closing date, so it counts as open from then while the ad is listed.
 - **Zones** as written: ST is server time (UTC). US and Australian names give the place, not the
   offset: "EST" in July is New York's daylight time, since ads write EST all year. Unknown or
   missing zones use the region default (`aca1be81`): NA New York, OCE Sydney, JP Tokyo, EU Berlin
   for German or French ads and London otherwise. A lower-case "st" after 1 or 21 is an ordinal.
-- **Days**: today/tonight/tomorrow apply to the whole ad, the first one written wins. A weekday
+- **Days**: today/tonight/tomorrow, also written `2NIGHT` and `2ORROW`, apply to the whole ad, the first one written wins. A weekday
   applies only to a time or date right after it ("FRI 17 ST", "Tues at 8pm"), so "Goth Friday"
   names an event. A date beats both. Each time is on the last date before it, or on the first date
   when none comes before it ("11/13 8pm ⇔ 11/14 7pm" is two nights, "8pm on 11/13" one). a/b

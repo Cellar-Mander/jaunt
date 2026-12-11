@@ -12,6 +12,7 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 - Listings that run "DJ" into a name or number, such as "DJSeikat" or "4DJs", are now tagged Clubs.
 - FFXIV RP Event Calendar events are now tagged from their description as well as their name, so an event that mentions its open stage, bathhouse or dancing shows up under those tags.
 - Party Finder ads and shouts that put the subdivision's S after the ward, such as "W4 S A15", now show their subdivision and apartment instead of only the ward.
+- Party Finder ads and shouts now show opening and closing times written in more ways, such as "18pm ST", "830PM-1130PM", "18.00 ST", "9 P.M.", "2NIGHT.10pm.est", "4PMDec5-5PMDec7", "LT13:30終了" and "10時頃〆". A Japanese closing time such as "17時閉店" no longer shows as when the venue opens.
 
 ## 0.1.0.0 - 2026-11-25
 
