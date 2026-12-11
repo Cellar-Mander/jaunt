@@ -108,11 +108,12 @@ public static partial class OpeningTimes
                 kind = Kind.Word;
 
                 // "4PMDec5": the AM or PM after an hour and the month run together
+                var month = start + 2;
                 if (tokens.Count > 0 && tokens[^1] is { Kind: Kind.Number } hour && hour.End == start
-                    && text.AsSpan(start, i - start) is ['A' or 'a' or 'P' or 'p', 'M' or 'm', ..] && Month(text[(start + 2)..i]) is not null)
+                    && text.AsSpan(start, i - start) is ['A' or 'a' or 'P' or 'p', 'M' or 'm', ..] && Month(text[month..i]) is not null)
                 {
-                    tokens.Add(new Token(kind, start, start + 2, text[start..(start + 2)]));
-                    start += 2;
+                    tokens.Add(new Token(kind, start, month, text[start..month]));
+                    start = month;
                 }
             }
             else
