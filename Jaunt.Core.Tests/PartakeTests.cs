@@ -370,12 +370,13 @@ public class PartakeTests
         Assert.ThrowsAny<JsonException>(() => Partake.Parse(json));
     }
 
-    [Fact]
-    public void AnEmptyErrorListIsNoError()
+    [Theory]
+    [InlineData("""{"errors":[],"data":{"events":[]}}""")]
+    [InlineData("""{"errors":null,"data":{"events":[]}}""")]
+    public void AnEmptyOrNullErrorListIsNoError(string json)
     {
-        var page = Partake.Parse("""{"errors":[],"data":{"events":[]}}""");
-
-        Assert.Empty(page.Events);
+        // revert-check: not revert-sensitive (kills a surviving mutant: pins existing behaviour)
+        Assert.Empty(Partake.Parse(json).Events);
     }
 
     [Theory]

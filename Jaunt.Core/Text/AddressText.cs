@@ -53,7 +53,7 @@ public static class AddressText
     {
         var text = new StringBuilder();
         if (address.World is { Length: > 0 } world)
-            Part(text, world, " · ");
+            text.Append(world);
         if (address.District is { } district)
             Part(text, Name(district), " · ");
         Part(text, string.Create(CultureInfo.InvariantCulture, $"Ward {address.Ward}"), " · ");

@@ -57,7 +57,7 @@ public sealed class Backdrops
     {
         this.districts = districts;
         this.anywhere = anywhere;
-        this.zones = [.. zones.Select(z => (Words(z.Name), z.Art)).Where(z => z.Item1.Length > 0)];
+        this.zones = [.. zones.Select(z => (Words(z.Name), z.Art))];
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ public sealed class Backdrops
         return anywhere;
     }
 
-    // The zone whose name the location's words start with, the longest if several do
+    // The zone whose name the location's words start with, the longest if several do; one without a name never counts
     private string? Zone(Word[] location)
     {
         string? found = null;

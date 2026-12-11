@@ -163,7 +163,7 @@ public static class Partake
     /// on the event's world, which Partake gives as data, so that world counts as written.
     /// </summary>
     public static IReadOnlyList<HousingAddress> Addresses(string location, string world, AddressParser parser) =>
-        [.. parser.Parse(location, world).Select(a => a.WorldFrom == WorldSource.Listing ? a with { WorldFrom = WorldSource.Text } : a)];
+        [.. parser.Parse(location, world).Select(a => a with { WorldFrom = WorldSource.Text })];
 
     /// <summary>
     /// The address of an event image on Partake's CDN, from its file name as sent. Names sent without

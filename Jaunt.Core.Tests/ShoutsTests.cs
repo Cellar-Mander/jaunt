@@ -134,8 +134,11 @@ public class ShoutsTests
     [InlineData("[VENUE AD]  " + Advert, Advert)]
     [InlineData("  VENUEAD:" + Advert, Advert)]
     [InlineData("VENUEAD: Moonlit Lounge Mist W14 P33\nVENUEAD: DJ Saber till 1am", "Moonlit Lounge Mist W14 P33\nDJ Saber till 1am")]
+    [InlineData("VENUEAD\nMoonlit Lounge Mist W14 P33", "\nMoonlit Lounge Mist W14 P33")]
+    [InlineData("VENUEAD: Moonlit Lounge Mist W14 P33\nhi", "Moonlit Lounge Mist W14 P33\nhi")]
     public void TheVenueAdTagIsLeftOutOfTheRecordedText(string shout, string recorded)
     {
+        // revert-check: not revert-sensitive (its last rows kill surviving mutants: pins existing behaviour)
         var cache = new ListingCache();
 
         var listing = Shouts.Record(cache, TestGazetteer.Parser, "a", shout, "Cuchulainn", Now)!;
@@ -154,6 +157,7 @@ public class ShoutsTests
     [InlineData("[VENUE  AD] Mist W14 P33")]
     [InlineData("[VENUE AD Mist W14 P33")]
     [InlineData("VENUE ADVERT Mist W14 P33")]
+    [InlineData("VENUE IN Mist W14 P33")]
     [InlineData("venuead: Mist W14 P33")]
     public void TextThatOnlyLooksLikeTheTagIsKept(string shout)
     {
