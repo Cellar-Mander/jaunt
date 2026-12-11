@@ -35,8 +35,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
         "mdt", "gmt", "bst", "cet", "cest", "aest", "aedt", "時",
     ];
 
-    /// <summary>Counters that make the number before them a date, a length, a price or a head count.</summary>
-    private static readonly HashSet<string> Counters = ["時", "月", "日", "分", "名", "人", "階", "万", "億", "件", "つ", "個", "台", "周", "回"];
+    /// <summary>Words that make the number before them a date, a length, a price or a head count.</summary>
+    private static readonly HashSet<string> Counters = ["mil", "m", "k", "min", "mins", "時", "月", "日", "分", "名", "人", "階", "万", "億", "件", "つ", "個", "台", "周", "回"];
 
     private static readonly HashSet<string> Ordinals = ["st", "nd", "rd", "th"];
 
@@ -294,6 +294,14 @@ public sealed class AddressParser(Gazetteer gazetteer)
                     continue;
                 }
 
+                // "ラベ17拡アパ14": 拡 for 拡張, but only touching アパ, as 拡散 asks readers to share the ad
+                if (core.Plot is null && t[k].Text == "拡" && t[k + 1].Gap.Length == 0 && StartsApartment(k + 1))
+                {
+                    core.Subdivision = true;
+                    k++;
+                    continue;
+                }
+
                 // "W4 S A15": a lone S between a ward with no plot and its apartment is the subdivision
                 if (core.Plot is null && Word(k) == "s" && string.IsNullOrWhiteSpace(t[k].Gap)
                     && string.IsNullOrWhiteSpace(t[k + 1].Gap) && StartsApartment(k + 1))
@@ -338,9 +346,10 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 return true;
             if (first <= 2 && Number(k) is >= 1 and <= MaxApartment && IsDash(t[k].Gap))
                 k++;
-            var touches = t[k].Gap.Length == 0;
             var joined = t[k].Kind == TokenKind.Number && !char.IsWhiteSpace(t[k].Gap[0]);
-            return !joined && !LooksLikeTime(k) && !(touches && (t[k].Kind == TokenKind.Word || Counters.Contains(t[k].Text)));
+            var touches = t[k].Kind == TokenKind.Word && t[k].Gap.Length == 0; // "50gil"
+            var counted = Counters.Contains(t[k].Text) && string.IsNullOrWhiteSpace(t[k].Gap);
+            return !joined && !touches && !counted && !LooksLikeTime(k);
         }
 
         /// <summary>
@@ -571,27 +580,37 @@ public sealed class AddressParser(Gazetteer gazetteer)
                     return default;
             }
 
-            if (length == 1 && t[s].Kind == TokenKind.Cjk && InsideAnotherWord(s))
+            var runsOn = length == 1 && RunsOn(s);
+            if (runsOn && IsHiragana(t[s].Text[0]))
                 return default;
             var entry = g.Find(Gazetteer.Key(t.Skip(s).Take(length).Select(x => x.Text)));
             var world = entry?.Worlds.FirstOrDefault(w => w.Region == listing?.Region)
                 ?? (entry is { RegionOnly: true } && listing is not null ? null : entry?.Worlds.FirstOrDefault());
             if (world is null && length == 1 && t[s].Kind == TokenKind.Word)
                 world = g.WorldByPrefix(t[s].Text, listing?.Region);
+            if (runsOn && t[s].Text.Length == 2)
+                world = null;
             if (entry is null && world is null)
                 return default;
             return new Match(length, entry?.District, world, entry?.DataCenter ?? false, entry?.FullName ?? false, entry?.Keyword ?? Gazetteer.Keyword.None);
         }
 
         /// <summary>
-        /// Whether the hiragana at <paramref name="s"/> only look like a name because they end a longer word:
-        /// "くらべ" (compare) is not らべ. Katakana isn't checked, as ads run world names we don't know
-        /// into a district's ("ラムラベ24-27").
+        /// Whether the kana at <paramref name="s"/> touch an unread letter of the same kana before them, so
+        /// may only be the end of a longer word: "くらべ" (compare) is not らべ, nor "ロスガル" (Hrothgar) ガル.
+        /// A katakana district still counts, as ads run world names we don't know into one ("ラムラベ24-27").
         /// </summary>
-        private bool InsideAnotherWord(int s) =>
-            s > 0 && t[s].Gap.Length == 0 && t[s - 1].Text.Length == 1 && IsHiragana(t[s].Text[0]) && IsHiragana(t[s - 1].Text[0]);
+        private bool RunsOn(int s)
+        {
+            if (s == 0 || t[s].Gap.Length > 0 || t[s - 1].Text.Length != 1 || t[s].Text.Length == 0)
+                return false;
+            var (before, first) = (t[s - 1].Text[0], t[s].Text[0]);
+            return (IsHiragana(before) && IsHiragana(first)) || (IsKatakana(before) && IsKatakana(first));
+        }
 
         private static bool IsHiragana(char c) => c is >= 'ぁ' and <= 'ゖ';
+
+        private static bool IsKatakana(char c) => c is >= 'ァ' and <= 'ヺ'; // not ー, which can be a dash
 
         /// <summary>
         /// Whether <paramref name="k"/> is a token: the loops' bound, and the guard on reading one. The last

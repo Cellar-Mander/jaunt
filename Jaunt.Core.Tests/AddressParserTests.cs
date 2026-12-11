@@ -360,6 +360,12 @@ public class AddressParserTests
     [InlineData("トップマスト3周")]
     [InlineData("トップマスト3回")]
     [InlineData("トップマスト50k")]
+    [InlineData("Topmast 50 mil giveaway")]
+    [InlineData("Topmast 50 m")]
+    [InlineData("Topmast 50 k")]
+    [InlineData("Topmast 5 min")]
+    [InlineData("Topmast 5 mins")]
+    [InlineData("トップマスト 5 名募集")]
     [InlineData("トップマスト91")] // past the last room
     [InlineData("トップマスト0")]
     [InlineData("トップマスト1-91")]
@@ -483,7 +489,6 @@ public class AddressParserTests
     [InlineData("神龍", "Shinryu")]
     [InlineData("シンリュウ", "Shinryu")]
     [InlineData("ヴぁる", "Valefor")]
-    [InlineData("ゼロ", "Zeromus")]
     public void WorldsAsJapaneseAdsSpellThem(string written, string world)
     {
         Assert.Equal($"{world} LavenderBeds 13.21", P($"{written}鯖ラベ13-21", "Anima"));
@@ -510,6 +515,18 @@ public class AddressParserTests
     [InlineData("アパルト")]
     public void ApartmentBuildingsAsJapaneseAdsSpellThem(string building) =>
         Assert.Equal("Anima Mist 9._ sub apt15", P($"Anima ミスト9{building}2-15号室"));
+
+    [Theory]
+    [InlineData("Anima ミスト9区アパ12(拡散希望)", "Anima Mist 9._ apt12")] // "please share", not the subdivision
+    [InlineData("Anima ミスト9区アパ12 拡散希望", "Anima Mist 9._ apt12")]
+    [InlineData("Anima ミスト9区 拡 アパ12", "Anima Mist 9._")] // 拡 must touch its アパ
+    [InlineData("手数料ゼロ! ラベ5-12", "Anima? LavenderBeds 5.12")] // "no fee", not Zeromus
+    [InlineData("ゼロ鯖 ラベ5-12", "Zeromus LavenderBeds 5.12")]
+    [InlineData("ロスガル ラベ5-12", "Anima? LavenderBeds 5.12")] // a race, not Garuda
+    [InlineData("スローライフ ラベ5-12", "Anima? LavenderBeds 5.12")] // "slow life", not Ifrit
+    [InlineData("ライフ/イフ ラベ5-12", "Ifrit LavenderBeds 5.12")]
+    [InlineData("メテユニ シロガネ24ー41", "Unicorn Shirogane 24.41")] // after a short form of Meteor
+    public void WordsThatOnlyContainAName(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
 
     [Theory]
     [InlineData("アイテムのラベル 5-12")] // only contains a district's letters

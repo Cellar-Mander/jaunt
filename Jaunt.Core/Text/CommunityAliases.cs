@@ -26,7 +26,7 @@ internal static class CommunityAliases
         ("ベリアス", "Belias"), ("ベリ", "Belias"), ("マンドラゴラ", "Mandragora"), ("マンドラ", "Mandragora"),
         ("ラムウ", "Ramuh"), ("神竜", "Shinryu"), ("神龍", "Shinryu"), ("シンリュウ", "Shinryu"), ("ユニコーン", "Unicorn"), ("ユニ", "Unicorn"), ("ゆに", "Unicorn"),
         ("ヴァルファーレ", "Valefor"), ("ヴァル", "Valefor"), ("用心棒", "Yojimbo"), ("ゼロムス", "Zeromus"),
-        ("ヴぁる", "Valefor"), ("ゼロ", "Zeromus"),
+        ("ヴぁる", "Valefor"), ("ゼロ鯖", "Zeromus"),
         // Latin abbreviations that aren't prefixes
         ("Exl", "Excalibur"), ("Gobby", "Goblin"),
     ];
@@ -54,7 +54,7 @@ internal static class CommunityAliases
         "ベリアス", "マンドラゴラ", "ラムウ", "神竜", "ユニコーン", "ヴァルファーレ", "用心棒", "ゼロムス",
     ];
 
-    public static readonly string[] DataCenters = ["Dyn", "Dyna", "Cry", "Crys", "Pri", "Ele", "DC", "マナ", "メテオ", "エレ", "ガイア"];
+    public static readonly string[] DataCenters = ["Dyn", "Dyna", "Cry", "Crys", "Pri", "Ele", "DC", "マナ", "メテオ", "メテ", "エレ", "ガイア"];
 
     public static readonly KeyValuePair<District, string>[] Districts =
     [
@@ -85,7 +85,7 @@ internal static class CommunityAliases
         ("Apt", Gazetteer.Keyword.Apartment), ("Apartment", Gazetteer.Keyword.Apartment),
         ("個室", Gazetteer.Keyword.Room), ("Room", Gazetteer.Keyword.Room), ("Rm", Gazetteer.Keyword.Room),
         ("拡張", Gazetteer.Keyword.Subdivision), ("拡張街", Gazetteer.Keyword.Subdivision),
-        ("拡張区", Gazetteer.Keyword.Subdivision), ("拡", Gazetteer.Keyword.Subdivision),
+        ("拡張区", Gazetteer.Keyword.Subdivision),
         ("Subdivision", Gazetteer.Keyword.Subdivision),
         ("Sub", Gazetteer.Keyword.Subdivision),
         ("表", Gazetteer.Keyword.MainDivision), ("Main", Gazetteer.Keyword.MainDivision),

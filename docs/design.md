@@ -66,8 +66,8 @@ starts with it, the one world anywhere that does. `gil` is never an abbreviation
 **Words.** Latin text splits where a lower-case letter meets an upper-case one ("HypMist", "BalGob")
 and where letters meet digits ("W30"). Japanese text has no spaces, so it splits on known names,
 longest first ("マナパンデモゴブ" → マナ, パンデモ, ゴブ). Characters drawn like a katakana one are read as
-it: hiragana へ, べ, ぺ and the kanji 卜 ("ラべ", "ミス卜"). A hiragana name that ends a longer hiragana
-word is not a name ("くらべ"). A long-vowel mark ー or の between two digits is a dash ("26の30"), and so is
+it: hiragana へ, べ, ぺ and the kanji 卜 ("ラべ", "ミス卜"). A name in hiragana, or a
+world's two-letter name in katakana, is not one when it ends a longer word ("くらべ", "ロスガル"). A long-vowel mark ー or の between two digits is a dash ("26の30"), and so is
 an ー no name uses that touches a digit ("ミストー10", "22ーアパ1"). A kanji number just before 区 is a
 number ("二十三区"). `subdivision` run onto the end of a word is a word of its own
 ("Shiroganesubdivision21-39").
@@ -90,7 +90,7 @@ number ("二十三区"). `subdivision` run onto the end of a word is a word of i
   区, 第), or a district is found for it. "Ward 2" alone is not an address; "Mist 22" alone is not.
   A number followed by 号室 or 号 is never a plot.
 
-**After the plot** (up to 8 words): 拡張, 拡 or `subdivision` sets subdivision true, and 表 or `main` sets it false,
+**After the plot** (up to 8 words): 拡張, or 拡 touching アパ, or `subdivision` sets subdivision true, and 表 or `main` sets it false,
 also inside brackets ("(拡張街南東)"). アパ or `Apt` then a number is an apartment. After a ward with no plot,
 so is `A15`, with the A touching its number. A lone S sets subdivision true just before the ward
 (`S W4 A15`), or between a ward with no plot and its apartment (`W4 S A15`). A ward has two apartment
@@ -99,8 +99,8 @@ buildings: wing 1, and wing 2 in the subdivision. So `アパ1- 24`, `アパ1号�
 `4号室`) is a room after a plot, and an apartment after a ward with no plot or after an apartment building's
 name (トップマスト, Lily Hills, ナナモ, `LHS`…). After a building's name, or アパ with no number of its own, a bare
 number from 1 to 90 is an apartment too when the ward has no plot (`ミスト9 トップマスト1-36`, `アパ表50`), unless
-a time follows, another number is joined to it (`8-11`, `24/7`), or it touches a Latin letter or a
-counter (21時, 12月, 5名, 50万). A bracket right after the plot holding at most 4 letters and
+a time follows, another number is joined to it (`8-11`, `24/7`), it touches a Latin letter, or a
+counter follows (21時, 12月, 5名, 50万, 50 mil). A bracket right after the plot holding at most 4 letters and
 digits, touching and including a digit, with nothing else inside, is a room (`【B1】`, not `(18+)`). Other brackets are skipped. A bracket never
 closed within 10 words ends the address.
 
