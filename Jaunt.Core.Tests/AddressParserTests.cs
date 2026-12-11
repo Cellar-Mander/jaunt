@@ -331,6 +331,14 @@ public class AddressParserTests
     [Theory]
     [InlineData("Gob S W4 A15", "Lich? Goblet 4._ sub apt15")]
     [InlineData("Gob W4 A15", "Lich? Goblet 4._ apt15")]
+    [InlineData("BRY GOB W4 S A15 star-burger.org", "Brynhildr Goblet 4._ sub apt15")] // S after the ward
+    [InlineData("Gob W4S A15", "Lich? Goblet 4._ sub apt15")]
+    [InlineData("Gob W4 S Apt 15", "Lich? Goblet 4._ sub apt15")]
+    [InlineData("Gob W4's A15", "Lich? Goblet 4._")] // a possessive s is not the subdivision
+    [InlineData("Gob W4 S/A15", "Lich? Goblet 4._")] // only a space may come between S and the apartment
+    [InlineData("Gob W4 S 15", "Lich? Goblet 4._")] // S needs an apartment after it
+    [InlineData("Gob W4 S Apt", "Lich? Goblet 4._")] // and the apartment a number
+    [InlineData("Gob W4 P5 S A15", "Lich? Goblet 4.5")] // a house has no apartment
     [InlineData("Gob S W4 P5", "Lich? Goblet 4.5 sub")]
     [InlineData("Gob S/W4 P5", "Lich? Goblet 4.5")] // only a space may come between S and the ward
     [InlineData("Mist's W4 P5", "Lich? Mist 4.5")] // a possessive s is not the subdivision

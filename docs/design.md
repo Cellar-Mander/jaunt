@@ -85,7 +85,9 @@ dash.
   A number followed by 号室 or 号 is never a plot.
 
 **After the plot** (up to 8 words): 拡張 or `subdivision` sets subdivision true, and 表 or `main` sets it false,
-also inside brackets ("(拡張街南東)"). アパ or `Apt` then a number is an apartment. In `アパ1- 24` the second
+also inside brackets ("(拡張街南東)"). アパ or `Apt` then a number is an apartment. After a ward with no plot,
+so is `A15`, with the A touching its number. A lone S sets subdivision true just before the ward
+(`S W4 A15`), or between a ward with no plot and its apartment (`W4 S A15`). In `アパ1- 24` the second
 number is the room in building 1, so the apartment is 24. A room number (`room 3`, `Room#6`, `個室001`,
 `4号室`) is a room after a plot, and an apartment after a ward with no plot or after an apartment building's
 name (トップマスト, Lily Hills, `LHS`…). A bracket right after the plot holding at most 4 letters and
