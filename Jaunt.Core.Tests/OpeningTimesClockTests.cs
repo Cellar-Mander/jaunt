@@ -348,4 +348,51 @@ public class OpeningTimesClockTests
     [InlineData("-2am", "02:00-")] // one dash is not "until"
     [InlineData("close 7.45", "")] // a dot without AM or PM is not minutes, and nothing after the hour is read
     public void ClosingTimes(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("NIGHTMARKET | Nov 28th, 18:00 - 01:00 GMT+8 | Info", "2026-11-28 18:00-01:00 GMT+8")]
+    [InlineData("Open until 3 AM GMT +8 | Come chill", "now -03:00 GMT+8")] // a space before the sign
+    [InlineData("6:59PM UTC-5 Experience", "18:59- UTC-5")] // not a range to 05:00
+    [InlineData("TONIGHT at 9pm gmt+8! Ride", "today 21:00- GMT+8")]
+    [InlineData("Karaoke Night TONIGHT 8PM GMT+7 Aegis", "today 20:00- GMT+7")]
+    [InlineData("Cosplay Walk! Nov 14, 09-11 GMT+8 |", "2026-11-14 09:00-11:00 GMT+8")]
+    [InlineData("9pmGMT+8", "21:00- GMT+8")] // joined to PM
+    [InlineData("8PM GMT+5:30", "20:00- GMT+5:30")] // with minutes
+    [InlineData("8PM UTC +05:30", "20:00- UTC+05:30")]
+    [InlineData("8PM UTC-14", "20:00- UTC-14")]
+    [InlineData("9pm GMT+8:75", "21:00- GMT+8")] // minutes over 59 aren't read, the hours are
+    [InlineData("20:00 GMT -01:00  GMT", "20:00- GMT-01:00")] // a zone two spaces after it doesn't make it a range end
+    public void OffsetsAfterGmtOrUtc(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    // revert-check: not revert-sensitive (near misses of offsets, which must read as before)
+    [InlineData("9pm GMT", "21:00- GMT")]
+    [InlineData("9pm GMT-11pm GMT", "21:00-23:00 GMT")] // a time with PM joined is the end of a range
+    [InlineData("9pm GMT + 8", "21:00- GMT")] // a space after the sign
+    [InlineData("9pm GMT  +8", "21:00- GMT")] // two spaces before it
+    [InlineData("9pm GMT+15", "21:00- GMT")] // no offset is over 14 hours
+    [InlineData("9pm GMT+108", "21:00- GMT")]
+    [InlineData("20:00 GMT -01:00 GMT", "20:00-01:00 GMT")] // a zone after it: the end of a range
+    [InlineData("9pm EST+8", "21:00- EST")] // only GMT and UTC take an offset
+    [InlineData("Shiro W11 P38 19-22+ST Come", "")] // +ST is an age marker
+    public void NearMissesOfOffsets(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("Emp10-8 15時から17時まで", "15:00-17:00")]
+    [InlineData("かごいりむすめ。1時から3時まで営業します!", "01:00-03:00")]
+    [InlineData("(木曜深夜24時から27時まで)男性キャスト", "00:00-03:00")]
+    [InlineData("【ななカフェ】本日21時から23時オープン", "today 21:00-23:00")] // no まで
+    [InlineData("本日 19:00から21:00", "today 19:00-21:00")]
+    [InlineData("15時から 16時まで", "15:00-16:00")]
+    public void KaraJoinsARange(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    // revert-check: not revert-sensitive (near misses of から, which must read as before)
+    [InlineData("FCランクを1から6まで上げてくださる方", "")] // ranks, not times
+    [InlineData("20時から活動している方", "20:00-")]
+    [InlineData("8.0から始める零式", "")]
+    [InlineData("15時か ら16時", "15:00- ; 16:00-")] // から split by a space
+    [InlineData("15時から", "15:00-")]
+    [InlineData("15時から16時まで離席", "15:00-")] // the host is away until 16時
+    public void NearMissesOfKara(string text, string expected) => Assert.Equal(expected, P(text));
 }

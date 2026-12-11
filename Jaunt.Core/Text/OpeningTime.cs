@@ -27,7 +27,7 @@ public enum OpeningDay
 /// <param name="Date">The date when <see cref="Day"/> is <see cref="OpeningDay.Date"/>.</param>
 /// <param name="Start">When it opens, on the 24-hour clock.</param>
 /// <param name="End">When it closes, on the 24-hour clock; earlier than <see cref="Start"/> means after midnight.</param>
-/// <param name="Zone">The time zone as written, upper-cased (<c>ST</c>, <c>EST</c>, <c>AEDT</c>), or null.</param>
+/// <param name="Zone">The time zone as written, upper-cased (<c>ST</c>, <c>EST</c>, <c>AEDT</c>, <c>GMT+8</c>), or null.</param>
 public sealed record OpeningTime(
     bool Now,
     bool Always,

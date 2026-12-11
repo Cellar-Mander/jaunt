@@ -91,6 +91,48 @@ public class OpeningTimeResolverTests
         Assert.Equal(id, OpeningTimeResolver.Zone("LT", region, language).Id); // a zone it doesn't know
     }
 
+    [Theory]
+    [InlineData("GMT+8", 8, 0)]
+    [InlineData("gmt+8", 8, 0)]
+    [InlineData("UTC-5", -5, 0)]
+    [InlineData("GMT+5:30", 5, 30)]
+    [InlineData("UTC+05:30", 5, 30)]
+    [InlineData("GMT-9:30", -9, -30)]
+    [InlineData("UTC+14", 14, 0)]
+    [InlineData("GMT+0", 0, 0)]
+    public void OffsetsAreFixedOffsets(string written, int hours, int minutes)
+    {
+        var zone = OpeningTimeResolver.Zone(written, PartyFinderRegion.Japan, null);
+        var offset = new TimeSpan(hours, minutes, 0);
+        Assert.Equal(offset, zone.GetUtcOffset(Utc("2026-01-15T12:00Z")));
+        Assert.Equal(offset, zone.GetUtcOffset(Utc("2026-07-15T12:00Z"))); // no daylight time
+    }
+
+    [Theory]
+    // revert-check: not revert-sensitive (near misses of offsets, which must keep using the region default)
+    [InlineData("GMT+15")]
+    [InlineData("UTC+14:01")]
+    [InlineData("GMT+8:60")]
+    [InlineData("GMT8")]
+    [InlineData("GMT+")]
+    [InlineData("GMT+a")]
+    [InlineData("EST+8")]
+    [InlineData("UT+8")]
+    public void UnreadableOffsetsUseTheRegionDefault(string written) =>
+        Assert.Equal("Asia/Tokyo", OpeningTimeResolver.Zone(written, PartyFinderRegion.Japan, null).Id);
+
+    [Fact]
+    public void OneZonePerOffset()
+    {
+        var zone = OpeningTimeResolver.Written("GMT+8");
+        Assert.NotNull(zone);
+        Assert.Same(zone, OpeningTimeResolver.Written("UTC+08:00"));
+    }
+
+    [Fact]
+    public void GmtPlus8IsEightHoursAheadOfUtc() =>
+        Assert.Equal(Utc("2026-11-28T10:00Z"), Resolve(Time(OpeningDay.Date, "18:00", date: new DateOnly(2026, 11, 28), zone: "GMT+8"), "2026-11-28T01:00Z").Start);
+
     [Fact]
     public void ServerTimeIsUtc()
     {

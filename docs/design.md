@@ -33,12 +33,15 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). Any time with
   minutes may follow 営業時間 or 活動時間 and a colon (`営業時間:0:00~3:00`). まで離席 is how long the
   host is away, not a time, and so is a number before 時間 (`約2時間`, `あと9時間`). A wave dash joins
-  a range like a tilde (`21〜23時`).
+  a range like a tilde (`21〜23時`), and so does から (from) between two times (`15時から16時まで`,
+  `21時から23時オープン`), but not between bare numbers (`ランク1から6まで`).
 - **A date with each time**, after it (`4PMDec5-5PMDec7 AEDT`) or before it (`12月5日14時〜12月7日15時 JST`):
   only the start is read, as an opening holds no closing date, so it counts as open from then while
   the ad is listed.
 - **Zones** as written: ST is server time (UTC). US and Australian names give the place, not the
-  offset: "EST" in July is New York's daylight time, since ads write EST all year. Unknown or
+  offset: "EST" in July is New York's daylight time, since ads write EST all year. An offset after GMT
+  or UTC is a fixed offset from UTC (`GMT+8`, `GMT +8`, `UTC-5`, `GMT+5:30`), with no space after the
+  sign and hours up to 14; hours with AM or PM joined are the next time (`9pm GMT-11pm`). Unknown or
   missing zones use the region default (`aca1be81`): NA New York, OCE Sydney, JP Tokyo, EU Berlin
   for German or French ads and London otherwise. A lower-case "st" after 1 or 21 is an ordinal.
 - **Days**: today/tonight/tomorrow, also written `2NIGHT` and `2ORROW`, apply to the whole ad, the first one written wins. A weekday
