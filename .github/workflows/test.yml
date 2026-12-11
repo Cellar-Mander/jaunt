@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, throwaway/1f8ac817-base ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, throwaway/1f8ac817-base ]
   # The release workflow dispatches this for its repo.json PR, which can't trigger it otherwise
   workflow_dispatch:
 
