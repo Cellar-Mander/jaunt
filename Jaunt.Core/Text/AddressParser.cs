@@ -275,8 +275,10 @@ public sealed class AddressParser(Gazetteer gazetteer)
                     // "W30 Wing 2 A29", "Ward29|Wing1|Apt19", "W1 Wing1 #16": the room follows as after a building's name
                     case Gazetteer.Keyword.Wing when core.Plot is null && Number(k + 1) is int wing and (1 or 2) && IsMarkerGap(t[k + 1].Gap):
                         SetWing(wing, core);
-                        apartmentBuilding = true;
                         k += 2;
+                        if (core.Apartment is not null)
+                            return k; // "APT57/Wing 1": a number after these is about something else
+                        apartmentBuilding = true;
                         continue;
                 }
 
@@ -354,8 +356,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 k++;
             var joined = t[k].Kind == TokenKind.Number && !char.IsWhiteSpace(t[k].Gap[0]);
             var touches = t[k].Kind == TokenKind.Word && t[k].Gap.Length == 0; // "50gil"
+            var age = t[k].Gap.StartsWith('+'); // "18+"
             var counted = Counters.Contains(t[k].Text) && string.IsNullOrWhiteSpace(t[k].Gap);
-            return !joined && !touches && !counted && !LooksLikeTime(k);
+            return !joined && !touches && !age && !counted && !LooksLikeTime(k);
         }
 
         /// <summary>
@@ -462,9 +465,10 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 ScanForward(core.End, ref district, ref world);
             if (district is null && core.Plot is null && core.Apartment is null)
                 return; // "Ward 2" alone is not an address
-            if (district is null && found.Count > 0 && found[^1] is var last && (world is null || world.Name == last.World)
+            if (district is null && core.Plot is null && found.Count > 0 && found[^1] is var last
+                && (world is null || world.Name == last.World) && (core.Subdivision is null || core.Subdivision == last.Subdivision)
                 && (last.Ward, last.Plot, last.Apartment) == (core.Ward, core.Plot, core.Apartment))
-                return; // the address before again, without its district: "Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59"
+                return; // the apartment before again, without its district: "Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59"
 
             var source = WorldSource.Text;
             var worldName = world?.Name
