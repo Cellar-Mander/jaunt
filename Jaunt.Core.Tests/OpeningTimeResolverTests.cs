@@ -121,7 +121,12 @@ public class OpeningTimeResolverTests
         Assert.Equal("Asia/Tokyo", OpeningTimeResolver.Zone(written, PartyFinderRegion.Japan, null).Id);
 
     [Fact]
-    public void OneZonePerOffset() => Assert.Same(OpeningTimeResolver.Written("GMT+8"), OpeningTimeResolver.Written("UTC+08:00"));
+    public void OneZonePerOffset()
+    {
+        var zone = OpeningTimeResolver.Written("GMT+8");
+        Assert.NotNull(zone);
+        Assert.Same(zone, OpeningTimeResolver.Written("UTC+08:00"));
+    }
 
     [Fact]
     public void GmtPlus8IsEightHoursAheadOfUtc() =>

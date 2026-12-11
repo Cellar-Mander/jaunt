@@ -360,6 +360,8 @@ public class OpeningTimesClockTests
     [InlineData("8PM GMT+5:30", "20:00- GMT+5:30")] // with minutes
     [InlineData("8PM UTC +05:30", "20:00- UTC+05:30")]
     [InlineData("8PM UTC-14", "20:00- UTC-14")]
+    [InlineData("9pm GMT+8:75", "21:00- GMT+8")] // minutes over 59 aren't read, the hours are
+    [InlineData("20:00 GMT -01:00  GMT", "20:00- GMT-01:00")] // a zone two spaces after it doesn't make it a range end
     public void OffsetsAfterGmtOrUtc(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
@@ -370,9 +372,7 @@ public class OpeningTimesClockTests
     [InlineData("9pm GMT  +8", "21:00- GMT")] // two spaces before it
     [InlineData("9pm GMT+15", "21:00- GMT")] // no offset is over 14 hours
     [InlineData("9pm GMT+108", "21:00- GMT")]
-    [InlineData("9pm GMT+8:75", "21:00- GMT+8")] // minutes over 59 aren't read, the hours are
     [InlineData("20:00 GMT -01:00 GMT", "20:00-01:00 GMT")] // a zone after it: the end of a range
-    [InlineData("20:00 GMT -01:00  GMT", "20:00- GMT-01:00")] // but not two spaces away
     [InlineData("9pm EST+8", "21:00- EST")] // only GMT and UTC take an offset
     [InlineData("Shiro W11 P38 19-22+ST Come", "")] // +ST is an age marker
     public void NearMissesOfOffsets(string text, string expected) => Assert.Equal(expected, P(text));
