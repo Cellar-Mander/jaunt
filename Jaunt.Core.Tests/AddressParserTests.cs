@@ -678,6 +678,7 @@ public class AddressParserTests
     [InlineData("Room #63, W28, Lilly Hills, The Lvder Beds", "Excalibur? LavenderBeds 28._ apt63")]
     [InlineData("Empy Apt 90 Ingleside Sub W6", "Excalibur? Empyreum 6._ sub apt90")]
     [InlineData("Empy Ingleside Sub Apt 1 W6", "Excalibur? Empyreum 6._ sub apt1")]
+    [InlineData("Empy Apt 5 Room 7 W6", "Excalibur? Empyreum 6._ apt7")] // the nearer
     [InlineData("Empy Wing 2 W6 Apt 3", "Excalibur? Empyreum 6._ sub apt3")]
     [InlineData("Empy one two three four five six Ingleside Sub W6 Apt 3", "Excalibur? Empyreum 6._ sub apt3")] // none of the 6 words skipped
     [InlineData("Siren Empy W5 P12 | RP | Empy Ingleside Sub W6 Apt 3", "Siren Empyreum 5.12 ; Siren Empyreum 6._ sub apt3")] // a later house's own
@@ -694,7 +695,6 @@ public class AddressParserTests
     [InlineData("Empy sub and dom W6 Apt 3", "Siren? Empyreum 6._ apt3")] // not just before the ward
     [InlineData("Empy Sub W6 Main Apt 3", "Siren? Empyreum 6._ main apt3")] // what follows the ward counts first
     [InlineData("Empy Room 5 W6 Apt 3", "Siren? Empyreum 6._ apt3")]
-    [InlineData("Empy Apt 5 Room 7 W6", "Siren? Empyreum 6._ apt7")] // the nearer
     [InlineData("Empy Wing 3 W6 Apt 3", "Siren? Empyreum 6._ apt3")] // there are only two wings
     [InlineData("Empy Wing / 2 W6 Apt 3", "Siren? Empyreum 6._ apt3")]
     [InlineData("Empy Room / 5 W6", "Siren? Empyreum 6._")]
