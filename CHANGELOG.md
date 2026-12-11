@@ -15,6 +15,7 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 - Party Finder ads and shouts now show opening and closing times written in more ways, such as "18pm ST", "830PM-1130PM", "18.00 ST", "9 P.M.", "2NIGHT.10pm.est", "4PMDec5-5PMDec7", "LT13:30終了", "10時頃〆", "23時半", "10時30分" and "営業時間:0:00~3:00". A Japanese closing time such as "17時閉店" or "16時半〆" no longer shows as when the venue opens, and "1/2 NITE" (half a night) no longer shows as 2 January.
 - More Japanese Party Finder ads and shouts now show their address: an apartment building after the ward ("ミスト9 トップマスト1-36"), other spellings of a district or world ("ラべ", "ラベンダ", "ゴブレ", "神龍", "イフ"), kanji ward numbers ("一区") and the subdivision written before the ward ("ミスト拡張4区"). An apartment's wing is now read as its wing ("アパ1号棟41号室" is apartment 41, not 1), and wing 2 as the subdivision's building.
 - Party Finder ads and shouts that name an apartment's wing in English, such as "W30 Wing 2 A29" or "Wing1 #16", now show the apartment instead of only the ward or nothing.
+- Party Finder ads and shouts that write the subdivision, wing or apartment before the ward, such as "TMSub-W20-APT 18" or "#16 Wing1 1st Ward", now show the right apartment. Some showed the apartment of the same number in the ward's other building.
 
 ## 0.1.0.0 - 2026-11-25
 

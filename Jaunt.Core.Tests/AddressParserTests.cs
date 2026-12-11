@@ -492,7 +492,7 @@ public class AddressParserTests
     [InlineData("アルテマ/ラベ/拡張 7区 38番地 個室5", "Ultima LavenderBeds 7.38 sub room5")]
     [InlineData("Anima ゴブ表第5区アパ7", "Anima Goblet 5._ main apt7")]
     [InlineData("エレatomosShiroganesubdivision21-39 フル禁断対応可", "Atomos Shirogane 21.39 sub")] // run into the district
-    [InlineData("Lavender Beds / LilyHillssubdivision Ward 2 Room 48", "Anima? LavenderBeds 2._ apt48")]
+    [InlineData("Lavender Beds / LilyHillssubdivision Ward 2 Room 48", "Anima? LavenderBeds 2._ sub apt48")]
     [InlineData("Valefor ミスト24区 拡張区トップマスト33 主放置多め", "Valefor Mist 24._ sub apt33")]
     [InlineData("fenrirラべ17拡アパ14", "Fenrir LavenderBeds 17._ sub apt14")]
     public void SubdivisionBesideTheWard(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
@@ -663,6 +663,61 @@ public class AddressParserTests
     [InlineData("Gob W4 S Apt 0", "Lich? Goblet 4._ sub apt0")]
     [InlineData("Gob one two three four five six S W4 A15", "Lich? Goblet 4._ sub apt15")] // the S isn't one of the 6 words skipped
     public void SingleLetterSubdivisionAndApartment(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("PRIMAL- EXCL-MIST-TMSub-W20-APT 18", "Excalibur Mist 20._ sub apt18")]
+    [InlineData("Jenova - Mist - Topmast(sub) - W30 - Room #50 - Open until 4am (EST)", "Jenova Mist 30._ sub apt50")]
+    [InlineData("Behe/Shiro-subdiv/ward23/apt12 go time", "Behemoth Shirogane 23._ sub apt12")]
+    [InlineData("Aegis Shirogane Kobai Goten subd. apt W26 #3 AFK/chill", "Aegis Shirogane 26._ sub")]
+    [InlineData("Mat LB W8 SUBD. APT #64", "Mateus LavenderBeds 8._ sub apt64")] // the same words after the ward
+    [InlineData("mateus shiro w28 subdiv a84", "Mateus Shirogane 28._ sub apt84")]
+    [InlineData("#16-Wing1-1st Ward/Empyreum Garuda ElementalDC", "Garuda Empyreum 1._ apt16")]
+    [InlineData("#16 Ingleside Wing1,1st Ward Empyreum, Garuda ElementalDC", "Garuda Empyreum 1._ apt16")]
+    [InlineData("a little?/ #16 Wing1 1st Ward / Empyreum Garuda", "Garuda Empyreum 1._ apt16")]
+    [InlineData("#16 Wing2 1st Ward / Empyreum Garuda", "Garuda Empyreum 1._ sub apt16")]
+    [InlineData("Room #63, W28, Lilly Hills, The Lvder Beds", "Excalibur? LavenderBeds 28._ apt63")]
+    [InlineData("Empy Apt 90 Ingleside Sub W6", "Excalibur? Empyreum 6._ sub apt90")]
+    [InlineData("Empy Ingleside Sub Apt 1 W6", "Excalibur? Empyreum 6._ sub apt1")]
+    [InlineData("Empy Wing 2 W6 Apt 3", "Excalibur? Empyreum 6._ sub apt3")]
+    [InlineData("Empy one two three four five six Ingleside Sub W6 Apt 3", "Excalibur? Empyreum 6._ sub apt3")] // none of the 6 words skipped
+    [InlineData("Siren Empy W5 P12 | RP | Empy Ingleside Sub W6 Apt 3", "Siren Empyreum 5.12 ; Siren Empyreum 6._ sub apt3")] // a later house's own
+    public void TheSubdivisionWingOrApartmentBeforeTheWard(string text, string expected) => Assert.Equal(expected, P(text, "Excalibur"));
+
+    [Theory]
+    [InlineData("Siren Empy W5 P12 Wing 2, W6 Apt 3", "Siren Empyreum 5.12 ; Siren null 6._ apt3")] // the house before's wing
+    [InlineData("Siren Empy W5 P12 Sub, W6 Apt 3", "Siren Empyreum 5.12 sub ; Siren null 6._ apt3")]
+    [InlineData("Siren Empy W5 Apt 7 Sub, W6 Apt 3", "Siren Empyreum 5._ sub apt7 ; Siren null 6._ apt3")]
+    [InlineData("Empy Room 5 Sub W6 P3", "Siren? Empyreum 6.3")] // a house has neither
+    [InlineData("Empy Non-Sub W6 Apt 3", "Siren? Empyreum 6._ apt3")]
+    [InlineData("Empy needs a sub! W6 Apt 3", "Siren? Empyreum 6._ apt3")] // another sentence
+    [InlineData("Empy are you a sub? W6 Apt 3", "Siren? Empyreum 6._ apt3")]
+    [InlineData("Empy sub and dom W6 Apt 3", "Siren? Empyreum 6._ apt3")] // not just before the ward
+    [InlineData("Empy Sub W6 Main Apt 3", "Siren? Empyreum 6._ main apt3")] // what follows the ward counts first
+    [InlineData("Empy Room 5 W6 Apt 3", "Siren? Empyreum 6._ apt3")]
+    [InlineData("Empy Apt 5 Room 7 W6", "Siren? Empyreum 6._ apt7")] // the nearer
+    [InlineData("Empy Wing 3 W6 Apt 3", "Siren? Empyreum 6._ apt3")] // there are only two wings
+    [InlineData("Empy Wing / 2 W6 Apt 3", "Siren? Empyreum 6._ apt3")]
+    [InlineData("Empy Room / 5 W6", "Siren? Empyreum 6._")]
+    [InlineData("Empy Room 0 W6", "Siren? Empyreum 6._")]
+    [InlineData("Empy Room 91 W6", "Siren? Empyreum 6._")]
+    [InlineData("Empy come in #16, W6", "Siren? Empyreum 6._")] // no building, so any number
+    [InlineData("Empy 16 Ingleside W6", "Siren? Empyreum 6._")] // nor is a bare one a room
+    public void WhatIsNotTheWardsSubdivisionWingOrApartment(string text, string expected)
+    {
+        // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)
+        Assert.Equal(expected, P(text, "Siren"));
+    }
+
+    [Theory]
+    [InlineData("#16 Wing11st Ward/Empyreum Garuda", "-")] // "Wing1 1st", not ward 11
+    [InlineData("Empyreum Wing12nd Ward", "-")]
+    [InlineData("Empyreum Wing13rd Ward", "-")]
+    [InlineData("Empyreum 10st Ward", "Siren? Empyreum 10._")]
+    [InlineData("Empyreum 11th Ward", "Siren? Empyreum 11._")]
+    [InlineData("Empyreum 13th Ward", "Siren? Empyreum 13._")]
+    [InlineData("Empyreum 14nd Ward", "Siren? Empyreum 14._")]
+    [InlineData("Empyreum 21st Ward", "Siren? Empyreum 21._")]
+    public void ElevenToThirteenAreOrdinalsOnlyWithTh(string text, string expected) => Assert.Equal(expected, P(text, "Siren"));
 
     [Theory]
     [InlineData("Ward 2", "-")] // a ward alone needs a district

@@ -7,8 +7,8 @@ namespace Jaunt.Core.Text;
 /// <remarks>
 /// Finds each ward and plot first, since numbers are the part ads write most consistently, then reads
 /// the district and world from the words just before it, or failing that just after it. Each step
-/// looks at a bounded number of tokens; only the full-name fallback reads the whole ad, once per
-/// address that names no world. Ads are short, so that bound is enough.
+/// looks at a bounded number of tokens, or back to the previous address at most; only the full-name
+/// fallback reads the whole ad, once per address that names no world. Ads are short, so that bound is enough.
 /// </remarks>
 public sealed class AddressParser(Gazetteer gazetteer)
 {
@@ -85,7 +85,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
             var lower = 0;
             for (var i = 0; Within(i);)
             {
-                if (TryCore(i) is { } core)
+                if (TryCore(i, lower) is { } core)
                 {
                     Resolve(core, lower);
                     lower = i = core.End;
@@ -101,7 +101,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
         // ---- Finding the ward and plot ----
 
-        private Core? TryCore(int i)
+        private Core? TryCore(int i, int lower)
         {
             var m = MatchAt(i);
             if (m.District is { } d && DistrictLed(i, m.Length, d) is { } byDistrict)
@@ -109,7 +109,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
             if (m.World is { } w && WorldLed(i, m.Length, w) is { } byWorld)
                 return byWorld;
             // Stryker disable once NullCoalescing : a ward needs w, ward or a number at i and a plot needs p or plot there, so at most one is found
-            return WardFirst(i) ?? PlotFirst(i);
+            return WardFirst(i, lower) ?? PlotFirst(i);
         }
 
         /// <summary>"Mist 8-32", "Mist 29/45", "Goblet | 17 | 43", "ゴブ第23区32番地", "エンピ2区52号室", "Gob28 P5", "ミスト20-アパ51", "ミスト拡張4区".</summary>
@@ -171,8 +171,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
             return core;
         }
 
-        /// <summary>"W20 P28", "Ward 27 Plot 44", "W2/30", "P29/30", "W 22 Apt 28", "Ward 2", "S W4 A15".</summary>
-        private Core? WardFirst(int i)
+        /// <summary>"W20 P28", "Ward 27 Plot 44", "W2/30", "P29/30", "W 22 Apt 28", "Ward 2", "S W4 A15", "TMSub-W20-APT 18".</summary>
+        private Core? WardFirst(int i, int lower)
         {
             if (WardSpec(i) is not ({ } ward, var k))
                 return null;
@@ -201,7 +201,59 @@ public sealed class AddressParser(Gazetteer gazetteer)
             }
 
             core.End = Tail(k, core);
+            if (core.Plot is null)
+                ReadBefore(core, lower);
             return core;
+        }
+
+        /// <summary>
+        /// Reads the subdivision, wing and apartment just before a ward with no plot: "TMSub-W20-APT 18",
+        /// "#16 Wing1 1st Ward", "Room #63, W28". What follows the ward counts first.
+        /// </summary>
+        private void ReadBefore(Core core, int lower)
+        {
+            var building = false;
+            var subdivision = false;
+            int? apartment = null;
+            var j = core.Start - 1;
+            while (j >= lower && !t[j + 1].Gap.AsSpan().ContainsAny('!', '?'))
+            {
+                var marker = IsMarkerGap(t[j].Gap) ? MatchEndingAt(j - 1, lower).Keyword : Gazetteer.Keyword.None;
+                if (marker == Gazetteer.Keyword.Wing && Number(j) is int wing and (1 or 2))
+                {
+                    building = true;
+                    subdivision |= wing == 2;
+                    j -= 2;
+                    continue;
+                }
+
+                if (apartment is null && Number(j) is >= 1 and <= MaxApartment)
+                {
+                    var marked = marker is Gazetteer.Keyword.Room or Gazetteer.Keyword.Apartment;
+                    if (!marked && !(building && t[j].Gap.EndsWith('#')))
+                        break;
+                    apartment = t[j].Value;
+                    j -= marked ? 2 : 1;
+                    continue;
+                }
+
+                var m = MatchEndingAt(j, lower);
+                if (m.Keyword == Gazetteer.Keyword.Subdivision && Word(j - 1) != "non")
+                    subdivision = true;
+                else if (m.Keyword is Gazetteer.Keyword.Building or Gazetteer.Keyword.Apartment)
+                    building = true;
+                else
+                    break;
+                j -= m.Length;
+            }
+
+            // Right after the previous address, they may be about that one: "W5 P12 Wing 2, W6 Apt 3"
+            if (lower > 0 && j < lower)
+                return;
+            core.Start = j + 1;
+            core.Apartment ??= apartment;
+            if (subdivision)
+                core.Subdivision ??= true;
         }
 
         /// <summary>"Plot 40, Ward 5", "P50 W1", "Plot 30, 5th Ward".</summary>
@@ -220,6 +272,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
             if (Word(j) is "w" or "ward" && Number(j + 1) is int ward and >= 1 and <= MaxWard && IsMarkerGap(t[j + 1].Gap))
                 return (ward, j + 2);
             if (Number(j) is int ordinal and >= 1 and <= MaxWard && Word(j + 1) is { } suffix && Ordinals.Contains(suffix)
+                && (ordinal is < 11 or > 13 || suffix == "th") // "Wing11st Ward" is wing 1 and 1st, not 11th
                 && t[j + 1].Gap.Length == 0 && Word(j + 2) == "ward")
                 return (ordinal, j + 3);
             return (null, j);

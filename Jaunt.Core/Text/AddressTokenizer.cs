@@ -32,7 +32,9 @@ internal static class AddressTokenizer
     private const int MaxNumberDigits = 6;
     private const int MaxKanjiDigits = 3; // "二十三", the longest up to 30
     private const string KanjiDigits = "一二三四五六七八九";
-    private const string Subdivision = "subdivision";
+
+    /// <summary>Words ads run onto the end of a name: "Shiroganesubdivision", "TMSub".</summary>
+    private static readonly string[] RunOnWords = ["subdivision", "Sub"];
 
     /// <param name="words">CJK words to split runs on; null keeps each run whole.</param>
     public static List<Token> Tokenize(string text, IReadOnlySet<string>? words, int maxWordLength)
@@ -106,12 +108,11 @@ internal static class AddressTokenizer
                 continue;
             var part = run[start..k];
             start = k;
-            // "Shiroganesubdivision": ads run the game's word for it into the name before
-            if (part.Length > Subdivision.Length && part.EndsWith(Subdivision, StringComparison.Ordinal))
+            if (Array.Find(RunOnWords, w => part.Length > w.Length && part.EndsWith(w, StringComparison.Ordinal)) is { } runOn)
             {
-                var name = part[..^Subdivision.Length];
+                var name = part[..^runOn.Length];
                 Add(tokens, gap, TokenKind.Word, name.ToLowerInvariant(), name);
-                part = Subdivision;
+                part = runOn;
             }
 
             Add(tokens, gap, TokenKind.Word, part.ToLowerInvariant(), part);
