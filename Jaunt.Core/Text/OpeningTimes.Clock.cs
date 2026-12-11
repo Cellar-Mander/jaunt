@@ -86,9 +86,10 @@ public static partial class OpeningTimes
 
     /// <summary>
     /// Whether a time read at <paramref name="i"/> stands on its own rather than running on from what is
-    /// before it (<see cref="JoinedToPrevious"/>). Three kinds may run on: one after LT ("LT13:30"), one
-    /// with AM or PM after a word and a dot ("2NIGHT.10pm"), and a closing time with minutes or 時 after a
-    /// slash or a colon ("17-33/10時頃〆").
+    /// before it (<see cref="JoinedToPrevious"/>). Four kinds may run on: one after LT ("LT13:30"), one
+    /// with AM or PM after a word and a dot ("2NIGHT.10pm"), one with minutes after a label for opening
+    /// hours and a colon ("営業時間:0:00", but not "営業時間:24時間" or "所要時間:1:30", which are how long),
+    /// and a closing time with minutes or 時 after a slash or a colon ("17-33/10時頃〆").
     /// </summary>
     private static bool StartsTime(string text, List<Token> tokens, int i, Reading time)
     {
@@ -106,6 +107,8 @@ public static partial class OpeningTimes
             return true;
         if (IsSymbol(prev, '.'))
             return time.Clock.Meridiem is not null && beforePrev is { Kind: Kind.Word };
+        if (time.Clock.Minute is not null && (text.AsSpan(0, tokens[i].Start).EndsWith("営業時間:") || text.AsSpan(0, tokens[i].Start).EndsWith("活動時間:")))
+            return true;
         return (IsSymbol(prev, '/') || (IsSymbol(prev, ':') && beforePrev is not { Kind: Kind.Number }))
             && (time.Ji || time.Clock.Minute is not null) && EndSuffix(text, tokens, time);
     }
@@ -192,9 +195,9 @@ public static partial class OpeningTimes
 
     /// <summary>
     /// Reads H, H:MM, H.MM or HMM, then AM/PM and a zone, which may be joined ("10pm-1amEST", "6MST") or
-    /// spaced ("11 pm", "7 PM ST"), or 時. H.MM and H;MM need AM/PM or a zone after them. HMM needs AM or PM
-    /// joined to it, or either with a zone, so prices and IDs aren't times. H;MM and HMM also count as a
-    /// closing time ("17;30〆"), and HMM after LT.
+    /// spaced ("11 pm", "7 PM ST"), or 時 and its minutes ("23時半", "10時30分"). H.MM and H;MM need
+    /// AM/PM or a zone after them. HMM needs AM or PM joined to it, or either with a zone, so prices and
+    /// IDs aren't times. H;MM and HMM also count as a closing time ("17;30〆"), and HMM after LT.
     /// </summary>
     private static Reading? ReadClock(string text, List<Token> tokens, int i)
     {
@@ -228,9 +231,10 @@ public static partial class OpeningTimes
         {
             if (hour > 30 || minute is not null)
                 return null;
+            var (minutes, end) = MinutesAfterJi(tokens, next + 1);
             // Stryker disable once Boolean : 時 makes the ad Japanese text, read on the 24-hour clock whatever LeadingZero says
-            var clock = new Clock(hour, null, null, false);
-            return new Reading(clock, null, next + 1, Ji: true);
+            var clock = new Clock(hour, minutes, null, false);
+            return new Reading(clock, null, end, Ji: true);
         }
 
         char? meridiem = null;
@@ -308,6 +312,25 @@ public static partial class OpeningTimes
                 next = z + 1;
             }
         }
+    }
+
+    /// <summary>
+    /// The minutes joined to 時, as in 23時半 and 10時30分, or null, and the index after them. A number
+    /// needs 分: 22時23時 is two hours.
+    /// </summary>
+    private static (int? Minute, int Next) MinutesAfterJi(List<Token> tokens, int i)
+    {
+        if (At(tokens, i) is not { } t || !Adjacent(tokens[i - 1], t))
+            return (null, i);
+        if (t is { Kind: Kind.Cjk, Text: "半" })
+            return (30, i + 1);
+        if (t is { Kind: Kind.Number, Text.Length: <= 2 } && At(tokens, i + 1) is { Kind: Kind.Cjk, Text: "分" } unit && Adjacent(t, unit)
+            && int.Parse(t.Text, CultureInfo.InvariantCulture) is <= 59 and var minute)
+        {
+            return (minute, i + 2);
+        }
+
+        return (null, i);
     }
 
     /// <summary>A zone's name upper-cased, or null when the token isn't one.</summary>

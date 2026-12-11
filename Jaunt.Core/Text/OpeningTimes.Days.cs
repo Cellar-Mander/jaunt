@@ -172,6 +172,8 @@ public static partial class OpeningTimes
             }
         }
 
+        if (a.Text == "1" && second.Text == "2" && IsWord(after, "nite"))
+            return null; // "80s 1/2 NITE": half a night
         if (IsSymbol(sep, '.') && second.Text.Length != 2 && !trailingDot)
             return null;
         if (IsSymbol(sep, '.') && !trailingDot && after is { Kind: Kind.Word } && after.Value.Start - second.End <= 1

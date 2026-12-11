@@ -73,6 +73,17 @@ public class OpeningTimesDayTests
     public void Dates(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
+    [InlineData("THE VEIL 80s 1/2 NITE! 10p-12a EST DJ", "22:00-00:00 EST")] // half a night
+    [InlineData("Emo 1/2 Nite! 10p-12a", "22:00-00:00")]
+    [InlineData("12/5 Emo 1/2 nite 8pm", "2026-12-05 20:00-")] // the real date still counts
+    [InlineData("Party 1/2 8pm nite", "2027-01-02 20:00-")] // 2 January
+    [InlineData("Party 1/2, nite", "2027-01-02")]
+    [InlineData("1/12 nite 8pm", "2026-12-01 20:00-")]
+    [InlineData("11/2 nite 8pm", "2026-11-02 20:00-")]
+    [InlineData("1.2. nite 8pm", "2027-01-02 20:00-")]
+    public void HalfANightIsNoDate(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("FIRE ICE FESTIVAL! 4PMDec5-5PMDec7 AEDT", "2026-12-05 16:00- AEDT")] // the end, days later, is left out
     [InlineData("12AMDec 5–1AMDec7 EST", "2026-12-05 00:00- EST")]
     [InlineData("4pm Dec 5 - 5pm Dec 7", "2026-12-05 16:00-")]

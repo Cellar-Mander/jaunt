@@ -25,11 +25,13 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   `130aPST`), so prices and IDs aren't times; `Till 430 EST` isn't read. AM and PM may have points
   (`9 P.M.`), and a dot may join a word, time and zone (`2NIGHT.10pm.est`).
 - **Japanese forms**: LT before a time is local time, so no zone is stated, and the time may lack a
-  colon (`LT1430`). A time is a closing time before 〆, まで, 迄, 終了, 閉店 or "close", with 頃, ごろ,
-  くらい or ぐらい allowed between, or after 閉店 or 〆. A bare number before one isn't
+  colon (`LT1430`). 半 or a number with 分 joined to 時 gives the minutes (`23時半`, `10時30分`). A time
+  is a closing time before 〆, まで, 迄, 終了, 閉店 or "close", with 頃, ごろ, くらい or ぐらい allowed
+  between, or after 閉店 or 〆. A bare number before one isn't
   (`25-24 〆16時`, `ランク6まで`). A four-digit one needs 〆, 終了 or 閉店
-  (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). まで離席 is how long
-  the host is away, not a time.
+  (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). Any time with
+  minutes may follow 営業時間 or 活動時間 and a colon (`営業時間:0:00~3:00`). まで離席 is how long the
+  host is away, not a time.
 - **A date after each time** (`4PMDec5-5PMDec7 AEDT`): only the start is read, as an opening holds no
   closing date, so it counts as open from then while the ad is listed.
 - **Zones** as written: ST is server time (UTC). US and Australian names give the place, not the
@@ -43,7 +45,7 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   dates take whichever of month/day and day/month is nearer the day seen, month/day on a tie; a
   year is never written, so the nearest year is used. a/b right after a district's name, with only
   `-`, `|`, `.`, `,` or `:` between, is a ward and plot ("Mist 3/31", "Shiro-9/24"), not a date, when
-  a is 1–30 and b 1–60.
+  a is 1–30 and b 1–60. `1/2 NITE` is half a night, not a date.
 - **Resolving**: an undated start is today's in the ad's zone on the day the ad was first seen with
   its text, so "from 9pm" still listed after midnight is the opening under way, unless yesterday's
   overnight opening is still running. Likewise "tonight" with an end after midnight (before its
