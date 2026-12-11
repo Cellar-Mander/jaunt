@@ -257,7 +257,7 @@ public class OpeningTimesClockTests
     public void MinutesAfterJi(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
-    // revert-check: not revert-sensitive (near misses of the minutes above, which must stay unread)
+    // revert-check: not revert-sensitive (near misses of the minutes above: only the hour is read)
     [InlineData("空き 22時23時24時", "00:00- ; 22:00- ; 23:00-")] // three hours
     [InlineData("〆5時30位", "-05:00")] // no 分
     [InlineData("20時60分", "20:00-")]
@@ -269,6 +269,21 @@ public class OpeningTimesClockTests
     [InlineData("20時から半", "20:00-")]
     [InlineData("31時半〆", "")]
     public void NearMissesOfMinutesAfterJi(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("キャスト(男女不問)募集中!営業時間:0:00~3:00頃!", "00:00-03:00")] // joined to a label and colon
+    [InlineData("スタッフ&キャスト募集中!活動時間:23:00~3:00頃!", "23:00-03:00")]
+    [InlineData("営業時間:21:00", "21:00-")]
+    public void TimesAfterALabel(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    // revert-check: not revert-sensitive (near misses of the label above, which must stay unread)
+    [InlineData("営業時間:24時間")] // how long, not when
+    [InlineData("所要時間:1:30")]
+    [InlineData("営業時間:21")]
+    [InlineData("営業時間/21:00")]
+    [InlineData("営業時間は:21:00")]
+    public void NearMissesOfTimesAfterALabel(string text) => Assert.Equal("", P(text));
 
     [Theory]
     [InlineData("7-11 PM EST", "19:00-23:00 EST")] // only the end says PM

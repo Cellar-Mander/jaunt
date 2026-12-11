@@ -86,9 +86,10 @@ public static partial class OpeningTimes
 
     /// <summary>
     /// Whether a time read at <paramref name="i"/> stands on its own rather than running on from what is
-    /// before it (<see cref="JoinedToPrevious"/>). Three kinds may run on: one after LT ("LT13:30"), one
-    /// with AM or PM after a word and a dot ("2NIGHT.10pm"), and a closing time with minutes or 時 after a
-    /// slash or a colon ("17-33/10時頃〆").
+    /// before it (<see cref="JoinedToPrevious"/>). Four kinds may run on: one after LT ("LT13:30"), one
+    /// with AM or PM after a word and a dot ("2NIGHT.10pm"), one with minutes after a label for opening
+    /// hours and a colon ("営業時間:0:00", but not "営業時間:24時間" or "所要時間:1:30", which are how long),
+    /// and a closing time with minutes or 時 after a slash or a colon ("17-33/10時頃〆").
     /// </summary>
     private static bool StartsTime(string text, List<Token> tokens, int i, Reading time)
     {
@@ -106,6 +107,8 @@ public static partial class OpeningTimes
             return true;
         if (IsSymbol(prev, '.'))
             return time.Clock.Meridiem is not null && beforePrev is { Kind: Kind.Word };
+        if (time.Clock.Minute is not null && (text.AsSpan(0, tokens[i].Start).EndsWith("営業時間:") || text.AsSpan(0, tokens[i].Start).EndsWith("活動時間:")))
+            return true;
         return (IsSymbol(prev, '/') || (IsSymbol(prev, ':') && beforePrev is not { Kind: Kind.Number }))
             && (time.Ji || time.Clock.Minute is not null) && EndSuffix(text, tokens, time);
     }

@@ -29,8 +29,9 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   is a closing time before 〆, まで, 迄, 終了, 閉店 or "close", with 頃, ごろ, くらい or ぐらい allowed
   between, or after 閉店 or 〆. A bare number before one isn't
   (`25-24 〆16時`, `ランク6まで`). A four-digit one needs 〆, 終了 or 閉店
-  (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). まで離席 is how long
-  the host is away, not a time.
+  (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). Any time with
+  minutes may follow 営業時間 or 活動時間 and a colon (`営業時間:0:00~3:00`). まで離席 is how long the
+  host is away, not a time.
 - **A date after each time** (`4PMDec5-5PMDec7 AEDT`): only the start is read, as an opening holds no
   closing date, so it counts as open from then while the ad is listed.
 - **Zones** as written: ST is server time (UTC). US and Australian names give the place, not the
