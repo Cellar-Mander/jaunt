@@ -284,9 +284,8 @@ public class AddressParserTests
     [Theory]
     [InlineData("ー")] // at the start
     [InlineData("Mist 5ー")] // at the end
-    [InlineData("Mist 5 ー12")] // no digit before
-    [InlineData("Mist 5ーP12")] // no digit after
-    public void ALongVowelMarkIsADashOnlyBetweenDigits(string text)
+    [InlineData("Mist 5 ー12")] // nothing touching before
+    public void ALongVowelMarkIsADashOnlyInsideAnAddress(string text)
     {
         // revert-check: not revert-sensitive (kills surviving mutants: pins existing behaviour)
         Assert.Equal("-", P(text));
@@ -320,6 +319,250 @@ public class AddressParserTests
     [InlineData("Ifrit エンピ1-55(拡張街南東)", "Ifrit Empyreum 1.55 sub")]
     [InlineData("Ifrit エンピ1-55(拡張街南東", "Ifrit Empyreum 1.55")] // never closed
     public void JapaneseRoomsApartmentsAndSubdivisions(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("Shinryu ミスト9 トップマスト1-36 主不在", "Shinryu Mist 9._ apt36")] // wing 1, room 36; no 区 after the ward
+    [InlineData("Anima ラベ30リリーヒルズ2-1", "Anima LavenderBeds 30._ sub apt1")] // wing 2 is the subdivision's
+    [InlineData("マネキンで格安20万Gで無人販売中!AtomosMist30TheTopmast2-32 見学〇", "Atomos Mist 30._ sub apt32")]
+    [InlineData("shinryu ミスト15 TheTopmast59 / 和風と緑", "Shinryu Mist 15._ apt59")]
+    [InlineData("Pandemonium/Mist8/Topmast1-4 のんびり営業中", "Pandaemonium Mist 8._ apt4")]
+    [InlineData("hadesミスト4区TheTopmast1-43 ご自由に", "Hades Mist 4._ apt43")]
+    [InlineData("Gungnir Empyreum 24 Ingleside(アパルトメント) 1-34 主不在", "Gungnir Empyreum 24._ apt34")]
+    [InlineData("トンベリエンピレアム8イングルサイド(拡張街)12 ss撮影", "Tonberry Empyreum 8._ sub apt12")]
+    [InlineData("Gaia/Tiamat ミスト8-アパ表50", "Tiamat Mist 8._ main apt50")] // the side between アパ and its number
+    [InlineData("Fae/LB/W23/Lily Hills #80 SFW", "Faerie LavenderBeds 23._ apt80")]
+    [InlineData("Anima ミスト9 トップマスト90", "Anima Mist 9._ apt90")] // the highest
+    [InlineData("Anima ミスト9 トップマスト1", "Anima Mist 9._ apt1")] // and lowest
+    [InlineData("Anima ミスト9 トップマスト2-90", "Anima Mist 9._ sub apt90")]
+    [InlineData("Anima ミスト9 トップマスト59 18:00〆", "Anima Mist 9._ apt59")] // a time after it, not a range
+    [InlineData("Anima ミスト9 トップマスト59(月曜定休)", "Anima Mist 9._ apt59")] // a weekday, not a month
+    [InlineData("Anima ミスト9 トップマスト42誰でもおいで", "Anima Mist 9._ apt42")]
+    public void ABareNumberAfterAnApartmentBuildingIsARoom(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("トップマスト21時〆")] // a time
+    [InlineData("トップマスト 9pm")]
+    [InlineData("トップマスト10:30")]
+    [InlineData("トップマスト1-4am")]
+    [InlineData("トップマスト8-11")] // a range, as there is no wing 8
+    [InlineData("トップマスト24/7")]
+    [InlineData("トップマスト12月20日")] // a date
+    [InlineData("トップマスト20日")]
+    [InlineData("トップマスト30分")]
+    [InlineData("トップマスト5名募集")] // a count
+    [InlineData("トップマスト5人")]
+    [InlineData("トップマスト2階")]
+    [InlineData("トップマスト50万ギル")] // a price
+    [InlineData("トップマスト2億")]
+    [InlineData("トップマスト2件")]
+    [InlineData("トップマスト3つ")]
+    [InlineData("トップマスト3個")]
+    [InlineData("トップマスト3台")]
+    [InlineData("トップマスト3周")]
+    [InlineData("トップマスト3回")]
+    [InlineData("トップマスト50k")]
+    [InlineData("Topmast 50 mil giveaway")]
+    [InlineData("Topmast 50 m")]
+    [InlineData("Topmast 50 k")]
+    [InlineData("Topmast 5 min")]
+    [InlineData("Topmast 5 mins")]
+    [InlineData("トップマスト 5 名募集")]
+    [InlineData("トップマスト91")] // past the last room
+    [InlineData("トップマスト0")]
+    [InlineData("トップマスト1-91")]
+    [InlineData("トップマスト-59")]
+    [InlineData("トップマスト1・2・12・23号室")] // several rooms
+    public void ANumberAfterAnApartmentBuildingThatIsNoRoom(string text)
+    {
+        // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)
+        // A bare ward needs its apartment; a marked one is still an address, without one
+        Assert.Equal("-", P("Anima ミスト9 " + text));
+        Assert.Equal("Anima Mist 9._", P("Anima ミスト9区 " + text));
+    }
+
+    [Fact]
+    public void ABareNumberAfterABuildingIsNoRoomOfAHouseOrASecondApartment()
+    {
+        // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)
+        Assert.Equal("Anima Mist 9.12", P("Anima ミスト9-12 トップマスト前 トップマスト59"));
+        Assert.Equal("Anima Mist 9.12", P("Anima ミスト9-12 トップマスト 59"));
+        Assert.Equal("Anima Mist 9._ apt15", P("Anima ミスト9 アパ15 トップマスト 59"));
+    }
+
+    [Theory]
+    [InlineData("Valefor ラベ9区アパ1号棟41号室 主不在", "Valefor LavenderBeds 9._ apt41")] // wing 1, not apartment 1
+    [InlineData("Durandal ミスト6アパ1号棟013 冬コーデ", "Durandal Mist 6._ apt13")]
+    [InlineData("アレキ ゴブ5区ナナモ大風車2号棟4号室", "Alexander Goblet 5._ sub apt4")]
+    [InlineData("エンピレアム 第19区 イングルサイド 1号棟 20号室 マネキン", "Anima? Empyreum 19._ apt20")]
+    [InlineData("ミスト15/トップマスト1号棟/37号室/家主不在", "Anima? Mist 15._ apt37")]
+    [InlineData("Kujataミスト4区トップマスト1棟39号室", "Kujata Mist 4._ apt39")]
+    [InlineData("チョコボ エンピ 第13区イングルサイド1 18号室", "Chocobo Empyreum 13._ apt18")]
+    [InlineData("Anima ミスト9区 トップマスト2 18号室", "Anima Mist 9._ sub apt18")]
+    [InlineData("ラベ2区 リリ1号 62号室", "Anima? LavenderBeds 2._ apt62")]
+    [InlineData("Anima ミスト9区 トップマスト2号 62号室", "Anima Mist 9._ sub apt62")]
+    [InlineData("Anima ミスト9区 トップマスト2号室 3号室", "Anima Mist 9._ apt3")] // two rooms, not a wing
+    [InlineData("Ramuh*ラベ30区/リリー1/26号室*放置", "Ramuh LavenderBeds 30._ apt26")]
+    [InlineData("Anima ミスト9 トップマスト2 / 18号室", "Anima Mist 9._ sub apt18")]
+    [InlineData("Anima ミスト9 トップマスト2/18号室", "Anima Mist 9._ sub apt18")]
+    [InlineData("Anima ミスト9 トップマスト2 1号室", "Anima Mist 9._ sub apt1")]
+    [InlineData("ミスト9アパ1号棟013 拡張", "Anima? Mist 9._ sub apt13")] // reading goes on just after the room
+    [InlineData("ミスト9アパ1号棟24号室 qq rr Choco", "Chocobo Mist 9._ apt24")]
+    [InlineData("Anima ミスト9 トップマスト3 18号室", "Anima Mist 9._ apt18")]
+    [InlineData("Anima ミスト9区 アパ2号棟です", "Anima Mist 9._ sub")] // a wing with no room
+    [InlineData("Typhon ミスト28区アパート2-10", "Typhon Mist 28._ sub apt10")]
+    [InlineData("Anima ミスト9 アパ3-10", "Anima Mist 9._ apt10")] // there are only two wings
+    [InlineData("Anima ミスト9 アパ2 10", "Anima Mist 9._ apt2")]
+    public void WingsOfAnApartmentBuilding(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("バハミスト拡張4区トップマスト80号室 主不在", "Bahamut Mist 4._ sub apt80")]
+    [InlineData("Alexanderエンピレアム拡張街2区イングルサイド2号室", "Alexander Empyreum 2._ sub apt2")]
+    [InlineData("Belias ミスト[拡張街] 30区 アパ29号室", "Belias Mist 30._ sub apt29")]
+    [InlineData("アルテマ/ラベ/拡張 7区 38番地 個室5", "Ultima LavenderBeds 7.38 sub room5")]
+    [InlineData("Anima ゴブ表第5区アパ7", "Anima Goblet 5._ main apt7")]
+    [InlineData("エレatomosShiroganesubdivision21-39 フル禁断対応可", "Atomos Shirogane 21.39 sub")] // run into the district
+    [InlineData("Lavender Beds / LilyHillssubdivision Ward 2 Room 48", "Anima? LavenderBeds 2._ apt48")]
+    [InlineData("Valefor ミスト24区 拡張区トップマスト33 主放置多め", "Valefor Mist 24._ sub apt33")]
+    [InlineData("fenrirラべ17拡アパ14", "Fenrir LavenderBeds 17._ sub apt14")]
+    public void SubdivisionBesideTheWard(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("Valeforサーバー シロガネ一区21番地 21時まで開店中", "Valefor Shirogane 1.21")]
+    [InlineData("Ultimaエンピ第四区イングル10号室", "Ultima Empyreum 4._ apt10")]
+    [InlineData("ゴブレットビュート二区6番地", "Anima? Goblet 2.6")]
+    [InlineData("ミスト九区6番地", "Anima? Mist 9.6")]
+    [InlineData("ミスト十区6番地", "Anima? Mist 10.6")]
+    [InlineData("ミスト十五区6番地", "Anima? Mist 15.6")]
+    [InlineData("ミスト二十三区6番地", "Anima? Mist 23.6")]
+    [InlineData("ミスト三十区6番地", "Anima? Mist 30.6")]
+    [InlineData("ミスト三十一区6番地", "-")] // no such ward
+    [InlineData("ミスト二三区6番地", "-")] // digits, not a number as it's said
+    [InlineData("ミスト二十三四区6番地", "-")] // too long
+    [InlineData("ミスト二階5区6番地", "-")] // only before 区
+    [InlineData("ミスト一6番地", "-")]
+    [InlineData("ミスト区6番地", "-")]
+    public void KanjiWards(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("Carbuncle シロガネ26の30。普通の西洋風街並み", "Carbuncle Shirogane 26.30")]
+    [InlineData("ラムウ ラベ 27の39", "Ramuh LavenderBeds 27.39")]
+    [InlineData("Anima ラベ 27のP39", "-")] // の only between digits
+    [InlineData("ハデス、シロガネ16ー13の2階〆未定", "Anima? Shirogane 16.13")] // the plot's second floor
+    [InlineData("ラムウミスト22ーアパ1ー24にて", "Ramuh Mist 22._ apt24")] // a dash before アパ
+    [InlineData("ベリアスミストー10拡張街トップマスト24", "Belias Mist 10._ sub apt24")] // and before the ward
+    [InlineData("Mist 5ーP12", "Anima? Mist 5.12")]
+    [InlineData("Belias ラベーー10-58", "-")] // one, not two
+    [InlineData("Meteor Uni ゴブ 21_8 主不在", "Unicorn Goblet 21.8")]
+    public void JoinersJapaneseAdsWriteBetweenNumbers(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("Mana Ixion鯖ラベ7-55 LT 16:00まで", "Ixion LavenderBeds 7.55")] // the zone is the next time's
+    [InlineData("シロガネ17-43 LT1300閉店", "Anima? Shirogane 17.43")]
+    [InlineData("シロガネ17-43 LT 閉店", "-")]
+    [InlineData("シロガネ17-24 LT 16:00", "-")] // 24 can be an hour
+    [InlineData("シロガネ17-25 LT 16:00", "Anima? Shirogane 17.25")]
+    [InlineData("シロガネ9-30pm 16:00", "-")] // am and pm belong to the number before
+    [InlineData("シロガネ9-30am 16:00", "-")]
+    [InlineData("シロガネ9-30p 16:00", "-")]
+    public void ATimeZoneAfterAPlotCanStartTheNextTime(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("ラベ", District.LavenderBeds)]
+    [InlineData("ラべ", District.LavenderBeds)] // a hiragana べ, drawn like the katakana one
+    [InlineData("らべ", District.LavenderBeds)]
+    [InlineData("ラベンダー", District.LavenderBeds)]
+    [InlineData("ラベンダ", District.LavenderBeds)]
+    [InlineData("ラヘ", District.LavenderBeds)]
+    [InlineData("ラへ", District.LavenderBeds)] // a hiragana へ
+    [InlineData("Lavenderbed", District.LavenderBeds)]
+    [InlineData("ゴブレ", District.Goblet)]
+    [InlineData("ごぶ", District.Goblet)]
+    [InlineData("エンピリアル", District.Empyreum)]
+    [InlineData("ミス卜", District.Mist)] // the kanji 卜 for ト
+    public void DistrictsAsJapaneseAdsSpellThem(string written, District district)
+    {
+        Assert.Equal($"Anima {district} 22.10", P($"Anima {written}22区10番", "Titan"));
+        Assert.Equal($"Anima {district} 22.10", P($"Anima{written}22-10", "Titan"));
+    }
+
+    [Theory]
+    [InlineData("ガル", "Garuda")]
+    [InlineData("テュポ", "Typhon")]
+    [InlineData("アルティマ", "Ultima")]
+    [InlineData("あるてま", "Ultima")]
+    [InlineData("デュラ", "Durandal")]
+    [InlineData("イフ", "Ifrit")]
+    [InlineData("ぱんでも", "Pandaemonium")]
+    [InlineData("神龍", "Shinryu")]
+    [InlineData("シンリュウ", "Shinryu")]
+    [InlineData("ヴぁる", "Valefor")]
+    public void WorldsAsJapaneseAdsSpellThem(string written, string world)
+    {
+        Assert.Equal($"{world} LavenderBeds 13.21", P($"{written}鯖ラベ13-21", "Anima"));
+        Assert.Equal($"{world} LavenderBeds 13.21", P($"{written}ラベ13-21", "Anima"));
+        Assert.Equal("Anima? LavenderBeds 13.21", P($"{written} 雑談 放置 ラベ13-21", "Anima")); // not a full name, so only beside an address
+    }
+
+    [Fact]
+    public void AHiraganaLookAlikeInAWorldNameIsReadAsItsKatakana() =>
+        Assert.Equal("Belias Goblet 22.31", P("メテオ べリアス ゴブ 22ー31", "Anima"));
+
+    [Theory]
+    [InlineData("トップマスト")]
+    [InlineData("The Topmast")]
+    [InlineData("ナナモ大風車")]
+    [InlineData("ナナモ")]
+    [InlineData("リリーヒルズ")]
+    [InlineData("リリー")]
+    [InlineData("リリヒル")]
+    [InlineData("リリ")]
+    [InlineData("イングルサイド")]
+    [InlineData("イングル")]
+    [InlineData("アパート")]
+    [InlineData("アパルト")]
+    public void ApartmentBuildingsAsJapaneseAdsSpellThem(string building) =>
+        Assert.Equal("Anima Mist 9._ sub apt15", P($"Anima ミスト9{building}2-15号室"));
+
+    [Theory]
+    [InlineData("Anima ミスト9区アパ12(拡散希望)", "Anima Mist 9._ apt12")] // "please share", not the subdivision
+    [InlineData("Anima ミスト9区アパ12 拡散希望", "Anima Mist 9._ apt12")]
+    [InlineData("Anima ミスト9区 拡 アパ12", "Anima Mist 9._")] // 拡 must touch its アパ
+    [InlineData("手数料ゼロ! ラベ5-12", "Anima? LavenderBeds 5.12")] // "no fee", not Zeromus
+    [InlineData("ゼロ鯖 ラベ5-12", "Zeromus LavenderBeds 5.12")]
+    [InlineData("ロスガル ラベ5-12", "Anima? LavenderBeds 5.12")] // a race, not Garuda
+    [InlineData("スローライフ ラベ5-12", "Anima? LavenderBeds 5.12")] // "slow life", not Ifrit
+    [InlineData("ァイフ ラベ5-12", "Anima? LavenderBeds 5.12")] // the first and last katakana
+    [InlineData("ヺイフ ラベ5-12", "Anima? LavenderBeds 5.12")]
+    [InlineData("メイドのイフ ラベ5-12", "Ifrit LavenderBeds 5.12")] // other kana don't run on into a name
+    [InlineData("鯖イフ ラベ5-12", "Ifrit LavenderBeds 5.12")]
+    [InlineData("誰でもおいでーガル ミスト1区", "Garuda Mist 1._")]
+    [InlineData("ライフ/イフ ラベ5-12", "Ifrit LavenderBeds 5.12")]
+    [InlineData("メテユニ シロガネ24ー41", "Unicorn Shirogane 24.41")] // after a short form of Meteor
+    public void WordsThatOnlyContainAName(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("アイテムのラベル 5-12")] // only contains a district's letters
+    [InlineData("ラベンダー色 5-12")]
+    [InlineData("ゴブリン22-23")]
+    [InlineData("ゴブスキン 12-9")]
+    [InlineData("装備くらべ5-12")]
+    [InlineData("ぁらべ5-12")] // the first and last hiragana
+    [InlineData("ゖらべ5-12")]
+    [InlineData("白銀 22-24")] // the raid tier, as well as another way to write Shirogane
+    [InlineData("ラべ5-12時")] // a time
+    [InlineData("ラベンダー 12-20時")]
+    [InlineData("ミスト12月20日")] // a date
+    [InlineData("ミスト 8:30-11:00")]
+    [InlineData("ラベンダ 5-120万ギル")] // a price
+    [InlineData("ミスト 100万 20セット")]
+    [InlineData("ミストL5/35 or M6/36")] // a house for sale or wanted, by size: not a venue
+    [InlineData("ゴブL13/43")]
+    [InlineData("ミスト32L付き")]
+    public void JapaneseTextThatIsNoAddress(string text)
+    {
+        // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)
+        Assert.Equal("-", P(text, "Anima"));
+    }
 
     [Theory]
     [InlineData("Shirogane w1p21 room 3", "Lich? Shirogane 1.21 room3")]

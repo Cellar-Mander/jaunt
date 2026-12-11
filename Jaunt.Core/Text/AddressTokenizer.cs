@@ -24,15 +24,20 @@ internal readonly record struct Token(TokenKind Kind, string Text, string Raw, s
 /// Splits normalised ad text into tokens. Latin runs split where a lower-case letter meets an
 /// upper-case one ("HypMist" → hyp, mist) and where letters meet digits ("W30" → w, 30). Runs of other
 /// scripts have no spaces, so they are split greedily on the gazetteer's words, longest first, and
-/// otherwise one character at a time.
+/// otherwise one character at a time. Characters drawn like a katakana one are read as it ("ラべ" with
+/// a hiragana べ → ラベ), and a kanji number before 区 as a number ("一区" → 1, 区).
 /// </summary>
 internal static class AddressTokenizer
 {
     private const int MaxNumberDigits = 6;
+    private const int MaxKanjiDigits = 3; // "二十三", the longest up to 30
+    private const string KanjiDigits = "一二三四五六七八九";
+    private const string Subdivision = "subdivision";
 
     /// <param name="words">CJK words to split runs on; null keeps each run whole.</param>
     public static List<Token> Tokenize(string text, IReadOnlySet<string>? words, int maxWordLength)
     {
+        text = FoldLookAlikes(text);
         var tokens = new List<Token>();
         var gap = new StringBuilder();
         var lookup = (words as HashSet<string>)?.GetAlternateLookup<ReadOnlySpan<char>>();
@@ -55,16 +60,16 @@ internal static class AddressTokenizer
                 var value = digits.Length <= MaxNumberDigits ? int.Parse(digits, CultureInfo.InvariantCulture) : -1;
                 Add(tokens, gap, TokenKind.Number, digits, digits, value);
             }
-            else if (c == 'ー' && i > 0 && char.IsAsciiDigit(text[i - 1]) && i + 1 < text.Length && char.IsAsciiDigit(text[i + 1]))
+            else if (c is 'ー' or 'の' && DigitAt(text, i - 1) && DigitAt(text, i + 1))
             {
-                gap.Append('-'); // a long-vowel mark between digits is a dash: "10ー58"
+                gap.Append('-'); // a long-vowel mark between digits is a dash, and so is の: "10ー58", "26の30"
                 i++;
             }
             else if (char.IsLetter(c))
             {
                 while (i < text.Length && char.IsLetter(text[i]) && !IsLatinLetter(text[i]))
                     i++;
-                AddRun(tokens, gap, text.AsSpan(start, i - start), lookup, maxWordLength);
+                AddRun(tokens, gap, text.AsSpan(start, i - start), DigitAt(text, start - 1), DigitAt(text, i), lookup, maxWordLength);
             }
             else
             {
@@ -77,6 +82,12 @@ internal static class AddressTokenizer
         Add(tokens, gap, TokenKind.End, none, none);
         return tokens;
     }
+
+    /// <summary>Reads characters typed for the katakana they are drawn like: hiragana へ, べ, ぺ and the kanji 卜.</summary>
+    private static string FoldLookAlikes(string text) =>
+        text.Replace('へ', 'ヘ').Replace('べ', 'ベ').Replace('ぺ', 'ペ').Replace('卜', 'ト');
+
+    private static bool DigitAt(string text, int i) => i >= 0 && i < text.Length && char.IsAsciiDigit(text[i]);
 
     private static bool IsLatinLetter(char c) => c < 0x250 && char.IsLetter(c);
 
@@ -94,13 +105,21 @@ internal static class AddressTokenizer
             if (k < run.Length && !(char.IsLower(run[k - 1]) && char.IsUpper(run[k])))
                 continue;
             var part = run[start..k];
-            Add(tokens, gap, TokenKind.Word, part.ToLowerInvariant(), part);
             start = k;
+            // "Shiroganesubdivision": ads run the game's word for it into the name before
+            if (part.Length > Subdivision.Length && part.EndsWith(Subdivision, StringComparison.Ordinal))
+            {
+                var name = part[..^Subdivision.Length];
+                Add(tokens, gap, TokenKind.Word, name.ToLowerInvariant(), name);
+                part = Subdivision;
+            }
+
+            Add(tokens, gap, TokenKind.Word, part.ToLowerInvariant(), part);
         }
     }
 
     private static void AddRun(
-        List<Token> tokens, StringBuilder gap, ReadOnlySpan<char> run,
+        List<Token> tokens, StringBuilder gap, ReadOnlySpan<char> run, bool afterDigit, bool beforeDigit,
         HashSet<string>.AlternateLookup<ReadOnlySpan<char>>? words, int maxWordLength)
     {
         if (words is not { } lookup)
@@ -113,6 +132,22 @@ internal static class AddressTokenizer
         var pos = 0;
         while (pos < run.Length)
         {
+            // A long-vowel mark no name uses, touching a number, is a dash: "ミストー10", "22ーアパ"
+            if (run[pos] == 'ー' && (pos == 0 ? afterDigit : pos == run.Length - 1 && beforeDigit))
+            {
+                gap.Append('-');
+                pos++;
+                continue;
+            }
+
+            if (KanjiWard(run[pos..]) is ( > 0 and var digits, var value))
+            {
+                var number = run.Slice(pos, digits).ToString();
+                Add(tokens, gap, TokenKind.Number, number, number, value);
+                pos += digits;
+                continue;
+            }
+
             var length = 1; // an unknown character is a token of its own
             // Stryker disable once Equality : a one-character word is length 1, the default, so trying it changes nothing
             for (var l = Math.Min(maxWordLength, run.Length - pos); l > 1; l--)
@@ -128,5 +163,25 @@ internal static class AddressTokenizer
             Add(tokens, gap, TokenKind.Cjk, word, word);
             pos += length;
         }
+    }
+
+    /// <summary>The kanji number <paramref name="run"/> starts with when 区 follows it, and its length; 0 long when there is none.</summary>
+    private static (int Length, int Value) KanjiWard(ReadOnlySpan<char> run)
+    {
+        var value = 0;
+        for (var k = 0; k < run.Length && k <= MaxKanjiDigits; k++)
+        {
+            if (run[k] == '区')
+                return (k, value);
+            var digit = KanjiDigits.IndexOf(run[k]) + 1;
+            if (run[k] == '十')
+                value = Math.Max(value, 1) * 10;
+            else if (digit > 0 && value % 10 == 0)
+                value += digit;
+            else
+                break;
+        }
+
+        return default;
     }
 }
