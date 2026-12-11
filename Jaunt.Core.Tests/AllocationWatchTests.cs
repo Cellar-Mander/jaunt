@@ -11,7 +11,7 @@ public class AllocationWatchTests
 {
     private const int Tries = 100;
 
-    private static object? kept;
+    private static object? Kept;
 
     [Fact]
     public void AFrameThatAllocatesNothingReadsZero()
@@ -24,7 +24,7 @@ public class AllocationWatchTests
     public void AFrameThatAllocatesReadsItsBytes()
     {
         var watch = new AllocationWatch();
-        Assert.True(Measured(watch, () => kept = new byte[100]) >= 100);
+        Assert.True(Measured(watch, () => Kept = new byte[100]) >= 100);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public class AllocationWatchTests
         var watch = new AllocationWatch();
         Draw(watch, () =>
         {
-            kept = new byte[100];
+            Kept = new byte[100];
             AllocationWatch.Filled();
         });
         Assert.Null(watch.Last);
