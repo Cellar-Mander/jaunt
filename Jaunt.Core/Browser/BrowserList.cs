@@ -349,8 +349,12 @@ public sealed class BrowserList
         var adRegion = AdRegion(travel);
         QuietFor(configuration.RefreshCooldownMinutes);
         var rows = new List<(BrowserRow Row, AddressKey? Address)>();
+        var replaced = PartyFinderAds.Replaced(cache.Listings);
         foreach (var listing in cache.Listings)
         {
+            if (replaced.Contains(listing))
+                continue;
+
             // A venue's world is checked once it is shown, as that corrects misspellings. Hidden
             // listings and places are merged too, so hiding a venue also hides the ads listed as it
             if (listing.Source != ListingSource.FfxivVenues && !travel.Includes(listing))

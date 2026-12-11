@@ -87,4 +87,63 @@ public class PartyFinderAdsTests
     [Fact]
     public void AnAdWithABadIdIsSkippedForOneWithAGoodOne() =>
         Assert.Equal(7UL, Openable("Chaos", Ad(ListingSource.Xivpf, "x", 1), Ad(ListingSource.InGamePartyFinder, "7", 50)));
+
+    private static CachedListing Posted(ListingSource source, string id, double firstSeenMinutesAgo, string? poster = "P") =>
+        new() { Source = source, Id = id, LastSeen = Now, FirstSeen = Now.AddMinutes(-firstSeenMinutesAgo), Poster = poster };
+
+    [Fact]
+    public void APostersNewerAdReplacesTheirOlderOnes()
+    {
+        var older = Posted(ListingSource.Xivpf, "1", 90);
+        var old = Posted(ListingSource.InGamePartyFinder, "2", 60);
+        var newer = Posted(ListingSource.Xivpf, "3", 20);
+
+        Assert.Equal([older, old], PartyFinderAds.Replaced([older, newer, old]).OrderBy(l => l.Id));
+    }
+
+    [Fact]
+    public void TheGameAndXivpfCopiesOfOneAdDontReplaceEachOther()
+    {
+        var xivpf = Posted(ListingSource.Xivpf, "3", 20);
+        var inGame = Posted(ListingSource.InGamePartyFinder, "3", 10);
+        var old = Posted(ListingSource.Xivpf, "1", 90);
+
+        Assert.Equal([old], PartyFinderAds.Replaced([xivpf, inGame, old]));
+    }
+
+    [Fact]
+    public void AdsReplaceOnlyTheirOwnPostersAds()
+    {
+        var mine = Posted(ListingSource.Xivpf, "1", 90, "P");
+        var theirs = Posted(ListingSource.Xivpf, "2", 20, "Q");
+        var unknown = Posted(ListingSource.Xivpf, "3", 10, null);
+
+        Assert.Empty(PartyFinderAds.Replaced([mine, theirs, unknown]));
+    }
+
+    [Fact]
+    public void AnAdWithoutAFirstSightingIsLeftAlone()
+    {
+        var old = Posted(ListingSource.Xivpf, "1", 90);
+        old.FirstSeen = null;
+        var newer = Posted(ListingSource.Xivpf, "2", 20);
+
+        Assert.Empty(PartyFinderAds.Replaced([old, newer]));
+    }
+
+    [Fact]
+    public void AdsFirstSeenAtOnceReplaceNeither() =>
+        Assert.Empty(PartyFinderAds.Replaced([Posted(ListingSource.Xivpf, "1", 20), Posted(ListingSource.Xivpf, "2", 20)]));
+
+    [Theory]
+    [InlineData(ListingSource.Shout)]
+    [InlineData(ListingSource.FfxivVenues)]
+    public void OnlyPartyFinderAdsReplaceOrAreReplaced(ListingSource other)
+    {
+        var ad = Posted(ListingSource.Xivpf, "1", 60);
+        var newer = Posted(other, "2", 10);
+        var older = Posted(other, "3", 90);
+
+        Assert.Empty(PartyFinderAds.Replaced([ad, newer, older]));
+    }
 }

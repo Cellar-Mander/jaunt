@@ -50,6 +50,38 @@ public static class PartyFinderAds
         return elsewhere ? null : bestId;
     }
 
+    /// <summary>
+    /// The Party Finder ads, from the game or xivpf, that a newer ad from the same poster has replaced: a
+    /// character recruits one party at a time, so their ad first seen latest (<see cref="CachedListing.FirstSeen"/>)
+    /// is the one up, and an older ad still counting as listed is a re-post's leftover with stale times or text.
+    /// The game's and xivpf's copies of one ad share its ID, so neither replaces the other. Ads without a
+    /// poster are never replaced; ads first seen at the same moment replace neither.
+    /// </summary>
+    public static HashSet<CachedListing> Replaced(IEnumerable<CachedListing> listings)
+    {
+        var ads = new List<(CachedListing Ad, string Poster, DateTimeOffset At)>();
+        var newest = new Dictionary<string, (string Id, DateTimeOffset At)>(StringComparer.Ordinal);
+        foreach (var listing in listings)
+        {
+            if (listing.Source is not (ListingSource.InGamePartyFinder or ListingSource.Xivpf)
+                || listing.Poster is not { } poster || listing.FirstSeen is not { } at)
+                continue;
+            ads.Add((listing, poster, at));
+            if (!newest.TryGetValue(poster, out var best) || at > best.At)
+                newest[poster] = (listing.Id, at);
+        }
+
+        var replaced = new HashSet<CachedListing>(ReferenceEqualityComparer.Instance);
+        foreach (var (ad, poster, at) in ads)
+        {
+            var best = newest[poster];
+            if (at < best.At && !string.Equals(ad.Id, best.Id, StringComparison.Ordinal))
+                replaced.Add(ad);
+        }
+
+        return replaced;
+    }
+
     /// <summary>A Party Finder ad's listing ID; null for other sources, or an ID that isn't a number. One cached before <see cref="KeyOf"/> has no region.</summary>
     private static ulong? IdOf(CachedListing listing)
     {
