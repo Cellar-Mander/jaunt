@@ -55,6 +55,13 @@ public static partial class OpeningTimes
                     j++;
                 if (At(tokens, j) is { Kind: Kind.Word, Text: "LT" })
                     j++; // LT12:30~LT13:30
+                if (DatedEnd(text, tokens, used, j, first, seen) is { } datedEnd)
+                {
+                    spans.Add(new Span(first.Clock, null, first.Zone ?? datedEnd.Zone, i, datedEnd.Last));
+                    i = datedEnd.Last + 1;
+                    continue;
+                }
+
                 var second = At(tokens, j) is { Kind: Kind.Number } && !used[j] ? ReadClock(text, tokens, j) : null;
                 if (second is { } end && (first.Qualified || end.Qualified))
                 {
@@ -132,9 +139,31 @@ public static partial class OpeningTimes
         return new Span(first.Clock, null, first.Zone ?? second.Zone ?? zone, i, zone is null ? to.Next - 1 : to.Next, from.Date);
     }
 
-    /// <summary>A dash, en or em dash, tilde, "to", "till", "til" or "until" between two times.</summary>
+    /// <summary>
+    /// The end of a range at <paramref name="j"/> with a date before its time ("12月5日14時〜12月7日15時 JST"),
+    /// as the zone after it and the index of its last token, or null. Like <see cref="DatedRange"/>, only the
+    /// start is read; it takes the date before it.
+    /// </summary>
+    private static (string? Zone, int Last)? DatedEnd(string text, List<Token> tokens, bool[] used, int j, Reading first, DateOnly seen)
+    {
+        if (At(tokens, j) is not { Kind: Kind.Number } || used[j] || DateAt(tokens, j, seen) is not { } to
+            || At(tokens, to.Next) is not { Kind: Kind.Number } || ReadClock(text, tokens, to.Next) is not { } end
+            || !(first.Qualified || end.Qualified))
+        {
+            return null;
+        }
+
+        if (end.Zone is not null)
+            return (end.Zone, end.Next - 1);
+        // 15時 JST: 時 reads no zone. Spaced at most once and standing alone, so PT募集 (party wanted) is no zone.
+        var zone = At(tokens, end.Next) is { } z && z.Start - tokens[end.Next - 1].End <= 1
+            && !(At(tokens, end.Next + 1) is { Kind: not Kind.Symbol } run && Adjacent(z, run)) ? ZoneOf(z) : null;
+        return (zone, zone is null ? end.Next - 1 : end.Next);
+    }
+
+    /// <summary>A dash, en or em dash, tilde or wave dash (〜), "to", "till", "til" or "until" between two times.</summary>
     private static bool IsRangeSeparator(Token? t) =>
-        t is { Kind: Kind.Symbol, Text: "-" or "–" or "—" or "~" }
+        t is { Kind: Kind.Symbol, Text: "-" or "–" or "—" or "~" or "〜" }
         || (t is { Kind: Kind.Word } && t.Value.Text.ToLowerInvariant() is "to" or "till" or "til" or "until");
 
     /// <summary>"until 11pm", "till", "--2am", "~17:00", "〆14:00", "閉店19時", "閉店LT1200".</summary>
@@ -229,8 +258,8 @@ public static partial class OpeningTimes
         var after = At(tokens, next);
         if (after is { Kind: Kind.Cjk, Text: "時" } && Adjacent(tokens[next - 1], after.Value))
         {
-            if (hour > 30 || minute is not null)
-                return null;
+            if (hour > 30 || minute is not null || At(tokens, next + 1) is { Kind: Kind.Cjk, Text: "間" } hours && Adjacent(after.Value, hours))
+                return null; // 2時間 is two hours, how long
             var (minutes, end) = MinutesAfterJi(tokens, next + 1);
             // Stryker disable once Boolean : 時 makes the ad Japanese text, read on the 24-hour clock whatever LeadingZero says
             var clock = new Clock(hour, minutes, null, false);

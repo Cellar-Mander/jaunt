@@ -206,6 +206,38 @@ public class OpeningTimesDayTests
     }
 
     [Theory]
+    [InlineData("氷と炎の祭り 12月5日14時〜12月7日15時 JST Make-A-Wish", "2026-12-05 14:00- JST")] // only the start of a range across days
+    [InlineData("12月5日14:00〜12月7日15:00 JST", "2026-12-05 14:00- JST")]
+    [InlineData("12/5 14:00~12/7 15:00", "2026-12-05 14:00-")]
+    [InlineData("12月5日14時〜12月7日15時 PT募集", "2026-12-05 14:00-")] // PT run into 募集 is a party, not a zone
+    [InlineData("12月5日14時〜12月7日15時  JST", "2026-12-05 14:00-")]
+    [InlineData("12月5日14時〜12月7日15時 JST!", "2026-12-05 14:00- JST")] // a mark after the zone is fine // a zone two spaces on isn't the time's
+    [InlineData("9pm-24/7 10pm", "21:00- ; 22:00- ; always")] // 24/7 is no date at the end of a range
+    [InlineData("Start from 12 Dec, 6am to 14 Dec 8am", "2026-12-12 06:00-")]
+    [InlineData("12月5日14〜12月7日15", "2026-12-05")] // neither side is a time
+    [InlineData("12月5日14時〜12月7日15", "2026-12-05 14:00-")] // only the start is a time, and 12 isn't the end
+    [InlineData("12月5日14時〜12月7日15時 20時", "2026-12-05 14:00- ; 2026-12-07 20:00-")] // reading goes on after the end
+    [InlineData("12/5 2pm~12/7 3pm EST 9pm", "2026-12-05 14:00- EST ; 2026-12-07 21:00-")]
+    [InlineData("12月5日14時〜12月7日15時 JST open", "2026-12-05 14:00- JST")] // the zone ends the range, so open after it says when
+    [InlineData("RP対話店Bar【Petit Ecrin】12月11日枠 ご予約開始しています!", "2026-12-11")]
+    [InlineData("クリスマスマーケット!!12月19日21時~出店希望", "2026-12-19 21:00-")]
+    [InlineData("12月5日15時から16時まで", "2026-12-05 -16:00 ; 2026-12-05 15:00-")]
+    [InlineData("詳細はX 12月5日(土) クリスマスSS撮影会を開催!!", "2026-12-05")]
+    [InlineData("《12月31日まで見学できます!》", "")] // until then
+    [InlineData("12月31日迄", "")]
+    [InlineData("12月31日また", "2026-12-31")]
+    [InlineData("1月5日", "2027-01-05")]
+    [InlineData("12年5日", "")]
+    [InlineData("99999999999月5日", "")] // past an int
+    [InlineData("12月", "")]
+    [InlineData("12月 5日", "")]
+    [InlineData("123月5日", "")]
+    [InlineData("12月123日", "")]
+    [InlineData("13月5日", "")]
+    [InlineData("2月30日", "")]
+    public void JapaneseDates(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("24/7", "always")]
     [InlineData("open 24/7", "always")]
     [InlineData("Always Open", "always")]

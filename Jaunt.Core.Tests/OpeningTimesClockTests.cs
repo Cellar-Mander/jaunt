@@ -271,6 +271,30 @@ public class OpeningTimesClockTests
     public void NearMissesOfMinutesAfterJi(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
+    [InlineData("シロガネ28-43 24時間営業!あと9時間。。。!まったり頑張ってます!", "always")] // open 24 hours, and how long is left
+    [InlineData("マネキン販売*24時間営業!!いつでも遊びに来て下さい", "always")]
+    [InlineData("1F_ふらいの仕立て屋。24時間営業中!", "always ; now")]
+    [InlineData("24時間営業終わって、くたくただけどお店開けますー!!! 〆7時予定", "-07:00")] // the 24 hours are over
+    [InlineData("謝礼200万ギル!約2時間くらい!", "")] // how long
+    [InlineData("無料鑑定中です!30分~1時間程度", "")]
+    [InlineData("サベネアの種が24時間メンテで水やれなかったら", "")]
+    [InlineData("『24時間居酒屋メテオール』ご新規様募集中", "")]
+    [InlineData("lavenderbed 4-5地下》 10時まで。(現在8時間経過)", "-10:00")] // a real time next to how long
+    [InlineData("2時間 22時", "22:00-")]
+    [InlineData("124時間営業", "")]
+    [InlineData("24時 間", "00:00-")] // 間 apart from 時
+    public void HoursAreHowLong(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("週3回21〜23時、IL770〜、未経験歓迎!", "21:00-23:00")] // a wave dash joins a range
+    [InlineData("初見から 月木金21時半〜23時半 ライト勢", "21:30-23:30")]
+    [InlineData("13面ルーレット! (50〜500万bet)", "")]
+    [InlineData("メンバー募集!10〜12月開始の完全新規さん限定", "")]
+    [InlineData("本日 22:00〜 有料対話店&Bar", "today 22:00-")]
+    [InlineData("〜23時", "23:00-")] // 〜 before a time alone isn't a closing time, as ~ is: 10〜12月 is months
+    public void WaveDash(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("キャスト(男女不問)募集中!営業時間:0:00~3:00頃!", "00:00-03:00")] // joined to a label and colon
     [InlineData("スタッフ&キャスト募集中!活動時間:23:00~3:00頃!", "23:00-03:00")]
     [InlineData("営業時間:21:00", "21:00-")]
