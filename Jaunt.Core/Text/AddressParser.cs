@@ -467,7 +467,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 return; // "Ward 2" alone is not an address
             if (district is null && core.Plot is null && found.Count > 0 && found[^1] is var last
                 && (world is null || world.Name == last.World) && (core.Subdivision is null || core.Subdivision == last.Subdivision)
-                && (last.Ward, last.Plot, last.Apartment) == (core.Ward, core.Plot, core.Apartment))
+                && (last.Ward, last.Apartment) == (core.Ward, core.Apartment))
                 return; // the apartment before again, without its district: "Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59"
 
             var source = WorldSource.Text;

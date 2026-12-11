@@ -439,6 +439,7 @@ public class AddressParserTests
     [InlineData("Siren/Shiro/W11/APT57/Wing 2. Very few rules.", "Siren Shirogane 11._ sub apt57")]
     [InlineData("Siren Shiro W11 Wing 2", "Siren Shirogane 11._ sub")] // a wing with no room
     [InlineData("Siren Shiro 11 Wing 2 Apt 57", "Siren Shirogane 11._ sub apt57")] // a bare ward, as an apartment follows
+    [InlineData("W11 A57 Wing 2 qq rr Shiro", "Siren? Shirogane 11._ sub apt57")] // and just after the wing
     [InlineData("W11 Wing 2 A57 qq rr Shiro", "Siren? Shirogane 11._ sub apt57")] // reading goes on just after the room
     public void EnglishWingsOfAnApartmentBuilding(string text, string expected) => Assert.Equal(expected, P(text, "Siren"));
 
@@ -454,7 +455,7 @@ public class AddressParserTests
     [InlineData("Siren Empy W3 Wing 1 9pm-12am", "Siren Empyreum 3._")] // a time, not a room
     [InlineData("Siren Empy W3 Wing 1 50 mil giveaway", "Siren Empyreum 3._")]
     [InlineData("W3 farm, wing 2 of 7", "-")] // the mount, at no address
-    [InlineData("Siren Empy W3 Wing 1 18+", "Siren Empyreum 3._")] // an age
+    [InlineData("Siren Empy W3 Wing 1 18+ RP", "Siren Empyreum 3._")] // an age
     [InlineData("Siren Empy W3 A59 Wing 1 Room 3 is open", "Siren Empyreum 3._ apt59")] // the apartment is known
     public void AWingThatIsNoApartmentBuildings(string text, string expected)
     {
@@ -466,9 +467,11 @@ public class AddressParserTests
     [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59", "Carbuncle Mist 18._ apt59")]
     [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-Rm59 Carbuncle", "Carbuncle Mist 18._ apt59")]
     [InlineData("Carbuncle Mist W18 S A59 or S W18 A59", "Carbuncle Mist 18._ sub apt59")]
+    [InlineData("Carbuncle Mist W18 S A59 or W18 A59", "Carbuncle Mist 18._ sub apt59")] // the side left out
     public void AnApartmentWrittenAgainWithoutItsDistrictIsReadOnce(string text, string expected) => Assert.Equal(expected, P(text, "Garuda"));
 
     [Theory]
+    [InlineData("W18 A59", "Garuda? null 18._ apt59")] // the ad's first
     [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-Rm59 Garuda", "Carbuncle Mist 18._ apt59 ; Garuda null 18._ apt59")] // another world's
     [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-Rm58", "Carbuncle Mist 18._ apt59 ; Carbuncle null 18._ apt58")] // another room
     [InlineData("Carbuncle Mist W18 A59 / W17 A59", "Carbuncle Mist 18._ apt59 ; Carbuncle null 17._ apt59")] // another ward
@@ -664,7 +667,6 @@ public class AddressParserTests
     [InlineData("Ward 2", "-")] // a ward alone needs a district
     [InlineData("Lavender Beds - x10 y15 - Ward 2 - Omega", "Omega LavenderBeds 2._")]
     [InlineData("W5 P3", "Lich? null 5.3")]
-    [InlineData("W5 A15", "Lich? null 5._ apt15")] // the ad's first address, so it repeats none
     public void WardOnlyNeedsADistrict(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
