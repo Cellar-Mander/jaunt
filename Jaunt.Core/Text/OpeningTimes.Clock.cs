@@ -95,9 +95,12 @@ public static partial class OpeningTimes
         var prev = At(tokens, i - 1);
         var beforePrev = At(tokens, i - 2);
 
-        // The end of a range whose start isn't read ("4.30-6.30 AEST") is no opening of its own
-        if (time.Dotted && time.Clock.Meridiem is null && IsRangeSeparator(prev) && beforePrev is { Kind: Kind.Number })
+        // The end of a range whose start isn't read ("4.30-6.30 AEST") is no opening of its own; "4.12 - 18.00 ST" is a date and a time
+        if (time.Dotted && time.Clock.Meridiem is null && prev is { } dash && IsRangeSeparator(dash) && beforePrev is { Kind: Kind.Number } ended
+            && IsSymbol(At(tokens, i - 3), '.') && Adjacent(ended, dash))
+        {
             return false;
+        }
 
         if (!JoinedToPrevious(tokens, i) || prev is { Kind: Kind.Word, Text: "LT" })
             return true;
@@ -139,9 +142,13 @@ public static partial class OpeningTimes
         var prev = tokens[i - 1];
         if (IsWord(prev, "until") || IsWord(prev, "till") || IsWord(prev, "til"))
             return true;
-        var closed = prev is { Kind: Kind.Word, Text: "LT" } ? i - 2 : i - 1;
-        if (At(tokens, closed) is { Kind: Kind.Cjk, Text: "店" } && At(tokens, closed - 1) is { Kind: Kind.Cjk, Text: "閉" })
+        var timeFirst = prev is { Kind: Kind.Word, Text: "LT" } ? i - 1 : i;
+        if (At(tokens, timeFirst - 1) is { Kind: Kind.Cjk, Text: "店" } && At(tokens, timeFirst - 2) is { Kind: Kind.Cjk, Text: "閉" }
+            && Adjacent(tokens[timeFirst - 1], tokens[timeFirst]))
+        {
             return true;
+        }
+
         if ((IsSymbol(prev, '~') || prev is { Kind: Kind.Cjk, Text: "〆" }) && Adjacent(prev, tokens[i]))
             return true;
         return IsSymbol(prev, '-') && IsSymbol(At(tokens, i - 2), '-') && Adjacent(tokens[i - 2], prev);

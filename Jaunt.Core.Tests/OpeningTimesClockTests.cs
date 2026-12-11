@@ -216,6 +216,7 @@ public class OpeningTimesClockTests
     [InlineData("20時頃から", "20:00-")]
     [InlineData("「閉店19時予定」", "-19:00")]
     [InlineData("開店19時", "19:00-")]
+    [InlineData("17時閉店 20時開店", "-17:00 ; 20:00-")] // only a time joined to 閉店 is its closing time
     [InlineData("ゴブ 10-29迄", "")] // a plot
     [InlineData("4閉店予定", "")]
     [InlineData("主10時まで離席", "")] // the host is away until then
