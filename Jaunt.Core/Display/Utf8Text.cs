@@ -15,7 +15,6 @@ public sealed class Utf8Text
 
     public Utf8Text(string text)
     {
-        ArgumentNullException.ThrowIfNull(text);
         bytes = new byte[Encoding.UTF8.GetByteCount(text) + 1];
         Encoding.UTF8.GetBytes(text, bytes);
     }

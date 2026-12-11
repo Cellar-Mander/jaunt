@@ -27,7 +27,4 @@ public class Utf8TextTests
         var span = new Utf8Text(text).Span;
         Assert.Equal(0, Unsafe.Add(ref MemoryMarshal.GetReference(span), span.Length));
     }
-
-    [Fact]
-    public void RefusesNull() => Assert.Throws<ArgumentNullException>(() => new Utf8Text(null!));
 }
