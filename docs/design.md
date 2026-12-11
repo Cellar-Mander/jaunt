@@ -83,8 +83,8 @@ longest first ("マナパンデモゴブ" → マナ, パンデモ, ゴブ). Cha
 it: hiragana へ, べ, ぺ and the kanji 卜 ("ラべ", "ミス卜"). A name in hiragana, or a
 world's two-letter name in katakana, is not one when it ends a longer word ("くらべ", "ロスガル"). A long-vowel mark ー or の between two digits is a dash ("26の30"), and so is
 an ー no name uses that touches a digit ("ミストー10", "22ーアパ1"). A kanji number just before 区 is a
-number ("二十三区"). `subdivision` run onto the end of a word is a word of its own
-("Shiroganesubdivision21-39").
+number ("二十三区"). `subdivision` or `Sub` run onto the end of a word is a word of its own
+("Shiroganesubdivision21-39", "TMSub").
 
 **Ward and plot.** Wards are 1–30 and plots 1–60; a number outside those is not one. The shapes are:
 - `W20 P28`, `Ward 27 Plot 44`, `W:27P:43`, `W 22`, with any separators between the ward and plot.
@@ -92,6 +92,7 @@ number ("二十三区"). `subdivision` run onto the end of a word is a word of i
   word follows.
 - `P29/30` after a ward: two addresses, one per plot.
 - Plot before ward: `Plot 40, Ward 5`, `P50 W1`, and ordinal wards `5th Ward` (the suffix touching the number).
+  11 to 13 take only `th`: in `Wing11st Ward` the 1st is run into `Wing1`, and neither number is read.
 - A district followed by bare numbers, joined by a dash, a space, `/`, `|` or `_`: `Mist 8-32`, `Empy 6 12`,
   `Gob28 P5`, `Coeurl LB 16/46`, `Goblet | 17 | 43`. Every such `/` in the captured ads is an address,
   never a date; `24/7` is always open. Not when a time follows: `am`, `pm`, `a`, `p`, a zone (`ST`, `EST`, `AEDT`…),
@@ -106,7 +107,7 @@ number ("二十三区"). `subdivision` run onto the end of a word is a word of i
 - An apartment with no district that repeats the one before it ("Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59") is read once.
 
 **After the plot** (up to 8 words): 拡張, or 拡 touching アパ, or `subdivision` sets subdivision true, and 表 or `main` sets it false,
-also inside brackets ("(拡張街南東)"). アパ or `Apt` then a number is an apartment. After a ward with no plot,
+also inside brackets ("(拡張街南東)"). `subd` and `subdiv` mean `subdivision`. アパ or `Apt` then a number is an apartment. After a ward with no plot,
 so is `A15`, with the A touching its number. A lone S sets subdivision true just before the ward
 (`S W4 A15`), or between a ward with no plot and its apartment (`W4 S A15`). A ward has two apartment
 buildings: wing 1, and wing 2 in the subdivision. So `アパ1- 24`, `アパ1号棟24号室`, `アパ1号 24号室` and
@@ -120,6 +121,13 @@ a time follows, another number is joined to it (`8-11`, `24/7`), it touches a La
 counter follows (21時, 12月, 5名, 50万, 50 mil). A bracket right after the plot holding at most 4 letters and
 digits, touching and including a digit, with nothing else inside, is a room (`【B1】`, not `(18+)`). Other brackets are skipped. A bracket never
 closed within 10 words ends the address.
+
+**Before the ward.** A ward with no plot also takes the subdivision, `Wing 1` or `Wing 2`, and apartment written just
+before it, in any order, with the building's name or a bare `Apt` among them: `TMSub-W20-APT 18`,
+`Topmast(sub) - W30 - Room #50`, `#16 Ingleside Wing1,1st Ward`, `Room #63, W28`. The apartment is a number from
+1 to 90 after `Room` or `Apt`, or after `#` when a wing comes between it and the ward. Any other word,
+a `!` or a `?` ends this, and the `Sub` of `Non-Sub` or `dom/sub` is no subdivision. What follows the ward counts first. Words that run straight
+on from the previous address belong to that one (`W5 P12 Wing 2, W6 Apt 3`), so they are ignored.
 
 **District and world.** Walking back from the ward, skipping up to 6 other words: the nearest district,
 then, skipping up to 3 more, the nearest world. If a world comes first, the district is the nearest one
