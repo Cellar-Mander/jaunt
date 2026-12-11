@@ -44,7 +44,7 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   dates take whichever of month/day and day/month is nearer the day seen, month/day on a tie; a
   year is never written, so the nearest year is used. a/b right after a district's name, with only
   `-`, `|`, `.`, `,` or `:` between, is a ward and plot ("Mist 3/31", "Shiro-9/24"), not a date, when
-  a is 1–30 and b 1–60.
+  a is 1–30 and b 1–60. `1/2 NITE` is half a night, not a date.
 - **Resolving**: an undated start is today's in the ad's zone on the day the ad was first seen with
   its text, so "from 9pm" still listed after midnight is the opening under way, unless yesterday's
   overnight opening is still running. Likewise "tonight" with an end after midnight (before its
