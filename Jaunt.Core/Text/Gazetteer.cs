@@ -14,6 +14,7 @@ public sealed class Gazetteer
         PlotSuffix, // 番地, 番
         RoomSuffix, // 号室, 号
         WingSuffix, // 号棟
+        Wing, // wing
         Apartment, // アパ, apt
         Building, // an apartment building's name
         Room, // 個室, room
