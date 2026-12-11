@@ -192,9 +192,9 @@ public static partial class OpeningTimes
 
     /// <summary>
     /// Reads H, H:MM, H.MM or HMM, then AM/PM and a zone, which may be joined ("10pm-1amEST", "6MST") or
-    /// spaced ("11 pm", "7 PM ST"), or 時. H.MM and H;MM need AM/PM or a zone after them. HMM needs AM or PM
-    /// joined to it, or either with a zone, so prices and IDs aren't times. H;MM and HMM also count as a
-    /// closing time ("17;30〆"), and HMM after LT.
+    /// spaced ("11 pm", "7 PM ST"), or 時 and its minutes ("23時半", "10時30分"). H.MM and H;MM need
+    /// AM/PM or a zone after them. HMM needs AM or PM joined to it, or either with a zone, so prices and
+    /// IDs aren't times. H;MM and HMM also count as a closing time ("17;30〆"), and HMM after LT.
     /// </summary>
     private static Reading? ReadClock(string text, List<Token> tokens, int i)
     {
@@ -228,9 +228,9 @@ public static partial class OpeningTimes
         {
             if (hour > 30 || minute is not null)
                 return null;
+            var (minutes, end) = MinutesAfterJi(tokens, next + 1);
             // Stryker disable once Boolean : 時 makes the ad Japanese text, read on the 24-hour clock whatever LeadingZero says
-            var clock = new Clock(hour, null, null, false);
-            return new Reading(clock, null, next + 1, Ji: true);
+            return new Reading(new Clock(hour, minutes, null, false), null, end, Ji: true);
         }
 
         char? meridiem = null;
@@ -308,6 +308,25 @@ public static partial class OpeningTimes
                 next = z + 1;
             }
         }
+    }
+
+    /// <summary>
+    /// The minutes joined to 時, as in 23時半 and 10時30分, or null, and the index after them. A number
+    /// needs 分: 22時23時 is two hours.
+    /// </summary>
+    private static (int? Minute, int Next) MinutesAfterJi(List<Token> tokens, int i)
+    {
+        if (At(tokens, i) is not { } t || !Adjacent(tokens[i - 1], t))
+            return (null, i);
+        if (t is { Kind: Kind.Cjk, Text: "半" })
+            return (30, i + 1);
+        if (t is { Kind: Kind.Number, Text.Length: <= 2 } && At(tokens, i + 1) is { Kind: Kind.Cjk, Text: "分" } unit && Adjacent(t, unit)
+            && int.Parse(t.Text, CultureInfo.InvariantCulture) is <= 59 and var minute)
+        {
+            return (minute, i + 2);
+        }
+
+        return (null, i);
     }
 
     /// <summary>A zone's name upper-cased, or null when the token isn't one.</summary>

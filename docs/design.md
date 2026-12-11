@@ -25,8 +25,9 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   `130aPST`), so prices and IDs aren't times; `Till 430 EST` isn't read. AM and PM may have points
   (`9 P.M.`), and a dot may join a word, time and zone (`2NIGHT.10pm.est`).
 - **Japanese forms**: LT before a time is local time, so no zone is stated, and the time may lack a
-  colon (`LT1430`). A time is a closing time before 〆, まで, 迄, 終了, 閉店 or "close", with 頃, ごろ,
-  くらい or ぐらい allowed between, or after 閉店 or 〆. A bare number before one isn't
+  colon (`LT1430`). 半 or a number with 分 joined to 時 gives the minutes (`23時半`, `10時30分`). A time
+  is a closing time before 〆, まで, 迄, 終了, 閉店 or "close", with 頃, ごろ, くらい or ぐらい allowed
+  between, or after 閉店 or 〆. A bare number before one isn't
   (`25-24 〆16時`, `ランク6まで`). A four-digit one needs 〆, 終了 or 閉店
   (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). まで離席 is how long
   the host is away, not a time.

@@ -236,6 +236,41 @@ public class OpeningTimesClockTests
     public void JapaneseClosingAndLocalTimes(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
+    [InlineData("アスラ ミスト15-37 16時半〆", "-16:30")]
+    [InlineData("トップマスト14号室 10時30分〆", "-10:30")]
+    [InlineData("ミスト15-37 13時15分〆", "-13:15")]
+    [InlineData("〆5時半 演奏制作×", "-05:30")]
+    [InlineData("アパ15 〆19時30分予定", "-19:30")]
+    [InlineData("17時半頃〆 マサムネ", "-17:30")] // about, then the closing word
+    [InlineData("主離席多め 〆8時30分ごろ", "-08:30")]
+    [InlineData("14時30分くらいまでまったり", "-14:30")]
+    [InlineData("デュラ/エンピ/18区28。17時半閉店予定", "-17:30")]
+    [InlineData("裏アパ29号室 ~14時半", "-14:30")]
+    [InlineData("本日23時に集合写真あり。23時半まで。", "today -23:30 ; today 23:00-")]
+    [InlineData("アパ75号室 3時半~6時半", "03:30-06:30")] // ranges
+    [InlineData("アパ75号室 7時30分~11時〆", "07:30-11:00")]
+    [InlineData("28日17~19時半開店", "17:00-19:30")]
+    [InlineData("<夜枠>20時半より受付開始", "20:30-")]
+    [InlineData("0時00分〆", "-00:00")]
+    [InlineData("0時59分〆", "-00:59")]
+    [InlineData("主10時半まで離席", "")] // the host is away until then
+    public void MinutesAfterJi(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    // revert-check: not revert-sensitive (near misses of the minutes above, which must stay unread)
+    [InlineData("空き 22時23時24時", "00:00- ; 22:00- ; 23:00-")] // three hours
+    [InlineData("〆5時30位", "-05:00")] // no 分
+    [InlineData("20時60分", "20:00-")]
+    [InlineData("20時100分", "20:00-")]
+    [InlineData("20時 半", "20:00-")]
+    [InlineData("20時 30分", "20:00-")]
+    [InlineData("20時30 分", "20:00-")]
+    [InlineData("20時30", "20:00-")]
+    [InlineData("20時から半", "20:00-")]
+    [InlineData("31時半〆", "")]
+    public void NearMissesOfMinutesAfterJi(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("7-11 PM EST", "19:00-23:00 EST")] // only the end says PM
     [InlineData("2 - 6a", "02:00-06:00")] // only the end says AM
     [InlineData("11-3 EST", "23:00-03:00 EST")] // neither: evening, then the end within 12 hours
