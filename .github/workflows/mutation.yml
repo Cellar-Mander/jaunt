@@ -4,8 +4,12 @@ name: Mutation
 # Informs only: no score threshold, and keep this workflow out of required checks.
 on:
   workflow_dispatch:
-  # PRs only test mutants in code or tests changed against the base branch. The "mutation" label asks
-  # for a full run instead, e.g. when tests were deleted.
+  # A full run every Monday, for what PR runs leave out, such as a weakened test that no longer
+  # catches mutants in unchanged code.
+  schedule:
+    - cron: '17 3 * * 1'
+  # PRs only test mutants in the code they change. The "mutation" label asks for a full run instead,
+  # e.g. when tests were deleted or weakened.
   pull_request:
     types: [ opened, synchronize, reopened, labeled ]
     paths:

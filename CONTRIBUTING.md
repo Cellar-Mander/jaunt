@@ -44,14 +44,14 @@ dotnet test Jaunt.Core.Tests
 
 CI runs these tests on Linux for pushes and PRs to `main`.
 
-Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in code or tests the PR changed; label the PR `mutation` for a full run, e.g. when it deletes tests. It is advisory only, with no score threshold. To run it locally (about a minute and a half), through `dotnet buildingway stryker`, which caps Stryker's concurrency and memory to fit the machine:
+Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full every Monday and on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in the code the PR changed; label the PR `mutation` for a full run, e.g. when it deletes or weakens tests. It is advisory only, with no score threshold. To run it locally (about a minute and a half), through `dotnet buildingway stryker`, which caps Stryker's concurrency and memory to fit the machine:
 
 ```bash
 dotnet tool restore
 cd Jaunt.Core.Tests && dotnet buildingway stryker
 ```
 
-`--since:main` limits a local run to your changes like on PRs, but only in a regular clone: in a git worktree Stryker diffs the main checkout instead.
+`--since:main` limits a local run to the files you changed and the mutants your changed tests cover, but only in a regular clone: in a git worktree Stryker diffs the main checkout instead.
 
 Before merging a Core PR, check the PR run's summary for surviving mutants, which are the faults the tests missed, and for "no coverage" ones, whose line no test reaches. The full HTML and JSON reports are under `StrykerOutput/`, or in the `mutation-report` artifact in CI. `dotnet buildingway mutant-triage` lists them and records what became of each one:
 
