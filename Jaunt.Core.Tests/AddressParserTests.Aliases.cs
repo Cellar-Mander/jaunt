@@ -113,8 +113,11 @@ public partial class AddressParserTests
     [InlineData("テュポ")]
     [InlineData("バハ")]
     [InlineData("ゼロ鯖")]
-    public void AJapaneseAbbreviationCountsOnlyNearTheAddress(string written) =>
+    public void AJapaneseAbbreviationCountsOnlyNearTheAddress(string written)
+    {
+        // revert-check: not revert-sensitive (pins existing behaviour: the contrast to full names)
         Assert.Equal("Lich? Mist 5.12", P($"Mist W5 P12 qq qq qq qq {written}"));
+    }
 
     [Theory]
     [InlineData("Dyn")]
