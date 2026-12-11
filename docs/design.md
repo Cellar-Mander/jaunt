@@ -100,6 +100,7 @@ number ("二十三区"). `subdivision` run onto the end of a word is a word of i
 - A world followed by a ward and plot joined by a dash, with no district: `Ifrit/6-51`.
 - A ward with no plot is an address only when an apartment follows, the ward is marked (`W`, `Ward`,
   区, 第), or a district is found for it. "Ward 2" alone is not an address; "Mist 22" alone is not.
+- An address with no district that repeats the one before it ("Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59") is read once.
   A number followed by 号室 or 号 is never a plot.
 
 **After the plot** (up to 8 words): 拡張, or 拡 touching アパ, or `subdivision` sets subdivision true, and 表 or `main` sets it false,
@@ -107,9 +108,11 @@ also inside brackets ("(拡張街南東)"). アパ or `Apt` then a number is an 
 so is `A15`, with the A touching its number. A lone S sets subdivision true just before the ward
 (`S W4 A15`), or between a ward with no plot and its apartment (`W4 S A15`). A ward has two apartment
 buildings: wing 1, and wing 2 in the subdivision. So `アパ1- 24`, `アパ1号棟24号室`, `アパ1号 24号室` and
-`アパ1 24号室` are all apartment 24, and with a 2 for the wing they also set subdivision true. A room number (`room 3`, `Room#6`, `個室001`,
+`アパ1 24号室` are all apartment 24, and with a 2 for the wing they also set subdivision true. English ads write
+`Wing 1` or `Wing 2` before or after the apartment (`W30 Wing 2 A29`, `W11/APT57/Wing 1`), and it counts as a building's name
+for the number after it (`Wing1 #16`). It is read only after a ward with no plot. A room number (`room 3`, `Room#6`, `個室001`,
 `4号室`) is a room after a plot, and an apartment after a ward with no plot or after an apartment building's
-name (トップマスト, Lily Hills, ナナモ, `LHS`…). After a building's name, or アパ with no number of its own, a bare
+name (トップマスト, Lily Hills, Kobai, ナナモ, `LHS`…). After a building's name, or アパ with no number of its own, a bare
 number from 1 to 90 is an apartment too when the ward has no plot (`ミスト9 トップマスト1-36`, `アパ表50`), unless
 a time follows, another number is joined to it (`8-11`, `24/7`), it touches a Latin letter, or a
 counter follows (21時, 12月, 5名, 50万, 50 mil). A bracket right after the plot holding at most 4 letters and

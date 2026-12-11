@@ -144,8 +144,7 @@ internal static class AddressTokenizer
             {
                 var number = run.Slice(pos, digits).ToString();
                 Add(tokens, gap, TokenKind.Number, number, number, value);
-                pos += digits;
-                continue;
+                pos += digits; // now at the 区, read below
             }
 
             var length = 1; // an unknown character is a token of its own

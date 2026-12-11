@@ -272,6 +272,12 @@ public sealed class AddressParser(Gazetteer gazetteer)
                         RoomNumber(k + 1, core, apartmentBuilding);
                         k += 2;
                         continue;
+                    // "W30 Wing 2 A29", "Ward29|Wing1|Apt19", "W1 Wing1 #16": the room follows as after a building's name
+                    case Gazetteer.Keyword.Wing when core.Plot is null && Number(k + 1) is int wing and (1 or 2) && IsMarkerGap(t[k + 1].Gap):
+                        SetWing(wing, core);
+                        apartmentBuilding = true;
+                        k += 2;
+                        continue;
                 }
 
                 if (Number(k) is >= 0 && Is(k + 1, Gazetteer.Keyword.RoomSuffix) && t[k + 1].Gap.Length == 0)
@@ -353,8 +359,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
         }
 
         /// <summary>
-        /// "アパ61号室", "Apt 28", "アパ1- 24" and "アパ1号棟24号室" (wing 1, room 24). Wing 2 is the
-        /// building in the subdivision.
+        /// "アパ61号室", "Apt 28", "アパ1- 24" and "アパ1号棟24号室" (wing 1, room 24).
         /// </summary>
         private int ApartmentNumber(int k, Core core)
         {
@@ -366,10 +371,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 k++;
             else
                 wing = first <= 2 && StartsRoom(k); // "イングル1 18号室"
-            if (first == 2 && (wing || (Number(k) is >= 0 && IsDash(t[k].Gap))))
-                core.Subdivision = true;
             if (wing)
             {
+                SetWing(first, core);
                 if (Number(k) is not (int room and >= 0))
                     return k;
                 core.Apartment = room;
@@ -379,11 +383,19 @@ public sealed class AddressParser(Gazetteer gazetteer)
             core.Apartment = first;
             if (Number(k) is int second and >= 0 && IsDash(t[k].Gap))
             {
+                SetWing(first, core);
                 core.Apartment = second;
                 k++;
             }
 
             return Is(k, Gazetteer.Keyword.RoomSuffix) ? k + 1 : k;
+        }
+
+        /// <summary>Wing 2 is the apartment building in the subdivision.</summary>
+        private static void SetWing(int wing, Core core)
+        {
+            if (wing == 2)
+                core.Subdivision = true;
         }
 
         /// <summary>" 18号室" or "/18号室" after a wing's number.</summary>
@@ -450,6 +462,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 ScanForward(core.End, ref district, ref world);
             if (district is null && core.Plot is null && core.Apartment is null)
                 return; // "Ward 2" alone is not an address
+            if (district is null && found.Count > 0 && found[^1] is var last && (world is null || world.Name == last.World)
+                && (last.Ward, last.Plot, last.Apartment) == (core.Ward, core.Plot, core.Apartment))
+                return; // the address before again, without its district: "Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59"
 
             var source = WorldSource.Text;
             var worldName = world?.Name

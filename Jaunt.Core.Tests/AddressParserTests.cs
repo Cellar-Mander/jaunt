@@ -412,7 +412,52 @@ public class AddressParserTests
     [InlineData("Typhon ミスト28区アパート2-10", "Typhon Mist 28._ sub apt10")]
     [InlineData("Anima ミスト9 アパ3-10", "Anima Mist 9._ apt10")] // there are only two wings
     [InlineData("Anima ミスト9 アパ2 10", "Anima Mist 9._ apt2")]
+    [InlineData("Anima ミスト9 アパ2-0", "Anima Mist 9._ sub apt0")] // read as written, as Room 0 is
     public void WingsOfAnApartmentBuilding(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
+
+    [Theory]
+    [InlineData("Faerie, Lavender Beds, W30 Wing 2 A29 discord.gg/x We chill!", "Faerie LavenderBeds 30._ sub apt29")]
+    [InlineData("ADA Shirogane Ward 30 Kobai Wing 2 Room #42", "Adamantoise Shirogane 30._ sub apt42")]
+    [InlineData("UNICORN / Lavender Beds / LilyHillssubdivision Ward 2 Wing 2 Room 48, Come on in", "Unicorn LavenderBeds 2._ sub apt48")]
+    [InlineData("Mateus|Empy|Ward29|Wing1|Apt19", "Mateus Empyreum 29._ apt19")]
+    [InlineData("Open now| Mal Shiro W10 Wing 1 Apt53", "Malboro Shirogane 10._ apt53")]
+    [InlineData("Seraph-Mists- W 12- Wing 1- Apt.27", "Seraph Mist 12._ apt27")]
+    [InlineData("Seraph-Mists- W 13- Topmast- Wing 1-Apt.27.", "Seraph Mist 13._ apt27")]
+    [InlineData("famfrit, empyreum, w4, ingleside wing 1 room#40", "Famfrit Empyreum 4._ apt40")]
+    [InlineData("Tonberry Shiro W15 Wing 1 Apartment Room 77 | OPEN NOW!", "Tonberry Shirogane 15._ apt77")]
+    [InlineData("Come to Shiro apartment W10 Wing 1 Room 8 on excalibur", "Excalibur Shirogane 10._ apt8")]
+    [InlineData("say a prayer a little?/ W1 Wing1 #16/Empyreum Garuda Elemental/Untill 2PM(+9", "Garuda Empyreum 1._ apt16")]
+    [InlineData("W1 Ingleside Wing1#16 / Empyreum Garuda ElementalDC", "Garuda Empyreum 1._ apt16")]
+    [InlineData("Siren/Shiro/W11/APT57/Wing 1. Very few rules.", "Siren Shirogane 11._ apt57")] // the wing after the apartment
+    [InlineData("Siren/Shiro/W11/APT57/Wing 2. Very few rules.", "Siren Shirogane 11._ sub apt57")]
+    [InlineData("Siren Shiro W11 Wing 2", "Siren Shirogane 11._ sub")] // a wing with no room
+    [InlineData("Siren Shiro 11 Wing 2 Apt 57", "Siren Shirogane 11._ sub apt57")] // a bare ward, as an apartment follows
+    [InlineData("W11 Wing 2 A57 qq rr Shiro", "Siren? Shirogane 11._ sub apt57")] // reading goes on just after the room
+    public void EnglishWingsOfAnApartmentBuilding(string text, string expected) => Assert.Equal(expected, P(text, "Siren"));
+
+    [Theory]
+    [InlineData("The Wyrm's Wing is open! Siren | Empy | Ward 3 | Plot 12", "Siren Empyreum 3.12")] // a venue's name
+    [InlineData("Siren Empy W3 P12 Wing 2 Apt 5", "Siren Empyreum 3.12")] // a house has no wing
+    [InlineData("Siren Empy W3 The Wing 2 drinks", "Siren Empyreum 3._")]
+    [InlineData("Siren Empy W3 Wing #16", "Siren Empyreum 3._")] // there are only two wings
+    [InlineData("Siren Empy W3 Wing 0 #16", "Siren Empyreum 3._")]
+    [InlineData("Siren Empy W3 Wing 3 #16", "Siren Empyreum 3._")]
+    [InlineData("Siren Empy W3 Wing / 2 #16", "Siren Empyreum 3._")]
+    [InlineData("Siren Empy W3 Wings 2 #16", "Siren Empyreum 3._")]
+    [InlineData("Siren Empy W3 Wing 1 9pm-12am", "Siren Empyreum 3._")] // a time, not a room
+    [InlineData("Siren Empy W3 Wing 1 50 mil giveaway", "Siren Empyreum 3._")]
+    [InlineData("W3 farm, wing 2 of 7", "-")] // the mount, at no address
+    public void AWingThatIsNoApartmentBuildings(string text, string expected) => Assert.Equal(expected, P(text, "Siren"));
+
+    [Theory]
+    [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59", "Carbuncle Mist 18._ apt59")]
+    [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-Rm59 Carbuncle", "Carbuncle Mist 18._ apt59")]
+    [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-Rm59 Garuda", "Carbuncle Mist 18._ apt59 ; Garuda null 18._ apt59")] // another world's
+    [InlineData("Carbuncle Mist 18 アパ1-59号室 W18-Rm58", "Carbuncle Mist 18._ apt59 ; Carbuncle null 18._ apt58")] // another room
+    [InlineData("Carbuncle Mist W18 A59 / W17 A59", "Carbuncle Mist 18._ apt59 ; Carbuncle null 17._ apt59")] // another ward
+    [InlineData("Carbuncle Mist W18 P5 / W18 P6", "Carbuncle Mist 18.5 ; Carbuncle null 18.6")] // another plot
+    [InlineData("Carbuncle Mist W18 A59 / Goblet W18 A59", "Carbuncle Mist 18._ apt59 ; Carbuncle Goblet 18._ apt59")] // another district
+    public void AnAddressWrittenAgainWithoutItsDistrictIsReadOnce(string text, string expected) => Assert.Equal(expected, P(text, "Garuda"));
 
     [Theory]
     [InlineData("バハミスト拡張4区トップマスト80号室 主不在", "Bahamut Mist 4._ sub apt80")]
