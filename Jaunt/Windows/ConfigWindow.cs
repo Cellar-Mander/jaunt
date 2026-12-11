@@ -36,7 +36,22 @@ public sealed class ConfigWindow : Window, IDisposable
         (DateFormat.Iso, "2026-11-14"),
     ];
 
-    private static readonly string CooldownHelp = BuildCooldownHelp();
+    // Help texts are encoded once: the bindings would encode a string on every frame it is hovered,
+    // and one this long into a pooled buffer, which can allocate (ebd 1ede87fd)
+    private static readonly Utf8Text CooldownHelp = new(BuildCooldownHelp());
+
+    private static readonly Utf8Text ClearHelp = new(
+        "Removes every cached listing that isn't favourited, visited or hidden.\n" +
+        "Other listings are also dropped one month after any source last listed them.");
+
+    private static readonly Utf8Text CalendarHelp = new(
+        "What the calendar button by a listing's Favourite button does when clicked; right-click it for the others.\n" +
+        "Calendar app opens a .ics file with your system's calendar app. If none opens it, Jaunt opens Google Calendar instead.\n" +
+        "The event is the listing's next opening with a stated start; with no closing time it is a moment at the start.");
+
+    private static readonly Utf8Text AutoVisitedHelp = new(
+        "Marks a venue or event visited when you are on its plot, inside its house or in its apartment while it is open.\n" +
+        "Addresses naming only the ward, and places outside housing, don't count.");
 
     // Made once, as ToIconString makes a new string on every call
     private static readonly string InfoIcon = FontAwesomeIcon.InfoCircle.ToIconString();
@@ -135,9 +150,7 @@ public sealed class ConfigWindow : Window, IDisposable
             ImGui.OpenPopup(ClearPopupId);
         DrawClearConfirmation();
 
-        HelpMarker(
-            "Removes every cached listing that isn't favourited, visited or hidden.\n" +
-            "Other listings are also dropped one month after any source last listed them.");
+        HelpMarker(ClearHelp);
 
         if (clearResult is not null)
         {
@@ -154,7 +167,7 @@ public sealed class ConfigWindow : Window, IDisposable
     /// <c>ImGuiComponents.HelpMarker</c> draws it, which allocates on every call (it pushes the colour and
     /// font through <c>ImRaii</c> and makes the icon's string anew).
     /// </summary>
-    private void HelpMarker(string text)
+    private void HelpMarker(Utf8Text text)
     {
         ImGui.SameLine();
         using (iconFont.Push())
@@ -164,7 +177,7 @@ public sealed class ConfigWindow : Window, IDisposable
 
         ImGui.BeginTooltip();
         ImGui.PushTextWrapPos(ImGui.GetFontSize() * 35f);
-        ImGui.TextUnformatted(text);
+        ImGui.TextUnformatted(text.Span);
         ImGui.PopTextWrapPos();
         ImGui.EndTooltip();
     }
@@ -300,10 +313,7 @@ public sealed class ConfigWindow : Window, IDisposable
             configuration.Save();
         }
 
-        HelpMarker(
-            "What the calendar button by a listing's Favourite button does when clicked; right-click it for the others.\n" +
-            "Calendar app opens a .ics file with your system's calendar app. If none opens it, Jaunt opens Google Calendar instead.\n" +
-            "The event is the listing's next opening with a stated start; with no closing time it is a moment at the start.");
+        HelpMarker(CalendarHelp);
     }
 
     private void DrawListings()
@@ -315,9 +325,7 @@ public sealed class ConfigWindow : Window, IDisposable
             configuration.Save();
         }
 
-        HelpMarker(
-            "Marks a venue or event visited when you are on its plot, inside its house or in its apartment while it is open.\n" +
-            "Addresses naming only the ward, and places outside housing, don't count.");
+        HelpMarker(AutoVisitedHelp);
 
         ImGui.Spacing();
         ImGui.TextUnformatted("Hidden venues");
