@@ -14,6 +14,6 @@ permissions:
 jobs:
 
   pr-size:
-    uses: Cellar-Mander/buildingway-ci/.github/workflows/pr-size.yml@4902219a8a2fb752f2ab4aa75af2d46a99e5dd91 # v0.10.0
+    uses: Cellar-Mander/buildingway-ci/.github/workflows/pr-size.yml@37dc3f08962c0976babeb8f80c04d3254c60e3da # v0.11.0
     with:
       max-lines: 2000

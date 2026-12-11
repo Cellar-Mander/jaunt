@@ -37,9 +37,11 @@ jobs:
       contents: write       # pushes the tag, the release and the repo.json branch
       packages: read        # Buildingway.Build from GitHub Packages for the build
       pull-requests: write  # opens the repo.json PR
-    uses: Cellar-Mander/buildingway-ci/.github/workflows/release.yml@4902219a8a2fb752f2ab4aa75af2d46a99e5dd91 # v0.10.0
+    uses: Cellar-Mander/buildingway-ci/.github/workflows/release.yml@37dc3f08962c0976babeb8f80c04d3254c60e3da # v0.11.0
     with:
       plugin: Jaunt
+      # The release stops, before tagging anything, unless these tests pass
+      test-project: Jaunt.Core.Tests
       channel: ${{ inputs.channel }}
       # Every required check's workflow; each accepts workflow_dispatch
       checks: test.yml workflow-lint.yml pr-build.yml pr-size.yml

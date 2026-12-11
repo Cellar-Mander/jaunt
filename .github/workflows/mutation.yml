@@ -4,8 +4,9 @@ name: Mutation
 # Informs only: no score threshold, and keep this workflow out of required checks.
 on:
   workflow_dispatch:
-  # PRs only test mutants in code or tests changed against the base branch. The "mutation" label asks
-  # for a full run instead, e.g. when tests were deleted.
+  # PRs only test mutants in the code they change. The "mutation" label asks for a full run instead,
+  # e.g. when tests were deleted or weakened, as a PR run can't show mutants in unchanged code that
+  # they stop catching.
   pull_request:
     types: [ opened, synchronize, reopened, labeled ]
     paths:
@@ -28,6 +29,6 @@ jobs:
 
   # Settings live in Jaunt.Core.Tests/stryker-config.json
   mutation:
-    uses: Cellar-Mander/buildingway-ci/.github/workflows/mutation.yml@4902219a8a2fb752f2ab4aa75af2d46a99e5dd91 # v0.10.0
+    uses: Cellar-Mander/buildingway-ci/.github/workflows/mutation.yml@37dc3f08962c0976babeb8f80c04d3254c60e3da # v0.11.0
     with:
       test-project: Jaunt.Core.Tests

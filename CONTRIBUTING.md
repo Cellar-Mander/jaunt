@@ -44,14 +44,14 @@ dotnet test Jaunt.Core.Tests
 
 CI runs these tests on Linux for pushes and PRs to `main`.
 
-Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in code or tests the PR changed; label the PR `mutation` for a full run, e.g. when it deletes tests. It is advisory only, with no score threshold. To run it locally (about a minute and a half), through `dotnet buildingway stryker`, which caps Stryker's concurrency and memory to fit the machine:
+Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in the code the PR changed; label the PR `mutation` for a full run, e.g. when it deletes or weakens tests. It is advisory only, with no score threshold. To run it locally (about a minute and a half), through `dotnet buildingway stryker`, which caps Stryker's concurrency and memory to fit the machine:
 
 ```bash
 dotnet tool restore
 cd Jaunt.Core.Tests && dotnet buildingway stryker
 ```
 
-`--since:main` limits a local run to your changes like on PRs, but only in a regular clone: in a git worktree Stryker diffs the main checkout instead.
+`--since:main` limits a local run to the files you changed and the mutants your changed tests cover, but only in a regular clone: in a git worktree Stryker diffs the main checkout instead.
 
 Before merging a Core PR, check the PR run's summary for surviving mutants, which are the faults the tests missed, and for "no coverage" ones, whose line no test reaches. The full HTML and JSON reports are under `StrykerOutput/`, or in the `mutation-report` artifact in CI. `dotnet buildingway mutant-triage` lists them and records what became of each one:
 
@@ -89,7 +89,7 @@ A suppression covers every mutant of that kind in the code that follows it, so k
 
 `stryker-config.json` sets one ignore rule for mutants: `ConfigureAwait`'s argument, since Jaunt.Core runs no code with a synchronisation context, so `true` and `false` behave the same. Add another only for code whose mutants can't matter, such as logging, and say why here.
 
-It does tell PR runs to ignore changes to test data (`since.ignore-changes-in`: `Fixtures/` and `Corpus/`). Without that, Stryker treats any non-C# file changed in the test project as touching everything and tests all mutants, about 25 minutes in CI. The tests that read those files still run on every PR. Manual and labelled runs don't use `--since`, so they still test everything.
+It also tells local `--since` runs to ignore changes to test data, project files and lock files (`since.ignore-changes-in`). Without that, Stryker treats any non-C# file changed in the test project as touching everything and tests all mutants. CI doesn't use `--since`: PR runs test the mutants on changed lines, and manual and labelled runs test everything.
 
 ### Adding and dropping tests
 
@@ -175,7 +175,7 @@ A release is the plugin's `<Version>` in `Jaunt/Jaunt.csproj` (four numbers, e.g
    dotnet buildingway release publish 0.1.2.0
    ```
 
-   This runs the Release workflow on `main` (also under Actions → Release → Run workflow, channel `stable`). It tags `main` `v0.1.2.0`, builds, creates the GitHub release with the version's CHANGELOG section as its notes (also put as plain text in the manifest, for the plugin installer's Changelogs), and opens a PR titled "Update repo.json for v0.1.2.0". It refuses if `v0.1.2.0` exists or if Unreleased has entries, which would be left out of the notes: move them under the `## 0.1.2.0` heading in a PR first.
+   This runs the Release workflow on `main` (also under Actions → Release → Run workflow, channel `stable`). It runs the tests and stops if any fail, then tags `main` `v0.1.2.0`, builds, creates the GitHub release with the version's CHANGELOG section as its notes (also put as plain text in the manifest, for the plugin installer's Changelogs), and opens a PR titled "Update repo.json for v0.1.2.0". It refuses if `v0.1.2.0` exists or if Unreleased has entries, which would be left out of the notes: move them under the `## 0.1.2.0` heading in a PR first.
 5. Check that PR's version and download links, then merge it. The workflow starts the required checks on it itself; the PR's own runs may wait under "Approve and run workflows", which merging doesn't need.
 6. Check what installs get (raw.githubusercontent.com caches `repo.json` for a few minutes, so a just-merged PR can still show the old version):
 
@@ -191,7 +191,7 @@ A testing build is offered only to installs that opt in: in `/xlsettings` → Ex
 dotnet buildingway release publish 0.1.2.0 --testing
 ```
 
-The workflow (channel `testing`) tags `main` `v0.1.2.0-rc1`, creates a prerelease and opens the `repo.json` PR. That PR sets only the testing fields (`TestingAssemblyVersion`, `TestingDalamudApiLevel`, `DownloadLinkTesting`, `TestingChangelog`); check that the stable fields are unchanged, then merge it and check it with `dotnet buildingway release verify 0.1.2.0-rc1`. Its notes are the version's CHANGELOG section with any Unreleased entries above it.
+The workflow (channel `testing`) also runs the tests first, then tags `main` `v0.1.2.0-rc1`, creates a prerelease and opens the `repo.json` PR. That PR sets only the testing fields (`TestingAssemblyVersion`, `TestingDalamudApiLevel`, `DownloadLinkTesting`, `TestingChangelog`); check that the stable fields are unchanged, then merge it and check it with `dotnet buildingway release verify 0.1.2.0-rc1`. Its notes are the version's CHANGELOG section with any Unreleased entries above it.
 
 The first build can go out for testing before any stable release. With no `repo.json` on `main` yet, the PR creates it with one entry marked `IsTestingExclusive`, which only installs with "Get plugin testing builds" ticked see. It has the testing fields and no stable download links. Installing it from the Available Plugins tab opts that install in to testing versions, so it gets later testing builds without the right-click step. The first stable release replaces the entry, as it does any testing build.
 
