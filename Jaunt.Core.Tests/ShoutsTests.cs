@@ -138,6 +138,7 @@ public class ShoutsTests
     [InlineData("VENUEAD: Moonlit Lounge Mist W14 P33\nhi", "Moonlit Lounge Mist W14 P33\nhi")]
     public void TheVenueAdTagIsLeftOutOfTheRecordedText(string shout, string recorded)
     {
+        // revert-check: not revert-sensitive (its last rows kill surviving mutants: pins existing behaviour)
         var cache = new ListingCache();
 
         var listing = Shouts.Record(cache, TestGazetteer.Parser, "a", shout, "Cuchulainn", Now)!;
