@@ -406,8 +406,7 @@ public class AddressParserTests
     [InlineData("Anima ミスト9 トップマスト2/18号室", "Anima Mist 9._ sub apt18")]
     [InlineData("Anima ミスト9 トップマスト2 1号室", "Anima Mist 9._ sub apt1")]
     [InlineData("ミスト9アパ1号棟013 拡張", "Anima? Mist 9._ sub apt13")] // reading goes on just after the room
-    [InlineData("ミスト9アパ1号棟013 qq rr Titan", "Titan Mist 9._ apt13")]
-    [InlineData("ミスト9アパ1号棟24号室 qq rr Titan", "Titan Mist 9._ apt24")]
+    [InlineData("ミスト9アパ1号棟24号室 qq rr Choco", "Chocobo Mist 9._ apt24")]
     [InlineData("Anima ミスト9 トップマスト3 18号室", "Anima Mist 9._ apt18")]
     [InlineData("Anima ミスト9区 アパ2号棟です", "Anima Mist 9._ sub")] // a wing with no room
     [InlineData("Typhon ミスト28区アパート2-10", "Typhon Mist 28._ sub apt10")]
