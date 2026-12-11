@@ -12,19 +12,21 @@ internal static class CommunityAliases
         // Elemental
         ("イージス", "Aegis"), ("アトモス", "Atomos"), ("カーバンクル", "Carbuncle"), ("ガルーダ", "Garuda"),
         ("グングニル", "Gungnir"), ("槍", "Gungnir"), ("クジャタ", "Kujata"), ("トンベリ", "Tonberry"),
-        ("テュポーン", "Typhon"),
+        ("テュポーン", "Typhon"), ("テュポ", "Typhon"), ("ガル", "Garuda"),
         // Gaia
         ("アレキサンダー", "Alexander"), ("アレキ", "Alexander"), ("バハムート", "Bahamut"), ("バハ", "Bahamut"),
         ("デュランダル", "Durandal"), ("フェンリル", "Fenrir"), ("イフリート", "Ifrit"), ("リディル", "Ridill"),
         ("ティアマット", "Tiamat"), ("アルテマ", "Ultima"),
+        ("アルティマ", "Ultima"), ("あるてま", "Ultima"), ("デュラ", "Durandal"), ("イフ", "Ifrit"),
         // Mana
         ("アニマ", "Anima"), ("アスラ", "Asura"), ("チョコボ", "Chocobo"), ("ハーデス", "Hades"),
         ("イクシオン", "Ixion"), ("マサムネ", "Masamune"), ("パンデモニウム", "Pandaemonium"),
-        ("パンデモ", "Pandaemonium"), ("タイタン", "Titan"),
+        ("パンデモ", "Pandaemonium"), ("ぱんでも", "Pandaemonium"), ("タイタン", "Titan"),
         // Meteor
         ("ベリアス", "Belias"), ("ベリ", "Belias"), ("マンドラゴラ", "Mandragora"), ("マンドラ", "Mandragora"),
-        ("ラムウ", "Ramuh"), ("神竜", "Shinryu"), ("ユニコーン", "Unicorn"), ("ユニ", "Unicorn"), ("ゆに", "Unicorn"),
+        ("ラムウ", "Ramuh"), ("神竜", "Shinryu"), ("神龍", "Shinryu"), ("シンリュウ", "Shinryu"), ("ユニコーン", "Unicorn"), ("ユニ", "Unicorn"), ("ゆに", "Unicorn"),
         ("ヴァルファーレ", "Valefor"), ("ヴァル", "Valefor"), ("用心棒", "Yojimbo"), ("ゼロムス", "Zeromus"),
+        ("ヴぁる", "Valefor"), ("ゼロ", "Zeromus"),
         // Latin abbreviations that aren't prefixes
         ("Exl", "Excalibur"), ("Gobby", "Goblin"),
     ];
@@ -60,11 +62,17 @@ internal static class CommunityAliases
         new(District.LavenderBeds, "Lavender Beds"), new(District.LavenderBeds, "Lavender Bed"),
         new(District.LavenderBeds, "Lav Beds"), new(District.LavenderBeds, "Lav Bed"), new(District.LavenderBeds, "Lav B"),
         new(District.LavenderBeds, "Lav"), new(District.LavenderBeds, "LB"), new(District.LavenderBeds, "ラベ"),
+        new(District.LavenderBeds, "Lavenderbeds"), new(District.LavenderBeds, "Lavenderbed"),
+        new(District.LavenderBeds, "らべ"), new(District.LavenderBeds, "ラベンダー"), new(District.LavenderBeds, "ラベンダ"),
+        new(District.LavenderBeds, "ラヘ"), new(District.LavenderBeds, "ラベベ"), new(District.LavenderBeds, "らべんだー"),
         new(District.Goblet, "Goblet"), new(District.Goblet, "Gob"), new(District.Goblet, "Gobby"),
-        new(District.Goblet, "ゴブレット"), new(District.Goblet, "ゴブ"),
+        new(District.Goblet, "ゴブレット"), new(District.Goblet, "ゴブ"), new(District.Goblet, "ゴブレ"),
+        new(District.Goblet, "ごぶ"),
         new(District.Shirogane, "Shiro"),
         new(District.Empyreum, "Empy"), new(District.Empyreum, "Emp"), new(District.Empyreum, "Em"),
         new(District.Empyreum, "Emperyum"), new(District.Empyreum, "エンピ"),
+        new(District.Empyreum, "エンピリアル"), new(District.Empyreum, "エンピリアム"), new(District.Empyreum, "エンピアレム"),
+        new(District.Empyreum, "エンピレア"),
     ];
 
     public static readonly (string Name, Gazetteer.Keyword Keyword)[] Keywords =
@@ -72,10 +80,13 @@ internal static class CommunityAliases
         ("区", Gazetteer.Keyword.WardSuffix), ("第", Gazetteer.Keyword.WardPrefix),
         ("番地", Gazetteer.Keyword.PlotSuffix), ("番", Gazetteer.Keyword.PlotSuffix),
         ("号室", Gazetteer.Keyword.RoomSuffix), ("号", Gazetteer.Keyword.RoomSuffix),
+        ("号棟", Gazetteer.Keyword.WingSuffix), ("棟", Gazetteer.Keyword.WingSuffix),
         ("アパ", Gazetteer.Keyword.Apartment), ("アパルトメント", Gazetteer.Keyword.Apartment),
+        ("アパート", Gazetteer.Keyword.Apartment), ("アパルト", Gazetteer.Keyword.Apartment),
         ("Apt", Gazetteer.Keyword.Apartment), ("Apartment", Gazetteer.Keyword.Apartment),
         ("個室", Gazetteer.Keyword.Room), ("Room", Gazetteer.Keyword.Room), ("Rm", Gazetteer.Keyword.Room),
-        ("拡張", Gazetteer.Keyword.Subdivision), ("Subdivision", Gazetteer.Keyword.Subdivision),
+        ("拡張", Gazetteer.Keyword.Subdivision), ("拡張街", Gazetteer.Keyword.Subdivision),
+        ("Subdivision", Gazetteer.Keyword.Subdivision),
         ("Sub", Gazetteer.Keyword.Subdivision),
         ("表", Gazetteer.Keyword.MainDivision), ("Main", Gazetteer.Keyword.MainDivision),
         // Apartment buildings, and the side of the ward one is on
@@ -84,6 +95,9 @@ internal static class CommunityAliases
         ("イングルサイド", Gazetteer.Keyword.Building), ("Topmast", Gazetteer.Keyword.Building),
         ("Lily Hills", Gazetteer.Keyword.Building), ("Sultana's Breath", Gazetteer.Keyword.Building),
         ("Kobai Goten", Gazetteer.Keyword.Building), ("Ingleside", Gazetteer.Keyword.Building),
+        ("The Topmast", Gazetteer.Keyword.Building), ("ナナモ大風車", Gazetteer.Keyword.Building),
+        ("ナナモ", Gazetteer.Keyword.Building), ("リリー", Gazetteer.Keyword.Building), ("リリヒル", Gazetteer.Keyword.Building),
+        ("イングル", Gazetteer.Keyword.Building),
         ("LHS", Gazetteer.Keyword.Building), ("RHS", Gazetteer.Keyword.Building),
     ];
 }
