@@ -388,7 +388,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
         /// <summary>" 18号室" or "/18号室" after a wing's number.</summary>
         private bool StartsRoom(int k) =>
-            Number(k) is >= 0 && Is(k + 1, Gazetteer.Keyword.RoomSuffix) && t[k].Gap.Trim() is "" or "/";
+            Number(k) is >= 1 && Is(k + 1, Gazetteer.Keyword.RoomSuffix) && t[k].Gap.Trim() is "" or "/";
 
         private void RoomNumber(int k, Core core, bool apartmentBuilding)
         {

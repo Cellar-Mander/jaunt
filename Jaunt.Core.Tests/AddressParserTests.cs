@@ -335,6 +335,7 @@ public class AddressParserTests
     [InlineData("Anima ミスト9 トップマスト1", "Anima Mist 9._ apt1")] // and lowest
     [InlineData("Anima ミスト9 トップマスト2-90", "Anima Mist 9._ sub apt90")]
     [InlineData("Anima ミスト9 トップマスト59 18:00〆", "Anima Mist 9._ apt59")] // a time after it, not a range
+    [InlineData("Anima ミスト9 トップマスト59(月曜定休)", "Anima Mist 9._ apt59")] // a weekday, not a month
     [InlineData("Anima ミスト9 トップマスト42誰でもおいで", "Anima Mist 9._ apt42")]
     public void ABareNumberAfterAnApartmentBuildingIsARoom(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
 
@@ -402,6 +403,11 @@ public class AddressParserTests
     [InlineData("Anima ミスト9区 トップマスト2号室 3号室", "Anima Mist 9._ apt3")] // two rooms, not a wing
     [InlineData("Ramuh*ラベ30区/リリー1/26号室*放置", "Ramuh LavenderBeds 30._ apt26")]
     [InlineData("Anima ミスト9 トップマスト2 / 18号室", "Anima Mist 9._ sub apt18")]
+    [InlineData("Anima ミスト9 トップマスト2/18号室", "Anima Mist 9._ sub apt18")]
+    [InlineData("Anima ミスト9 トップマスト2 1号室", "Anima Mist 9._ sub apt1")]
+    [InlineData("ミスト9アパ1号棟013 拡張", "Anima? Mist 9._ sub apt13")] // reading goes on just after the room
+    [InlineData("ミスト9アパ1号棟013 qq rr Titan", "Titan Mist 9._ apt13")]
+    [InlineData("ミスト9アパ1号棟24号室 qq rr Titan", "Titan Mist 9._ apt24")]
     [InlineData("Anima ミスト9 トップマスト3 18号室", "Anima Mist 9._ apt18")]
     [InlineData("Anima ミスト9区 アパ2号棟です", "Anima Mist 9._ sub")] // a wing with no room
     [InlineData("Typhon ミスト28区アパート2-10", "Typhon Mist 28._ sub apt10")]
@@ -526,6 +532,11 @@ public class AddressParserTests
     [InlineData("ゼロ鯖 ラベ5-12", "Zeromus LavenderBeds 5.12")]
     [InlineData("ロスガル ラベ5-12", "Anima? LavenderBeds 5.12")] // a race, not Garuda
     [InlineData("スローライフ ラベ5-12", "Anima? LavenderBeds 5.12")] // "slow life", not Ifrit
+    [InlineData("ァイフ ラベ5-12", "Anima? LavenderBeds 5.12")] // the first and last katakana
+    [InlineData("ヺイフ ラベ5-12", "Anima? LavenderBeds 5.12")]
+    [InlineData("メイドのイフ ラベ5-12", "Ifrit LavenderBeds 5.12")] // other kana don't run on into a name
+    [InlineData("鯖イフ ラベ5-12", "Ifrit LavenderBeds 5.12")]
+    [InlineData("誰でもおいでーガル ミスト1区", "Garuda Mist 1._")]
     [InlineData("ライフ/イフ ラベ5-12", "Ifrit LavenderBeds 5.12")]
     [InlineData("メテユニ シロガネ24ー41", "Unicorn Shirogane 24.41")] // after a short form of Meteor
     public void WordsThatOnlyContainAName(string text, string expected) => Assert.Equal(expected, P(text, "Anima"));
@@ -536,6 +547,8 @@ public class AddressParserTests
     [InlineData("ゴブリン22-23")]
     [InlineData("ゴブスキン 12-9")]
     [InlineData("装備くらべ5-12")]
+    [InlineData("ぁらべ5-12")] // the first and last hiragana
+    [InlineData("ゖらべ5-12")]
     [InlineData("白銀 22-24")] // the raid tier, as well as another way to write Shirogane
     [InlineData("ラべ5-12時")] // a time
     [InlineData("ラベンダー 12-20時")]
