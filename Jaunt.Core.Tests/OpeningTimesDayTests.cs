@@ -17,6 +17,7 @@ public class OpeningTimesDayTests
     [InlineData("7.11. 8pm", "2026-11-07 20:00-")]
     [InlineData("10.30", "2026-10-30")]
     [InlineData("10.30 pm", "22:30-")] // a dotted date before a spaced PM is a time
+    [InlineData("10.30 P.M. EST", "22:30- EST")] // with points too
     [InlineData("11/5 pm", "2026-11-05")] // but a slash date stays a date
     [InlineData("Nov 5th 9PM", "2026-11-05 21:00-")]
     [InlineData("16th Nov 7PM AEDT", "2026-11-16 19:00- AEDT")]

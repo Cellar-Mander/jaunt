@@ -175,9 +175,9 @@ public static partial class OpeningTimes
         if (IsSymbol(sep, '.') && second.Text.Length != 2 && !trailingDot)
             return null;
         if (IsSymbol(sep, '.') && !trailingDot && after is { Kind: Kind.Word } && after.Value.Start - second.End <= 1
-            && (after.Value.Text.ToUpperInvariant() is "AM" or "PM" || ZoneOf(after) is not null))
+            && (after.Value.Text.ToUpperInvariant() is "AM" or "PM" || PointedMeridiem(tokens, i + 3) is not null || ZoneOf(after) is not null))
         {
-            return null; // 10.30 pm and 10.30 ST are times
+            return null; // 10.30 pm, 10.30 P.M. and 10.30 ST are times
         }
 
         return NumberedDate(int.Parse(a.Text, CultureInfo.InvariantCulture), int.Parse(second.Text, CultureInfo.InvariantCulture), seen);
