@@ -680,6 +680,11 @@ public class AddressParserTests
     [InlineData("Empy Ingleside Sub Apt 1 W6", "Excalibur? Empyreum 6._ sub apt1")]
     [InlineData("Empy Apt 5 Room 7 W6", "Excalibur? Empyreum 6._ apt7")] // the nearer
     [InlineData("Empy Wing 2 W6 Apt 3", "Excalibur? Empyreum 6._ sub apt3")]
+    [InlineData("Empy Apt 5 Wing 2 W6", "Excalibur? Empyreum 6._ sub apt5")] // the apartment, then its wing
+    [InlineData("Empy Wing 2 Room 5 W6", "Excalibur? Empyreum 6._ sub apt5")] // and the other way round
+    [InlineData("Siren Empy #16 Wing1 W6", "Siren Empyreum 6._ apt16")] // the district just before
+    [InlineData("Empy one two three four five six Room 5 W6", "Excalibur? Empyreum 6._ apt5")] // none of the 6 words skipped
+    [InlineData("Siren Empy W5 P12 RP Sub W6 Apt 3", "Siren Empyreum 5.12 ; Siren null 6._ sub apt3")] // a word between them and the house before
     [InlineData("Empy one two three four five six Ingleside Sub W6 Apt 3", "Excalibur? Empyreum 6._ sub apt3")] // none of the 6 words skipped
     [InlineData("Siren Empy W5 P12 | RP | Empy Ingleside Sub W6 Apt 3", "Siren Empyreum 5.12 ; Siren Empyreum 6._ sub apt3")] // a later house's own
     public void TheSubdivisionWingOrApartmentBeforeTheWard(string text, string expected) => Assert.Equal(expected, P(text, "Excalibur"));
