@@ -261,7 +261,7 @@ public class OpeningTimesClockTests
     [InlineData("空き 22時23時24時", "00:00- ; 22:00- ; 23:00-")] // three hours
     [InlineData("〆5時30位", "-05:00")] // no 分
     [InlineData("20時60分", "20:00-")]
-    [InlineData("20時100分", "20:00-")]
+    [InlineData("20時99999999999分", "20:00-")] // past an int
     [InlineData("20時 半", "20:00-")]
     [InlineData("20時 30分", "20:00-")]
     [InlineData("20時30 分", "20:00-")]
