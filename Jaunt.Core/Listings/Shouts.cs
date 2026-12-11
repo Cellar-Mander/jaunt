@@ -53,12 +53,7 @@ public static class Shouts
     /// a line, with the spaces after it. Every recorded shout is an advert, so the tag tells the reader
     /// nothing.
     /// </summary>
-    internal static string WithoutAdTag(string text)
-    {
-        if (!text.Contains("VENUE", StringComparison.Ordinal))
-            return text;
-        return string.Join('\n', text.Split('\n').Select(StripTag));
-    }
+    internal static string WithoutAdTag(string text) => string.Join('\n', text.Split('\n').Select(StripTag));
 
     private static string StripTag(string line)
     {

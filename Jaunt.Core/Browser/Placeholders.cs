@@ -57,7 +57,7 @@ public sealed class Backdrops
     {
         this.districts = districts;
         this.anywhere = anywhere;
-        this.zones = [.. zones.Select(z => (Words(z.Name), z.Art)).Where(z => z.Item1.Length > 0)];
+        this.zones = [.. zones.Select(z => (Words(z.Name), z.Art))];
     }
 
     /// <summary>
