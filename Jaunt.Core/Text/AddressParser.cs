@@ -714,7 +714,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
         private static bool IsMarker(char c) => char.IsWhiteSpace(c) || c is ':' or '.' or '#';
 
-        private static bool IsNameGap(string gap) => gap.All(c => char.IsWhiteSpace(c) || c is '.' or '・' or '·');
+        /// <summary>What may stand between a name's words: "Lav. Beds", "Sultana's Breath" (whose key is "sultana s breath").</summary>
+        private static bool IsNameGap(string gap) => gap.All(c => char.IsWhiteSpace(c) || c is '.' or '・' or '·' or '\'' or '’');
 
         private static bool IsSlashOrBar(string gap) => gap.Trim() is "/" or "|" or "_";
 
