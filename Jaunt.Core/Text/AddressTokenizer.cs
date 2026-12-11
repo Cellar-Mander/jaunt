@@ -140,7 +140,7 @@ internal static class AddressTokenizer
                 continue;
             }
 
-            if (KanjiWard(run[pos..]) is (> 0 and var digits, var value))
+            if (KanjiWard(run[pos..]) is ( > 0 and var digits, var value))
             {
                 var number = run.Slice(pos, digits).ToString();
                 Add(tokens, gap, TokenKind.Number, number, number, value);
