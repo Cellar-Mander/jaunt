@@ -1,4 +1,5 @@
 using Jaunt.Core.Browser;
+using Jaunt.Core.Display;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
 
@@ -53,6 +54,14 @@ public class PerFrameAllocationTests
         var regions = new RegionFilter(TestGazetteer.Instance, () => home);
         regions.Pick(TestGazetteer.Instance.TravelRegion("Moogle")!);
         AssertNoAllocation(() => regions.CurrentLabel.Length + (regions.Changed ? 1 : 0) + (ReferenceEquals(regions.Current, home) ? 1 : 0));
+    }
+
+    // A Settings help text, drawn on each frame its icon is hovered
+    [Fact]
+    public void HelpTextDoesNotAllocatePerFrame()
+    {
+        var help = new Utf8Text(new string('a', 2000));
+        AssertNoAllocation(() => help.Span.Length);
     }
 
     // Each row drawn without an icon picks its pictogram
