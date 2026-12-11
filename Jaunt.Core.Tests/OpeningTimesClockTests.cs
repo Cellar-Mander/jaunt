@@ -359,6 +359,7 @@ public class OpeningTimesClockTests
     [InlineData("9pmGMT+8", "21:00- GMT+8")] // joined to PM
     [InlineData("8PM GMT+5:30", "20:00- GMT+5:30")] // with minutes
     [InlineData("8PM UTC +05:30", "20:00- UTC+05:30")]
+    [InlineData("8PM UTC+5:59", "20:00- UTC+5:59")]
     [InlineData("8PM UTC-14", "20:00- UTC-14")]
     [InlineData("9pm GMT+8:75", "21:00- GMT+8")] // minutes over 59 aren't read, the hours are
     [InlineData("20:00 GMT -01:00  GMT", "20:00- GMT-01:00")] // a zone two spaces after it doesn't make it a range end
