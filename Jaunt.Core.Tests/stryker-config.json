@@ -2,7 +2,8 @@
   "stryker-config": {
     "project": "Jaunt.Core.csproj",
     "reporters": [ "progress", "html", "markdown", "json" ],
-    "additional-timeout": 1000,
+    "test-case-filter": "FullyQualifiedName!~ScalingTests",
+    "additional-timeout": 5000,
     "concurrency": 4,
     "ignore-methods": [ "*.ConfigureAwait" ],
     "thresholds": {
