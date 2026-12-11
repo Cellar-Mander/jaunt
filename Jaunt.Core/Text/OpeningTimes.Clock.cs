@@ -233,7 +233,8 @@ public static partial class OpeningTimes
                 return null;
             var (minutes, end) = MinutesAfterJi(tokens, next + 1);
             // Stryker disable once Boolean : 時 makes the ad Japanese text, read on the 24-hour clock whatever LeadingZero says
-            return new Reading(new Clock(hour, minutes, null, false), null, end, Ji: true);
+            var clock = new Clock(hour, minutes, null, false);
+            return new Reading(clock, null, end, Ji: true);
         }
 
         char? meridiem = null;
