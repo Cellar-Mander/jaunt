@@ -345,6 +345,9 @@ public class AddressParserTests
     [InlineData("Gob W4 P5 A15", "Lich? Goblet 4.5")] // a house has no apartment
     [InlineData("Gob W4 A 15", "Lich? Goblet 4._")] // the A must touch its number
     [InlineData("Gob W4 A15-3", "Lich? Goblet 4._ apt3")] // building then room, as after Apt
+    [InlineData("Gob W4 A0", "Lich? Goblet 4._ apt0")] // read as written, as Room 0 is
+    [InlineData("Gob W4 S Apt 0", "Lich? Goblet 4._ sub apt0")]
+    [InlineData("Gob one two three four five six S W4 A15", "Lich? Goblet 4._ sub apt15")] // the S isn't one of the 6 words skipped
     public void SingleLetterSubdivisionAndApartment(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
