@@ -12,7 +12,7 @@
     },
     "since": {
       "enabled": false,
-      "ignore-changes-in": [ "**/Fixtures/**", "**/Corpus/**" ]
+      "ignore-changes-in": [ "**/Fixtures/**", "**/Corpus/**", "**/*.csproj", "**/packages.lock.json" ]
     }
   }
 }
