@@ -17,6 +17,7 @@ All notable changes to Jaunt. Versions match the plugin version shown in `/xlplu
 - More Japanese Party Finder ads and shouts now show their address: an apartment building after the ward ("ミスト9 トップマスト1-36"), other spellings of a district or world ("ラべ", "ラベンダ", "ゴブレ", "神龍", "イフ"), kanji ward numbers ("一区") and the subdivision written before the ward ("ミスト拡張4区"). An apartment's wing is now read as its wing ("アパ1号棟41号室" is apartment 41, not 1), and wing 2 as the subdivision's building.
 - Party Finder ads and shouts that name an apartment's wing in English, such as "W30 Wing 2 A29" or "Wing1 #16", now show the apartment instead of only the ward or nothing.
 - Party Finder ads and shouts that write the subdivision, wing or apartment before the ward, such as "TMSub-W20-APT 18" or "#16 Wing1 1st Ward", now show the right apartment. Some showed the apartment of the same number in the ward's other building.
+- Party Finder ads and shouts that name the Sultana's Breath apartment building, such as "W16/Sultana's breath sub rm 11", now show the apartment instead of only the ward.
 
 ## 0.1.0.0 - 2026-11-25
 

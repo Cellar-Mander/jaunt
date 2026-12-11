@@ -2,7 +2,7 @@ using Jaunt.Core.Text;
 
 namespace Jaunt.Core.Tests;
 
-public class AddressParserTests
+public partial class AddressParserTests
 {
     /// <summary>
     /// Each address as "World[?] District W.P extras", where ? marks a world taken from the listing.
