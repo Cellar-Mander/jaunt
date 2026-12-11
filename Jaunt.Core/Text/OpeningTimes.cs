@@ -30,7 +30,7 @@ public static partial class OpeningTimes
 
         var always = FindAlways(tokens, used);
         var dates = FindDates(tokens, used, seen);
-        var spans = FindSpans(text, tokens, used);
+        var spans = FindSpans(text, tokens, used, seen);
         var (adDay, weekdays) = FindDays(text, tokens, spans);
         var now = FindNow(text, tokens, spans);
         var spanDates = DatesOfSpans(dates, spans);
@@ -106,6 +106,15 @@ public static partial class OpeningTimes
                 while (i < text.Length && char.IsLetter(text[i]) && !IsCjk(text[i]))
                     i++;
                 kind = Kind.Word;
+
+                // "4PMDec5": the AM or PM after an hour and the month run together
+                var month = start + 2;
+                if (tokens.Count > 0 && tokens[^1] is { Kind: Kind.Number } hour && hour.End == start
+                    && text.AsSpan(start, i - start) is ['A' or 'a' or 'P' or 'p', 'M' or 'm', ..] && Month(text[month..i]) is not null)
+                {
+                    tokens.Add(new Token(kind, start, month, text[start..month]));
+                    start = month;
+                }
             }
             else
             {

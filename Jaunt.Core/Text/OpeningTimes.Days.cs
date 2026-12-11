@@ -55,7 +55,7 @@ public static partial class OpeningTimes
     /// Every date, with the index of its first token: 7/11, 07.11., Nov 5th, 16th Nov. Skips the
     /// tokens of 24/7. Its own tokens need no marking: none of them can start a time, since a time
     /// needs AM/PM, a zone, a colon or 時 right after its hour, and <see cref="NumberedDateAt"/>
-    /// refuses a dotted date followed by AM or PM.
+    /// refuses a dotted date followed by AM, PM or a zone.
     /// </summary>
     private static List<(int First, DateOnly Date)> FindDates(List<Token> tokens, bool[] used, DateOnly seen)
     {
@@ -129,12 +129,12 @@ public static partial class OpeningTimes
         {
             while (d + 1 < dates.Count)
             {
-                // Stryker disable once Equality : a span never starts on a date's first token: N.NN is a clock only with AM/PM right after, which isn't a date, and N/N is never a clock
+                // Stryker disable once Equality : a span never starts on a date's first token: N.NN is a clock only with AM/PM or a zone right after, which isn't a date, and N/N is never a clock
                 if (dates[d + 1].First > span.First)
                     break;
                 d++;
             }
-            result[span] = dates[d].Date;
+            result[span] = span.Date ?? dates[d].Date;
         }
 
         return result;
@@ -175,9 +175,9 @@ public static partial class OpeningTimes
         if (IsSymbol(sep, '.') && second.Text.Length != 2 && !trailingDot)
             return null;
         if (IsSymbol(sep, '.') && !trailingDot && after is { Kind: Kind.Word } && after.Value.Start - second.End <= 1
-            && after.Value.Text.ToUpperInvariant() is "AM" or "PM")
+            && (after.Value.Text.ToUpperInvariant() is "AM" or "PM" || PointedMeridiem(tokens, i + 3) is not null || ZoneOf(after) is not null))
         {
-            return null; // 10.30 pm is a time
+            return null; // 10.30 pm, 10.30 P.M. and 10.30 ST are times
         }
 
         return NumberedDate(int.Parse(a.Text, CultureInfo.InvariantCulture), int.Parse(second.Text, CultureInfo.InvariantCulture), seen);
@@ -270,9 +270,11 @@ public static partial class OpeningTimes
             if (t.Kind == Kind.Word)
             {
                 var lower = t.Text.ToLowerInvariant();
-                if (lower is "today" or "tonight" or "tonite")
+                // "2NIGHT" and "2ORROW" are a number and a word
+                var two = At(tokens, i - 1) is { Kind: Kind.Number, Text: "2" } number && Adjacent(number, t) && !JoinedToPrevious(tokens, i - 1);
+                if (lower is "today" or "tonight" or "tonite" || (two && lower is "night" or "nite"))
                     day = day == OpeningDay.None ? OpeningDay.Today : day;
-                else if (lower == "tomorrow")
+                else if (lower == "tomorrow" || (two && lower is "orrow" or "morrow"))
                     day = day == OpeningDay.None ? OpeningDay.Tomorrow : day;
                 else
                     weekday = WeekdayOf(lower);

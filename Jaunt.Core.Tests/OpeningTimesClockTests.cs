@@ -131,6 +131,111 @@ public class OpeningTimesClockTests
     public void OtherCharactersDoNot(char c) => Assert.Equal("21:00- ST", P($"{c} 9 ST"));
 
     [Theory]
+    [InlineData("PROJECT XIV - Today 18pm ST ! Omega LB W29 P06", "today 18:00- ST")] // PM after a 24-hour hour
+    [InlineData("13pm-23pm ST", "13:00-23:00 ST")]
+    [InlineData("18pmST", "18:00- ST")]
+    [InlineData("Zal, Mist, W18 P31 - 830PM-1130PM EST", "20:30-23:30 EST")] // no colon
+    [InlineData("M/W 830pm to 10pm EST", "20:30-22:00 EST")]
+    [InlineData("kickstans up130aEST", "")] // run on from a word
+    [InlineData("kickstands up 130aPST", "01:30- PST")]
+    [InlineData("Room #50 - Open until 430am (EST)", "now -04:30")]
+    [InlineData("1030 pm EST", "22:30- EST")]
+    [InlineData("Sanctum of Loss opens with Gothy Beach Vibes! 10;30pm EST - Emp w26 p9", "22:30- EST")] // a semicolon
+    [InlineData("STARLIGHT Monday 18.00 ST Live DJs", "mon 18:00- ST")] // a dot with a zone
+    [InlineData("20:00-00.00 ST Open", "20:00-00:00 ST")]
+    [InlineData("NOW OPEN - 4.30-6.30 AEST", "now")] // the range's start isn't read, so its end isn't a start
+    [InlineData("10.12 ST", "22:12- ST")] // not 10 December
+    [InlineData("Booze, Bets, and Brawls! 9 P.M. EST - Bryn/Gob", "21:00- EST")] // points in P.M.
+    [InlineData("starting at 11 p.m. CST", "23:00- CST")]
+    [InlineData("9a.m", "09:00-")]
+    [InlineData("9 a.m.", "09:00-")]
+    [InlineData("9 p.m EST", "21:00- EST")]
+    [InlineData("859pm", "20:59-")]
+    [InlineData("LUMINOUS|10pm.est|Priml.Exo.Gob.w25.p60", "22:00- EST")] // a dot before the zone
+    [InlineData("10pm. est", "22:00-")] // but not a full stop
+    [InlineData("10pm .est", "22:00-")]
+    [InlineData("sweets n share stories.8pm est.", "20:00- EST")] // a word and a dot before the time
+    public void UnusualSpellings(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    // revert-check: not revert-sensitive (near misses of the spellings above, which must stay unread)
+    [InlineData("Plot 18 PM for an invite")] // PM me
+    [InlineData("plot 18pm")] // PM after an hour past 12 needs a zone
+    [InlineData("18+ only")]
+    [InlineData("18 P.M. ST")]
+    [InlineData("9 X.M. ST")]
+    [InlineData("9 P,M ST")]
+    [InlineData("9 P.X ST")]
+    [InlineData("9 P .M ST")]
+    [InlineData("9 P. M ST")]
+    [InlineData("24pm ST")]
+    [InlineData("13am ST")]
+    [InlineData("18p ST")]
+    [InlineData("500 PM me")] // a price
+    [InlineData("720p stream")]
+    [InlineData("860pm ST")] // not minutes
+    [InlineData("1330am EST")] // not an hour
+    [InlineData("12345pm EST")]
+    [InlineData("2300 ST")] // no AM or PM
+    [InlineData("300 PT")]
+    [InlineData("18.2, 20.1 ST")] // map coordinates
+    [InlineData("10;30")]
+    [InlineData("W12;30")]
+    [InlineData("kickstands up 130aEST")] // AEST is a zone, so this has no AM
+    [InlineData("w25.p60.9 ST")]
+    [InlineData("2.3.4pm")] // a run of numbers
+    [InlineData("gg/8pm")]
+    [InlineData("call 555.0830.1130")]
+    public void NearMissesOfUnusualSpellings(string text) => Assert.Equal("", P(text));
+
+    [Theory]
+    [InlineData("LT8:00~ワチュン・ペロ", "08:00-")] // LT is local time
+    [InlineData("LT6:25~45 グリダニア", "06:25-")] // minutes alone aren't read as an end
+    [InlineData("LT13:30終了です", "-13:30")]
+    [InlineData("LT1300閉店", "-13:00")]
+    [InlineData("閉店LT1200 ごゆるりと", "-12:00")]
+    [InlineData("黄金Aつあー LT 1430 Wachunpelo", "14:30-")]
+    [InlineData("LT2430 です", "00:30-")]
+    [InlineData("本日のLT12:30~LT13:30にて", "today 12:30-13:30")]
+    [InlineData("和風カフェ[LT3]", "")]
+    [InlineData("和風カフェ LT  1430", "")] // two spaces
+    [InlineData("LT130 です", "")]
+    [InlineData("LT2530 です", "")]
+    [InlineData("シャキ待ち〇/20:30〆", "-20:30")] // a closing time after a slash or a colon
+    [InlineData("ゴブ17-33/10時頃〆", "-10:00")]
+    [InlineData("最寄エーテナナモ大風車:12時〆", "-12:00")]
+    [InlineData("ラベ 2:12時〆", "")]
+    [InlineData("ゴブ17/10時から", "")] // an opening time after a slash isn't read
+    [InlineData("ゴブ17/12〆", "")]
+    [InlineData("アスラ ミスト15-37 1455〆", "-14:55")]
+    [InlineData("アパ41 0530〆", "-05:30")]
+    [InlineData("1230終了", "-12:30")]
+    [InlineData("1300閉店", "-13:00")]
+    [InlineData("24;00〆", "-00:00")]
+    [InlineData("メテオ用心棒ミスト25-24 〆16時", "-16:00")] // a plot before 〆
+    [InlineData("FCランク6までお手伝いさん募集", "")]
+    [InlineData("1000まで", "")] // may be a price
+    [InlineData("230〆", "")]
+    [InlineData("2530〆", "")]
+    [InlineData("気軽にお越し下さい!17;30〆", "-17:30")]
+    [InlineData("無料 19;20迄", "-19:20")]
+    [InlineData("25;30〆", "")]
+    [InlineData("17時閉店", "-17:00")]
+    [InlineData("18時迄", "-18:00")]
+    [InlineData("8時ごろ閉店", "-08:00")]
+    [InlineData("16時ぐらいまで", "-16:00")]
+    [InlineData("7時頃〆", "-07:00")]
+    [InlineData("20時頃から", "20:00-")]
+    [InlineData("「閉店19時予定」", "-19:00")]
+    [InlineData("開店19時", "19:00-")]
+    [InlineData("17時閉店 20時開店", "-17:00 ; 20:00-")] // only a time joined to 閉店 is its closing time
+    [InlineData("ゴブ 10-29迄", "")] // a plot
+    [InlineData("4閉店予定", "")]
+    [InlineData("主10時まで離席", "")] // the host is away until then
+    [InlineData("主13時迄離席 20時close", "-20:00")]
+    public void JapaneseClosingAndLocalTimes(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("7-11 PM EST", "19:00-23:00 EST")] // only the end says PM
     [InlineData("2 - 6a", "02:00-06:00")] // only the end says AM
     [InlineData("11-3 EST", "23:00-03:00 EST")] // neither: evening, then the end within 12 hours
