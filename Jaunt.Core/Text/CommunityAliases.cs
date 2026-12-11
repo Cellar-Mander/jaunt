@@ -62,17 +62,16 @@ internal static class CommunityAliases
         new(District.LavenderBeds, "Lavender Beds"), new(District.LavenderBeds, "Lavender Bed"),
         new(District.LavenderBeds, "Lav Beds"), new(District.LavenderBeds, "Lav Bed"), new(District.LavenderBeds, "Lav B"),
         new(District.LavenderBeds, "Lav"), new(District.LavenderBeds, "LB"), new(District.LavenderBeds, "ラベ"),
-        new(District.LavenderBeds, "Lavenderbeds"), new(District.LavenderBeds, "Lavenderbed"),
+        new(District.LavenderBeds, "Lavenderbed"),
         new(District.LavenderBeds, "らべ"), new(District.LavenderBeds, "ラベンダー"), new(District.LavenderBeds, "ラベンダ"),
-        new(District.LavenderBeds, "ラヘ"), new(District.LavenderBeds, "ラベベ"), new(District.LavenderBeds, "らべんだー"),
+        new(District.LavenderBeds, "ラヘ"),
         new(District.Goblet, "Goblet"), new(District.Goblet, "Gob"), new(District.Goblet, "Gobby"),
         new(District.Goblet, "ゴブレット"), new(District.Goblet, "ゴブ"), new(District.Goblet, "ゴブレ"),
         new(District.Goblet, "ごぶ"),
         new(District.Shirogane, "Shiro"),
         new(District.Empyreum, "Empy"), new(District.Empyreum, "Emp"), new(District.Empyreum, "Em"),
         new(District.Empyreum, "Emperyum"), new(District.Empyreum, "エンピ"),
-        new(District.Empyreum, "エンピリアル"), new(District.Empyreum, "エンピリアム"), new(District.Empyreum, "エンピアレム"),
-        new(District.Empyreum, "エンピレア"),
+        new(District.Empyreum, "エンピリアル"),
     ];
 
     public static readonly (string Name, Gazetteer.Keyword Keyword)[] Keywords =
@@ -86,6 +85,7 @@ internal static class CommunityAliases
         ("Apt", Gazetteer.Keyword.Apartment), ("Apartment", Gazetteer.Keyword.Apartment),
         ("個室", Gazetteer.Keyword.Room), ("Room", Gazetteer.Keyword.Room), ("Rm", Gazetteer.Keyword.Room),
         ("拡張", Gazetteer.Keyword.Subdivision), ("拡張街", Gazetteer.Keyword.Subdivision),
+        ("拡張区", Gazetteer.Keyword.Subdivision), ("拡", Gazetteer.Keyword.Subdivision),
         ("Subdivision", Gazetteer.Keyword.Subdivision),
         ("Sub", Gazetteer.Keyword.Subdivision),
         ("表", Gazetteer.Keyword.MainDivision), ("Main", Gazetteer.Keyword.MainDivision),
@@ -97,7 +97,7 @@ internal static class CommunityAliases
         ("Kobai Goten", Gazetteer.Keyword.Building), ("Ingleside", Gazetteer.Keyword.Building),
         ("The Topmast", Gazetteer.Keyword.Building), ("ナナモ大風車", Gazetteer.Keyword.Building),
         ("ナナモ", Gazetteer.Keyword.Building), ("リリー", Gazetteer.Keyword.Building), ("リリヒル", Gazetteer.Keyword.Building),
-        ("イングル", Gazetteer.Keyword.Building),
+        ("リリ", Gazetteer.Keyword.Building), ("イングル", Gazetteer.Keyword.Building),
         ("LHS", Gazetteer.Keyword.Building), ("RHS", Gazetteer.Keyword.Building),
     ];
 }
