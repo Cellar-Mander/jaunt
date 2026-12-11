@@ -28,8 +28,8 @@ public static partial class OpeningTimes
     private static readonly string[] Months =
         ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-    /// <summary>"24/7" or "always open".</summary>
-    private static bool FindAlways(List<Token> tokens, bool[] used)
+    /// <summary>"24/7", "always open" or 24時間営業 (open 24 hours), but not 24時間営業終わって (the 24 hours are over).</summary>
+    private static bool FindAlways(string text, List<Token> tokens, bool[] used)
     {
         var found = false;
         for (var i = 0; i < tokens.Count; i++)
@@ -42,7 +42,9 @@ public static partial class OpeningTimes
                 used[i] = used[i + 1] = used[i + 2] = true;
                 found = true;
             }
-            else if (IsWord(tokens[i], "always") && IsWord(next, "open"))
+            else if ((IsWord(tokens[i], "always") && IsWord(next, "open"))
+                || (tokens[i] is { Kind: Kind.Number, Text: "24" } && text.AsSpan(tokens[i].End) is ['時', '間', '営', '業', .. var rest]
+                    && rest is not ['終', ..]))
             {
                 found = true;
             }
@@ -99,6 +101,9 @@ public static partial class OpeningTimes
                 return (named.Value, j + 1);
         }
 
+        if (t.Kind == Kind.Number && JapaneseDate(tokens, i, seen) is { } japanese)
+            return (japanese, i + 4);
+
         var mo = MonthOf(t);
         if (mo is not null)
         {
@@ -138,6 +143,21 @@ public static partial class OpeningTimes
         }
 
         return result;
+    }
+
+    /// <summary>12月5日 at <paramref name="i"/>, but not 12月31日まで (until then), or null.</summary>
+    private static DateOnly? JapaneseDate(List<Token> tokens, int i, DateOnly seen)
+    {
+        var month = tokens[i];
+        if (month.Text.Length > 2 || At(tokens, i + 1) is not { Kind: Kind.Cjk, Text: "月" } || At(tokens, i + 2) is not { Kind: Kind.Number, Text.Length: <= 2 } day
+            || At(tokens, i + 3) is not { Kind: Kind.Cjk, Text: "日" } || !Adjacent(month, tokens[i + 1]) || !Adjacent(tokens[i + 1], day)
+            || !Adjacent(day, tokens[i + 3]) || At(tokens, i + 4) is { Kind: Kind.Cjk, Text: "迄" }
+            || (At(tokens, i + 4) is { Kind: Kind.Cjk, Text: "ま" } && At(tokens, i + 5) is { Kind: Kind.Cjk, Text: "で" }))
+        {
+            return null;
+        }
+
+        return Day(int.Parse(month.Text, CultureInfo.InvariantCulture), day, seen);
     }
 
     /// <summary>

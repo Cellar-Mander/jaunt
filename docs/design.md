@@ -15,7 +15,8 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   doesn't count when a time, "from", "tonight", a weekday and the like follow it, or a word says
   what is open ("Open Stage", "Open Recruitment", "open to all", "Applications open", "Auditions are
   open"). "starts now" and "now hiring" don't count. A closing time with no start ("open until 1am") belongs to the now opening.
-- **Always**: "24/7" and "always open". 24/7 is never a date.
+- **Always**: "24/7", "always open" and 24時間営業 (open 24 hours), but not 24時間営業終わって (the 24 hours
+  are over). 24/7 is never a date.
 - **Times** need AM/PM, a zone, minutes or 時 after the hour; a bare number ("Gob 14-35", "W30") is
   not a time. Bare hours 1–11 read as evening ("8-12" is 20:00–00:00); a leading zero, an hour over
   12 or Japanese text in the ad means the 24-hour clock. In a range, the side without AM/PM takes
@@ -31,9 +32,11 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   (`25-24 〆16時`, `ランク6まで`). A four-digit one needs 〆, 終了 or 閉店
   (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). Any time with
   minutes may follow 営業時間 or 活動時間 and a colon (`営業時間:0:00~3:00`). まで離席 is how long the
-  host is away, not a time.
-- **A date after each time** (`4PMDec5-5PMDec7 AEDT`): only the start is read, as an opening holds no
-  closing date, so it counts as open from then while the ad is listed.
+  host is away, not a time, and so is a number before 時間 (`約2時間`, `あと9時間`). A wave dash joins
+  a range like a tilde (`21〜23時`).
+- **A date with each time**, after it (`4PMDec5-5PMDec7 AEDT`) or before it (`12月5日14時〜12月7日15時 JST`):
+  only the start is read, as an opening holds no closing date, so it counts as open from then while
+  the ad is listed.
 - **Zones** as written: ST is server time (UTC). US and Australian names give the place, not the
   offset: "EST" in July is New York's daylight time, since ads write EST all year. Unknown or
   missing zones use the region default (`aca1be81`): NA New York, OCE Sydney, JP Tokyo, EU Berlin
@@ -45,7 +48,8 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   dates take whichever of month/day and day/month is nearer the day seen, month/day on a tie; a
   year is never written, so the nearest year is used. a/b right after a district's name, with only
   `-`, `|`, `.`, `,` or `:` between, is a ward and plot ("Mist 3/31", "Shiro-9/24"), not a date, when
-  a is 1–30 and b 1–60. `1/2 NITE` is half a night, not a date.
+  a is 1–30 and b 1–60. `1/2 NITE` is half a night, not a date. Japanese dates are written 12月5日;
+  one followed by まで or 迄 (until then) isn't an opening.
 - **Resolving**: an undated start is today's in the ad's zone on the day the ad was first seen with
   its text, so "from 9pm" still listed after midnight is the opening under way, unless yesterday's
   overnight opening is still running. Likewise "tonight" with an end after midnight (before its

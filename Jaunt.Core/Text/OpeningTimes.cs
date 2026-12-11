@@ -28,7 +28,7 @@ public static partial class OpeningTimes
         var used = new bool[tokens.Count];
         var twentyFourHour = tokens.Any(t => t.Kind == Kind.Cjk);
 
-        var always = FindAlways(tokens, used);
+        var always = FindAlways(text, tokens, used);
         var dates = FindDates(tokens, used, seen);
         var spans = FindSpans(text, tokens, used, seen);
         var (adDay, weekdays) = FindDays(text, tokens, spans);
