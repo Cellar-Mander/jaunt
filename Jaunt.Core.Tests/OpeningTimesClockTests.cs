@@ -291,6 +291,7 @@ public class OpeningTimesClockTests
     [InlineData("13面ルーレット! (50〜500万bet)", "")]
     [InlineData("メンバー募集!10〜12月開始の完全新規さん限定", "")]
     [InlineData("本日 22:00〜 有料対話店&Bar", "today 22:00-")]
+    [InlineData("〜23時", "23:00-")] // 〜 before a time alone isn't a closing time, as ~ is: 10〜12月 is months
     public void WaveDash(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]

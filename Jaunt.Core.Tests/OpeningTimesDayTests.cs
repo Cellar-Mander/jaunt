@@ -209,6 +209,10 @@ public class OpeningTimesDayTests
     [InlineData("氷と炎の祭り 12月5日14時〜12月7日15時 JST Make-A-Wish", "2026-12-05 14:00- JST")] // only the start of a range across days
     [InlineData("12月5日14:00〜12月7日15:00 JST", "2026-12-05 14:00- JST")]
     [InlineData("12/5 14:00~12/7 15:00", "2026-12-05 14:00-")]
+    [InlineData("12月5日14時〜12月7日15時 PT募集", "2026-12-05 14:00-")] // PT run into 募集 is a party, not a zone
+    [InlineData("12月5日14時〜12月7日15時  JST", "2026-12-05 14:00-")]
+    [InlineData("12月5日14時〜12月7日15時 JST!", "2026-12-05 14:00- JST")] // a mark after the zone is fine // a zone two spaces on isn't the time's
+    [InlineData("9pm-24/7 10pm", "21:00- ; 22:00- ; always")] // 24/7 is no date at the end of a range
     [InlineData("Start from 12 Dec, 6am to 14 Dec 8am", "2026-12-12 06:00-")]
     [InlineData("12月5日14〜12月7日15", "2026-12-05")] // neither side is a time
     [InlineData("RP対話店Bar【Petit Ecrin】12月11日枠 ご予約開始しています!", "2026-12-11")]

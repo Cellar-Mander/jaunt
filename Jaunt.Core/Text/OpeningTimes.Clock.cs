@@ -55,7 +55,7 @@ public static partial class OpeningTimes
                     j++;
                 if (At(tokens, j) is { Kind: Kind.Word, Text: "LT" })
                     j++; // LT12:30~LT13:30
-                if (DatedEnd(text, tokens, j, first, seen) is { } datedEnd)
+                if (DatedEnd(text, tokens, used, j, first, seen) is { } datedEnd)
                 {
                     spans.Add(new Span(first.Clock, null, first.Zone ?? datedEnd.Zone, i, datedEnd.Last));
                     i = datedEnd.Last + 1;
@@ -144,9 +144,9 @@ public static partial class OpeningTimes
     /// as the zone after it and the index of its last token, or null. Like <see cref="DatedRange"/>, only the
     /// start is read; it takes the date before it.
     /// </summary>
-    private static (string? Zone, int Last)? DatedEnd(string text, List<Token> tokens, int j, Reading first, DateOnly seen)
+    private static (string? Zone, int Last)? DatedEnd(string text, List<Token> tokens, bool[] used, int j, Reading first, DateOnly seen)
     {
-        if (At(tokens, j) is not { Kind: Kind.Number } || DateAt(tokens, j, seen) is not { } to
+        if (At(tokens, j) is not { Kind: Kind.Number } || used[j] || DateAt(tokens, j, seen) is not { } to
             || At(tokens, to.Next) is not { Kind: Kind.Number } || ReadClock(text, tokens, to.Next) is not { } end
             || !(first.Qualified || end.Qualified))
         {
@@ -155,7 +155,9 @@ public static partial class OpeningTimes
 
         if (end.Zone is not null)
             return (end.Zone, end.Next - 1);
-        var zone = ZoneOf(At(tokens, end.Next)); // 15時 JST: 時 reads no zone
+        // 15時 JST: 時 reads no zone. Spaced at most once and standing alone, so PT募集 (party wanted) is no zone.
+        var zone = At(tokens, end.Next) is { } z && z.Start - tokens[end.Next - 1].End <= 1
+            && !(At(tokens, end.Next + 1) is { Kind: not Kind.Symbol } run && Adjacent(z, run)) ? ZoneOf(z) : null;
         return (zone, zone is null ? end.Next - 1 : end.Next);
     }
 
