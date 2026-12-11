@@ -99,7 +99,7 @@ public static class WebLinks
     /// <summary>
     /// A link's address as its tooltip shows it and as it opens, for per-frame code. .NET builds
     /// <see cref="Uri.AbsoluteUri"/> on first read, which allocates, so <paramref name="filled"/> says
-    /// whether this call worked it out (as <c>AllocationWatch.Filled()</c> counts); later calls for
+    /// whether this call worked it out (as <see cref="Display.AllocationWatch.Filled"/> counts); later calls for
     /// the same <see cref="Uri"/> allocate nothing. Use from the draw thread only.
     /// </summary>
     public static string Address(Uri uri, out bool filled)

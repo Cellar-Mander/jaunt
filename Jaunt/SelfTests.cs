@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.SelfTest;
 using Jaunt.Core.Browser;
+using Jaunt.Core.Display;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
 using Jaunt.Listings;
@@ -150,7 +151,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
     private const int WatchedFrames = 120;
 
     // Needs both windows already open, as docs/smoke-test.md says, since opening the browser fetches.
-    // Frames that rebuilt the list or filled a cache are left out (AllocationWatch); the rest must
+    // Frames that rebuilt the list, filled a cache or paused for a GC are left out (AllocationWatch); the rest must
     // allocate nothing, and most frames must be such steady ones, or a cache refilled every frame would
     // hide an allocation
     private IEnumerable<object?> DrawsWithoutAllocating()
@@ -184,7 +185,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         {
             var drawn = windows[i].Watch.Frames - start[i];
             Check(drawn > 0, $"the {windows[i].Name} didn't draw; uncollapse it");
-            Check(steady[i] * 2 >= drawn, $"the {windows[i].Name} filled a cache on {drawn - steady[i]} of {drawn} frames");
+            Check(steady[i] * 2 >= drawn, $"the {windows[i].Name} filled a cache or paused for a GC on {drawn - steady[i]} of {drawn} frames");
             Check(worst[i] == 0, $"the {windows[i].Name} allocated up to {worst[i]} bytes in a frame");
         }
     }
