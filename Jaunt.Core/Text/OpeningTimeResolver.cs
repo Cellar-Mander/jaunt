@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+
 namespace Jaunt.Core.Text;
 
 /// <summary>A Party Finder region: the data centres one listing can be seen from.</summary>
@@ -38,8 +41,8 @@ public sealed record OpeningWindow(bool Now, bool Always, DateOnly? Day, DateTim
 /// </summary>
 /// <remarks>
 /// A written US or Australian zone names the place, not the offset: ads write "EST" all year, so
-/// "EST" in July means New York's daylight time. ST (server time) is UTC. With no zone, the region
-/// default from <c>aca1be81</c> applies.
+/// "EST" in July means New York's daylight time. ST (server time) is UTC, and GMT+8 is UTC+8 all
+/// year. With no zone, the region default from <c>aca1be81</c> applies.
 /// </remarks>
 public static class OpeningTimeResolver
 {
@@ -92,10 +95,34 @@ public static class OpeningTimeResolver
             _ => language is "de" or "fr" ? "Europe/Berlin" : "Europe/London",
         });
 
+    // A fixed offset's zone, made once per offset: an ad can only write a few
+    private static readonly ConcurrentDictionary<TimeSpan, TimeZoneInfo> Offsets = new();
+
     /// <summary>The zone an ad writes, or null when it writes none or one this doesn't know.</summary>
     /// <param name="written">The zone as written (<see cref="OpeningTime.Zone"/>), or null.</param>
-    public static TimeZoneInfo? Written(string? written) =>
-        written is not null && ZoneIds.TryGetValue(written, out var id) ? Find(id) : null;
+    public static TimeZoneInfo? Written(string? written)
+    {
+        if (written is null)
+            return null;
+        if (ZoneIds.TryGetValue(written, out var id))
+            return Find(id);
+        return OffsetOf(written) is { } offset
+            ? Offsets.GetOrAdd(offset, o => TimeZoneInfo.CreateCustomTimeZone((o < TimeSpan.Zero ? "UTC-" : "UTC+") + o.ToString("hh\\:mm", CultureInfo.InvariantCulture), o, null, null))
+            : null;
+    }
+
+    /// <summary>The offset GMT+8, UTC-5 or UTC+5:30 names (UTC+8, not POSIX's reversed sign), or null.</summary>
+    private static TimeSpan? OffsetOf(string written)
+    {
+        if (written.Length < 5 || !(written.StartsWith("GMT", StringComparison.OrdinalIgnoreCase) || written.StartsWith("UTC", StringComparison.OrdinalIgnoreCase))
+            || written[3] is not ('+' or '-') || !TimeSpan.TryParseExact(written.AsSpan(4), ["%h", "h\\:mm"], CultureInfo.InvariantCulture, out var offset)
+            || offset > TimeSpan.FromHours(14))
+        {
+            return null;
+        }
+
+        return written[3] == '-' ? -offset : offset;
+    }
 
     /// <summary>Every zone an ad can write, once each, in a fixed order.</summary>
     public static IEnumerable<TimeZoneInfo> WritableZones => WindowsIds.Keys.Select(Find);

@@ -47,10 +47,11 @@ public static partial class OpeningTimes
                 continue;
             }
 
-            // A range: a separator, then a second time. A dash may run on ("--") or end in an arrow ("->").
-            if (IsRangeSeparator(At(tokens, first.Next)))
+            // A range: a separator or から (from), then a second time. A dash may run on ("--") or end in an arrow ("->").
+            var kara = From(tokens, first.Next);
+            if (kara || IsRangeSeparator(At(tokens, first.Next)))
             {
-                var j = first.Next + 1;
+                var j = first.Next + (kara ? 2 : 1);
                 while (IsSymbol(At(tokens, j), '-') || IsSymbol(At(tokens, j), '>'))
                     j++;
                 if (At(tokens, j) is { Kind: Kind.Word, Text: "LT" })
@@ -165,6 +166,10 @@ public static partial class OpeningTimes
     private static bool IsRangeSeparator(Token? t) =>
         t is { Kind: Kind.Symbol, Text: "-" or "–" or "—" or "~" or "〜" }
         || (t is { Kind: Kind.Word } && t.Value.Text.ToLowerInvariant() is "to" or "till" or "til" or "until");
+
+    /// <summary>から (from) at <paramref name="i"/>, which joins two times into a range: 15時から16時まで, 17時から19時オープン.</summary>
+    private static bool From(List<Token> tokens, int i) =>
+        At(tokens, i) is { Kind: Kind.Cjk, Text: "か" } ka && At(tokens, i + 1) is { Kind: Kind.Cjk, Text: "ら" } ra && Adjacent(ka, ra);
 
     /// <summary>"until 11pm", "till", "--2am", "~17:00", "〆14:00", "閉店19時", "閉店LT1200".</summary>
     private static bool EndPrefix(List<Token> tokens, int i)
@@ -307,6 +312,12 @@ public static partial class OpeningTimes
             }
         }
 
+        if (zone is "GMT" or "UTC" && Offset(tokens, next) is { } offset)
+        {
+            zone += offset.Text;
+            next = offset.Next;
+        }
+
         var leadingZero = h.Text.Length is 2 or 4 && h.Text[0] == '0';
         if (compact && !(joinedAmPm || (meridiem is not null && zone is not null)))
         {
@@ -360,6 +371,32 @@ public static partial class OpeningTimes
         }
 
         return (null, i);
+    }
+
+    /// <summary>
+    /// The offset after GMT or UTC at <paramref name="i"/>, as written ("+8", "-5", "+5:30"), and the index
+    /// after it, or null. A space may come before the sign ("GMT +8") but not after it, and the hours go up
+    /// to 14, as offsets do. Hours with a word joined are the next time ("9pm GMT-11pm"), not an offset.
+    /// </summary>
+    private static (string Text, int Next)? Offset(List<Token> tokens, int i)
+    {
+        if (At(tokens, i) is not { Kind: Kind.Symbol, Text: "+" or "-" } sign || sign.Start - tokens[i - 1].End > 1
+            || At(tokens, i + 1) is not { Kind: Kind.Number, Text.Length: <= 2 } hours || !Adjacent(sign, hours)
+            || int.Parse(hours.Text, CultureInfo.InvariantCulture) > 14)
+        {
+            return null;
+        }
+
+        var text = sign.Text + hours.Text;
+        var next = i + 2;
+        if (IsSymbol(At(tokens, next), ':') && Adjacent(hours, tokens[next]) && At(tokens, next + 1) is { Kind: Kind.Number, Text.Length: 2 } minutes
+            && Adjacent(tokens[next], minutes) && int.Parse(minutes.Text, CultureInfo.InvariantCulture) <= 59)
+        {
+            text += ":" + minutes.Text;
+            next += 2;
+        }
+
+        return At(tokens, next) is { Kind: Kind.Word } joined && Adjacent(tokens[next - 1], joined) ? null : (text, next);
     }
 
     /// <summary>A zone's name upper-cased, or null when the token isn't one.</summary>

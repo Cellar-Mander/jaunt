@@ -221,7 +221,7 @@ public class OpeningTimesDayTests
     [InlineData("12月5日14時〜12月7日15時 JST open", "2026-12-05 14:00- JST")] // the zone ends the range, so open after it says when
     [InlineData("RP対話店Bar【Petit Ecrin】12月11日枠 ご予約開始しています!", "2026-12-11")]
     [InlineData("クリスマスマーケット!!12月19日21時~出店希望", "2026-12-19 21:00-")]
-    [InlineData("12月5日15時から16時まで", "2026-12-05 -16:00 ; 2026-12-05 15:00-")]
+    [InlineData("12月5日15時から16時まで", "2026-12-05 15:00-16:00")]
     [InlineData("詳細はX 12月5日(土) クリスマスSS撮影会を開催!!", "2026-12-05")]
     [InlineData("《12月31日まで見学できます!》", "")] // until then
     [InlineData("12月31日迄", "")]
