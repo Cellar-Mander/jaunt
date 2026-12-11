@@ -64,7 +64,7 @@ public static partial class OpeningTimes
                 }
 
                 var second = At(tokens, j) is { Kind: Kind.Number } && !used[j] ? ReadClock(text, tokens, j) : null;
-                if (second is { } end && (first.Qualified || end.Qualified))
+                if (second is { } end && (first.Qualified || end.Qualified) && !(kara && HostAway(text, tokens, end)))
                 {
                     spans.Add(new Span(first.Clock, end.Clock, end.Zone ?? first.Zone, i, end.Next - 1));
                     i = end.Next;
@@ -376,7 +376,8 @@ public static partial class OpeningTimes
     /// <summary>
     /// The offset after GMT or UTC at <paramref name="i"/>, as written ("+8", "-5", "+5:30"), and the index
     /// after it, or null. A space may come before the sign ("GMT +8") but not after it, and the hours go up
-    /// to 14, as offsets do. Hours with a word joined are the next time ("9pm GMT-11pm"), not an offset.
+    /// to 14, as offsets do. Hours with a word joined or a zone after are the next time ("9pm GMT-11pm",
+    /// "20:00 GMT -01:00 GMT"), not an offset.
     /// </summary>
     private static (string Text, int Next)? Offset(List<Token> tokens, int i)
     {
@@ -396,7 +397,9 @@ public static partial class OpeningTimes
             next += 2;
         }
 
-        return At(tokens, next) is { Kind: Kind.Word } joined && Adjacent(tokens[next - 1], joined) ? null : (text, next);
+        return At(tokens, next) is { Kind: Kind.Word } after && (Adjacent(tokens[next - 1], after) || (after.Start - tokens[next - 1].End == 1 && ZoneOf(after) is not null))
+            ? null
+            : (text, next);
     }
 
     /// <summary>A zone's name upper-cased, or null when the token isn't one.</summary>

@@ -370,6 +370,9 @@ public class OpeningTimesClockTests
     [InlineData("9pm GMT  +8", "21:00- GMT")] // two spaces before it
     [InlineData("9pm GMT+15", "21:00- GMT")] // no offset is over 14 hours
     [InlineData("9pm GMT+108", "21:00- GMT")]
+    [InlineData("9pm GMT+8:75", "21:00- GMT+8")] // minutes over 59 aren't read, the hours are
+    [InlineData("20:00 GMT -01:00 GMT", "20:00-01:00 GMT")] // a zone after it: the end of a range
+    [InlineData("20:00 GMT -01:00  GMT", "20:00- GMT-01:00")] // but not two spaces away
     [InlineData("9pm EST+8", "21:00- EST")] // only GMT and UTC take an offset
     [InlineData("Shiro W11 P38 19-22+ST Come", "")] // +ST is an age marker
     public void NearMissesOfOffsets(string text, string expected) => Assert.Equal(expected, P(text));
@@ -390,5 +393,6 @@ public class OpeningTimesClockTests
     [InlineData("8.0から始める零式", "")]
     [InlineData("15時か ら16時", "15:00- ; 16:00-")] // から split by a space
     [InlineData("15時から", "15:00-")]
+    [InlineData("15時から16時まで離席", "15:00-")] // the host is away until 16時
     public void NearMissesOfKara(string text, string expected) => Assert.Equal(expected, P(text));
 }
