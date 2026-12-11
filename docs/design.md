@@ -26,7 +26,8 @@ instants. `OpeningTimesCorpusTests` checks every labelled corpus ad (`Corpus/REA
   (`9 P.M.`), and a dot may join a word, time and zone (`2NIGHT.10pm.est`).
 - **Japanese forms**: LT before a time is local time, so no zone is stated, and the time may lack a
   colon (`LT1430`). A time is a closing time before 〆, まで, 迄, 終了, 閉店 or "close", with 頃, ごろ,
-  くらい or ぐらい allowed between, or after 閉店 or 〆. A four-digit one needs 〆, 終了 or 閉店
+  くらい or ぐらい allowed between, or after 閉店 or 〆. A bare number before one isn't
+  (`25-24 〆16時`, `ランク6まで`). A four-digit one needs 〆, 終了 or 閉店
   (`1455〆`). One with minutes or 時 may follow a slash or colon (`17-33/10時頃〆`). まで離席 is how long
   the host is away, not a time.
 - **A date after each time** (`4PMDec5-5PMDec7 AEDT`): only the start is read, as an opening holds no

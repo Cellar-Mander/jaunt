@@ -148,6 +148,9 @@ public class OpeningTimesClockTests
     [InlineData("Booze, Bets, and Brawls! 9 P.M. EST - Bryn/Gob", "21:00- EST")] // points in P.M.
     [InlineData("starting at 11 p.m. CST", "23:00- CST")]
     [InlineData("9a.m", "09:00-")]
+    [InlineData("9 a.m.", "09:00-")]
+    [InlineData("9 p.m EST", "21:00- EST")]
+    [InlineData("859pm", "20:59-")]
     [InlineData("LUMINOUS|10pm.est|Priml.Exo.Gob.w25.p60", "22:00- EST")] // a dot before the zone
     [InlineData("10pm. est", "22:00-")] // but not a full stop
     [InlineData("10pm .est", "22:00-")]
@@ -160,6 +163,11 @@ public class OpeningTimesClockTests
     [InlineData("plot 18pm")] // PM after an hour past 12 needs a zone
     [InlineData("18+ only")]
     [InlineData("18 P.M. ST")]
+    [InlineData("9 X.M. ST")]
+    [InlineData("9 P,M ST")]
+    [InlineData("9 P.X ST")]
+    [InlineData("9 P .M ST")]
+    [InlineData("9 P. M ST")]
     [InlineData("24pm ST")]
     [InlineData("13am ST")]
     [InlineData("18p ST")]
@@ -202,6 +210,10 @@ public class OpeningTimesClockTests
     [InlineData("アスラ ミスト15-37 1455〆", "-14:55")]
     [InlineData("アパ41 0530〆", "-05:30")]
     [InlineData("1230終了", "-12:30")]
+    [InlineData("1300閉店", "-13:00")]
+    [InlineData("24;00〆", "-00:00")]
+    [InlineData("メテオ用心棒ミスト25-24 〆16時", "-16:00")] // a plot before 〆
+    [InlineData("FCランク6までお手伝いさん募集", "")]
     [InlineData("1000まで", "")] // may be a price
     [InlineData("230〆", "")]
     [InlineData("2530〆", "")]

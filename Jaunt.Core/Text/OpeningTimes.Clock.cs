@@ -9,10 +9,10 @@ public static partial class OpeningTimes
     /// <param name="Date">The date written with the time itself ("4PMDec5-5PMDec7"), or null to use the dates around it.</param>
     private sealed record Span(Clock? Start, Clock? End, string? Zone, int First, int Last, DateOnly? Date = null);
 
+    /// <param name="Next">The index of the token after the time.</param>
     /// <param name="Ji">Whether 時 follows the hour.</param>
     /// <param name="Dotted">Whether a dot comes between hour and minutes.</param>
-    /// <param name="Next">The index of the token after the time.</param>
-    private readonly record struct Reading(Clock Clock, string? Zone, bool Ji, bool Dotted, int Next)
+    private readonly record struct Reading(Clock Clock, string? Zone, int Next, bool Ji = false, bool Dotted = false)
     {
         /// <summary>
         /// Whether a lone number is plainly a time: AM/PM, a zone, minutes or 時. "@" alone isn't
@@ -111,7 +111,7 @@ public static partial class OpeningTimes
     }
 
     /// <summary>
-    /// A range with a date after each time ("4PMDec5-5PMDec7 AEDT"), as its start and the zone after it,
+    /// A range with a date after each time ("4PMDec5-5PMDec7 AEDT"), as its start and the first zone in it,
     /// or null. The end is left out: an <see cref="OpeningTime"/> can't end days after it starts, and one
     /// with no end lasts while the ad is listed.
     /// </summary>
@@ -126,7 +126,7 @@ public static partial class OpeningTimes
         }
 
         var zone = ZoneOf(At(tokens, to.Next));
-        return new Span(first.Clock, null, zone ?? second.Zone ?? first.Zone, i, zone is null ? to.Next - 1 : to.Next, from.Date);
+        return new Span(first.Clock, null, first.Zone ?? second.Zone ?? zone, i, zone is null ? to.Next - 1 : to.Next, from.Date);
     }
 
     /// <summary>A dash, en or em dash, tilde, "to", "till", "til" or "until" between two times.</summary>
@@ -155,11 +155,11 @@ public static partial class OpeningTimes
     }
 
     /// <summary>
-    /// "18時〆", "16時close", "23時くらいまで", "10時頃〆", "LT13:30終了". A bare number counts only before
-    /// 〆, まで or close ("10-29迄" is a plot).
+    /// "18時〆", "16時close", "23時くらいまで", "10時頃〆", "LT13:30終了". Never a bare number: "25-24 〆16時" is
+    /// a plot, and "ランク6まで" a rank.
     /// </summary>
     private static bool EndSuffix(string text, List<Token> tokens, Reading time) =>
-        LengthOfAny(AfterAbout(text, tokens, time), time.Qualified ? ["〆", "まで", "迄", "終了", "閉店", "close"] : ["〆", "まで", "close"]) > 0;
+        time.Qualified && LengthOfAny(AfterAbout(text, tokens, time), ["〆", "まで", "迄", "終了", "閉店", "close"]) > 0;
 
     /// <summary>"13時迄離席", "LT10:10まで離席": how long the host is away, not when the venue opens or closes.</summary>
     private static bool HostAway(string text, List<Token> tokens, Reading time) =>
@@ -230,7 +230,7 @@ public static partial class OpeningTimes
                 return null;
             // Stryker disable once Boolean : 時 makes the ad Japanese text, read on the 24-hour clock whatever LeadingZero says
             var clock = new Clock(hour, null, null, false);
-            return new Reading(clock, null, true, false, next + 1);
+            return new Reading(clock, null, next + 1, Ji: true);
         }
 
         char? meridiem = null;
@@ -277,13 +277,13 @@ public static partial class OpeningTimes
         var leadingZero = h.Text.Length is 2 or 4 && h.Text[0] == '0';
         if (compact && !(joinedAmPm || (meridiem is not null && zone is not null)))
         {
-            var lone = new Reading(new Clock(hour, minute, null, leadingZero), null, false, false, i + 1);
+            var lone = new Reading(new Clock(hour, minute, null, leadingZero), null, i + 1);
             return hour <= 24 && h.Text.Length == 4 && (AfterLt(tokens, i) || ClosesAt(text, tokens, i + 1)) ? lone : null;
         }
 
         if (separator is '.' or ';' && meridiem is null && zone is null)
         {
-            var closing = new Reading(new Clock(hour, minute, null, leadingZero), null, false, false, next);
+            var closing = new Reading(new Clock(hour, minute, null, leadingZero), null, next);
             if (separator == ';' && hour <= 24 && EndSuffix(text, tokens, closing))
                 return closing;
             minute = null;
@@ -294,7 +294,7 @@ public static partial class OpeningTimes
             meridiem = null; // 18pm is 18:00
         if (hour > (meridiem is null ? 24 : 12))
             return null;
-        return new Reading(new Clock(hour, minute, meridiem, leadingZero), zone, false, separator == '.' && minute is not null, next);
+        return new Reading(new Clock(hour, minute, meridiem, leadingZero), zone, next, Dotted: separator == '.' && minute is not null);
 
         // A zone after AM/PM, spaced or after a dot (10pm.est)
         void ReadZone()
@@ -321,13 +321,11 @@ public static partial class OpeningTimes
     /// <summary>The index after "P.M.", "a.m" and the like at <paramref name="i"/>, or null.</summary>
     private static int? PointedMeridiem(List<Token> tokens, int i)
     {
-        if (!(IsWord(At(tokens, i), "A") || IsWord(At(tokens, i), "P")) || !IsSymbol(At(tokens, i + 1), '.') || !IsWord(At(tokens, i + 2), "M")
-            || !Adjacent(tokens[i], tokens[i + 1]) || !Adjacent(tokens[i + 1], tokens[i + 2]))
-        {
+        var pointed = (IsWord(At(tokens, i), "A") || IsWord(At(tokens, i), "P")) && IsSymbol(At(tokens, i + 1), '.') && IsWord(At(tokens, i + 2), "M")
+            && Adjacent(tokens[i], tokens[i + 1]) && Adjacent(tokens[i + 1], tokens[i + 2]);
+        if (!pointed)
             return null;
-        }
-
-        return IsSymbol(At(tokens, i + 3), '.') && Adjacent(tokens[i + 2], tokens[i + 3]) ? i + 4 : i + 3;
+        return IsSymbol(At(tokens, i + 3), '.') ? i + 4 : i + 3;
     }
 
     /// <summary>"AMEST" into A and EST, "PMET" into P and ET.</summary>
