@@ -212,7 +212,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
         /// </summary>
         private void ReadBefore(Core core, int lower)
         {
-            var building = false;
+            var pastWing = false;
             var subdivision = false;
             int? apartment = null;
             var j = core.Start - 1;
@@ -221,7 +221,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 var marker = IsMarkerGap(t[j].Gap) ? MatchEndingAt(j - 1, lower).Keyword : Gazetteer.Keyword.None;
                 if (marker == Gazetteer.Keyword.Wing && Number(j) is int wing and (1 or 2))
                 {
-                    building = true;
+                    pastWing = true;
                     subdivision |= wing == 2;
                     j -= 2;
                     continue;
@@ -230,7 +230,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 if (apartment is null && Number(j) is >= 1 and <= MaxApartment)
                 {
                     var marked = marker is Gazetteer.Keyword.Room or Gazetteer.Keyword.Apartment;
-                    if (!marked && !(building && t[j].Gap.EndsWith('#')))
+                    if (!marked && !(pastWing && t[j].Gap.EndsWith('#')))
                         break;
                     apartment = t[j].Value;
                     j -= marked ? 2 : 1;
@@ -238,11 +238,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 }
 
                 var m = MatchEndingAt(j, lower);
-                if (m.Keyword == Gazetteer.Keyword.Subdivision && Word(j - 1) != "non")
+                if (m.Keyword == Gazetteer.Keyword.Subdivision && Word(j - 1) is not ("non" or "dom"))
                     subdivision = true;
-                else if (m.Keyword is Gazetteer.Keyword.Building or Gazetteer.Keyword.Apartment)
-                    building = true;
-                else
+                else if (m.Keyword is not (Gazetteer.Keyword.Building or Gazetteer.Keyword.Apartment))
                     break;
                 j -= m.Length;
             }

@@ -125,8 +125,8 @@ closed within 10 words ends the address.
 **Before the ward.** A ward with no plot also takes the subdivision, `Wing 1` or `Wing 2`, and apartment written just
 before it, in any order, with the building's name or a bare `Apt` among them: `TMSub-W20-APT 18`,
 `Topmast(sub) - W30 - Room #50`, `#16 Ingleside Wing1,1st Ward`, `Room #63, W28`. The apartment is a number from
-1 to 90 after `Room` or `Apt`, or after `#` when a wing or building's name comes between it and the ward. Any other word,
-a `!` or a `?` ends this, and `Non-Sub` is no subdivision. What follows the ward counts first. Words that run straight
+1 to 90 after `Room` or `Apt`, or after `#` when a wing comes between it and the ward. Any other word,
+a `!` or a `?` ends this, and the `Sub` of `Non-Sub` or `dom/sub` is no subdivision. What follows the ward counts first. Words that run straight
 on from the previous address belong to that one (`W5 P12 Wing 2, W6 Apt 3`), so they are ignored.
 
 **District and world.** Walking back from the ward, skipping up to 6 other words: the nearest district,

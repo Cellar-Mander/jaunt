@@ -700,8 +700,10 @@ public class AddressParserTests
     [InlineData("Empy Room / 5 W6", "Siren? Empyreum 6._")]
     [InlineData("Empy Room 0 W6", "Siren? Empyreum 6._")]
     [InlineData("Empy Room 91 W6", "Siren? Empyreum 6._")]
-    [InlineData("Empy come in #16, W6", "Siren? Empyreum 6._")] // no building, so any number
-    [InlineData("Empy 16 Ingleside W6", "Siren? Empyreum 6._")] // nor is a bare one a room
+    [InlineData("Empy dom/sub W6 Apt 3", "Siren? Empyreum 6._ apt3")]
+    [InlineData("Empy come in #16, W6", "Siren? Empyreum 6._")] // without a wing, any number
+    [InlineData("Empy the #1 Ingleside, W6", "Siren? Empyreum 6._")]
+    [InlineData("Empy 16 Wing1 W6", "Siren? Empyreum 6._")] // nor is a bare one a room
     public void WhatIsNotTheWardsSubdivisionWingOrApartment(string text, string expected)
     {
         // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)

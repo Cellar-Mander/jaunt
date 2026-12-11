@@ -108,11 +108,13 @@ internal static class AddressTokenizer
                 continue;
             var part = run[start..k];
             start = k;
-            if (Array.Find(RunOnWords, w => part.Length > w.Length && part.EndsWith(w, StringComparison.Ordinal)) is { } runOn)
+            foreach (var word in RunOnWords)
             {
-                var name = part[..^runOn.Length];
+                if (part.Length <= word.Length || !part.EndsWith(word, StringComparison.Ordinal))
+                    continue;
+                var name = part[..^word.Length];
                 Add(tokens, gap, TokenKind.Word, name.ToLowerInvariant(), name);
-                part = runOn;
+                part = word;
             }
 
             Add(tokens, gap, TokenKind.Word, part.ToLowerInvariant(), part);
