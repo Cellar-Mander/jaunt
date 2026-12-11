@@ -373,6 +373,7 @@ public class AddressParserTests
     [InlineData("トップマスト1・2・12・23号室")] // several rooms
     public void ANumberAfterAnApartmentBuildingThatIsNoRoom(string text)
     {
+        // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)
         // A bare ward needs its apartment; a marked one is still an address, without one
         Assert.Equal("-", P("Anima ミスト9 " + text));
         Assert.Equal("Anima Mist 9._", P("Anima ミスト9区 " + text));
@@ -381,6 +382,7 @@ public class AddressParserTests
     [Fact]
     public void ABareNumberAfterABuildingIsNoRoomOfAHouseOrASecondApartment()
     {
+        // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)
         Assert.Equal("Anima Mist 9.12", P("Anima ミスト9-12 トップマスト前 トップマスト59"));
         Assert.Equal("Anima Mist 9.12", P("Anima ミスト9-12 トップマスト 59"));
         Assert.Equal("Anima Mist 9._ apt15", P("Anima ミスト9 アパ15 トップマスト 59"));
@@ -544,7 +546,11 @@ public class AddressParserTests
     [InlineData("ミストL5/35 or M6/36")] // a house for sale or wanted, by size: not a venue
     [InlineData("ゴブL13/43")]
     [InlineData("ミスト32L付き")]
-    public void JapaneseTextThatIsNoAddress(string text) => Assert.Equal("-", P(text, "Anima"));
+    public void JapaneseTextThatIsNoAddress(string text)
+    {
+        // revert-check: not revert-sensitive (near misses: text the new shapes must leave as it was)
+        Assert.Equal("-", P(text, "Anima"));
+    }
 
     [Theory]
     [InlineData("Shirogane w1p21 room 3", "Lich? Shirogane 1.21 room3")]
