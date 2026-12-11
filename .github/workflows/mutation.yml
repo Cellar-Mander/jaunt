@@ -28,6 +28,6 @@ jobs:
 
   # Settings live in Jaunt.Core.Tests/stryker-config.json
   mutation:
-    uses: Cellar-Mander/buildingway-ci/.github/workflows/mutation.yml@4902219a8a2fb752f2ab4aa75af2d46a99e5dd91 # v0.10.0
+    uses: Cellar-Mander/buildingway-ci/.github/workflows/mutation.yml@4c96a2f2830a534e8b147212dadbb30434b02cc1 # changed-line-mutants
     with:
       test-project: Jaunt.Core.Tests
