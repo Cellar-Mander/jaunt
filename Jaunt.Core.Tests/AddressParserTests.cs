@@ -664,6 +664,7 @@ public class AddressParserTests
     [InlineData("Ward 2", "-")] // a ward alone needs a district
     [InlineData("Lavender Beds - x10 y15 - Ward 2 - Omega", "Omega LavenderBeds 2._")]
     [InlineData("W5 P3", "Lich? null 5.3")]
+    [InlineData("W5 A15", "Lich? null 5._ apt15")] // the ad's first address, so it repeats none
     public void WardOnlyNeedsADistrict(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
