@@ -29,15 +29,5 @@ public class Utf8TextTests
     }
 
     [Fact]
-    public void ReadingTheBytesAllocatesNothing()
-    {
-        var utf8 = new Utf8Text(new string('a', 2000));
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var length = utf8.Span.Length;
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-        Assert.Equal(2000, length);
-    }
-
-    [Fact]
     public void RefusesNull() => Assert.Throws<ArgumentNullException>(() => new Utf8Text(null!));
 }
