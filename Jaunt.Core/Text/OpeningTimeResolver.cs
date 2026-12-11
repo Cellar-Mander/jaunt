@@ -107,7 +107,7 @@ public static class OpeningTimeResolver
         if (ZoneIds.TryGetValue(written, out var id))
             return Find(id);
         return OffsetOf(written) is { } offset
-            ? Offsets.GetOrAdd(offset, o => TimeZoneInfo.CreateCustomTimeZone((o < TimeSpan.Zero ? "UTC-" : "UTC+") + o.ToString("hh\\:mm", CultureInfo.InvariantCulture), o, null, null))
+            ? Offsets.GetOrAdd(offset, o => TimeZoneInfo.CreateCustomTimeZone(o.ToString(), o, null, null))
             : null;
     }
 

@@ -364,6 +364,13 @@ public class OpeningTimesClockTests
     [InlineData("20:00 GMT -01:00  GMT", "20:00- GMT-01:00")] // a zone two spaces after it doesn't make it a range end
     public void OffsetsAfterGmtOrUtc(string text, string expected) => Assert.Equal(expected, P(text));
 
+    [Fact]
+    public void OffsetMinutesGoUpTo59()
+    {
+        // revert-check: not revert-sensitive (kills a surviving mutant: pins existing behaviour)
+        Assert.Equal("20:00- UTC+5:59", P("8PM UTC+5:59"));
+    }
+
     [Theory]
     // revert-check: not revert-sensitive (near misses of offsets, which must read as before)
     [InlineData("9pm GMT", "21:00- GMT")]
