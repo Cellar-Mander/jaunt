@@ -87,6 +87,7 @@ internal sealed class ListingsWindow : Window
     private readonly Utf8Slot aboutText = new();
     private readonly Utf8Slot aboutCutText = new();
     private readonly Utf8Slot freeLocationText = new();
+    private readonly Utf8Slot titleLineText = new();
 
     // Worked out once each time the list is worked out (see BrowserList.Stale) rather than every
     // frame, as formatting allocates: each day's heading, each row's status line on its first draw,
@@ -571,6 +572,8 @@ internal sealed class ListingsWindow : Window
             showingDetail = true;
         }
 
+        var rowHovered = ImGui.IsItemHovered();
+
         // The highlighted area, which reaches half the item spacing past the row on each side
         var highlight = (Min: ImGui.GetItemRectMin(), Max: ImGui.GetItemRectMax());
         var after = ImGui.GetCursorScreenPos();
@@ -606,6 +609,9 @@ internal sealed class ListingsWindow : Window
         ImGui.SetCursorScreenPos(new Vector2(textLeft, ImGui.GetCursorScreenPos().Y));
         using (titleFont.Push())
             ImGui.TextUnformatted(Fit(ShownText.Title(row.Title), width));
+        // The text is over the row's selectable, which holds the hover, so the title's own rectangle is checked
+        if (row.TitleLine is { } line && rowHovered && ImGui.IsMouseHoveringRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax()))
+            DrawTitleLine(line);
         ImGui.SetCursorScreenPos(new Vector2(textLeft, ImGui.GetCursorScreenPos().Y));
         ImGui.TextDisabled(Fit(row.World ?? "", width));
 
@@ -979,8 +985,22 @@ internal sealed class ListingsWindow : Window
     }
 
     /// <summary>
+    /// The ad's first line whole, as the title's tooltip, since the title may be only the name it
+    /// leads with. Through a <see cref="Utf8Slot"/>, as a line of Japanese can pass the 511 bytes the
+    /// bindings convert without allocating.
+    /// </summary>
+    private void DrawTitleLine(string line)
+    {
+        ImGui.BeginTooltip();
+        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 35f);
+        ImGui.TextUnformatted(titleLineText.Of(ShownText.Fold(line)));
+        ImGui.PopTextWrapPos();
+        ImGui.EndTooltip();
+    }
+
+    /// <summary>
     /// What a button will mark, as its tooltip, so it is clear which later listings will carry it:
-    /// everything at an address names the address. Formatted straight into the tooltip, as building a
+    /// everything at an address names the address, an event or ads the entry's title. Formatted straight into the tooltip, as building a
     /// string would allocate on every frame the button is hovered.
     /// </summary>
     private static void SetTip(BrowserRow row, EntryMark mark)
@@ -991,21 +1011,10 @@ internal sealed class ListingsWindow : Window
             EntryMark.Visited => ("Mark", " visited"),
             _ => ("Hide", ""),
         };
-        switch (EntryMarks.Target(row.Marks, mark))
-        {
-            case MarkTarget.Place:
-                ImGui.SetTooltip($"{verb} {row.Marks.ShownAddress}{after}: every listing there, from any source, now or later");
-                break;
-            case MarkTarget.Event:
-                ImGui.SetTooltip($"{verb} this event{after}");
-                break;
-            default:
-                if (row.Marks.Members.Count == 1)
-                    ImGui.SetTooltip($"{verb} this ad{after}");
-                else
-                    ImGui.SetTooltip($"{verb} these ads{after}");
-                break;
-        }
+        if (EntryMarks.Target(row.Marks, mark) == MarkTarget.Place)
+            ImGui.SetTooltip($"{verb} {row.Marks.ShownAddress}{after}: every listing there, from any source, now or later");
+        else
+            ImGui.SetTooltip($"{verb} {ShownText.Title(row.Title)}{after}");
     }
 
     /// <summary>Travel to the first address, and open the first link that isn't a Discord invite.</summary>

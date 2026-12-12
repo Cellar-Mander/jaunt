@@ -58,7 +58,8 @@ public sealed partial class ListingCache
             {
                 Source = l.Source.ToString(),
                 Id = l.Id,
-                Title = l.Title,
+                // An ad's whole first line, which its title is read from again on load
+                Title = l.TitleLine,
                 OneOff = l.OneOff,
                 Favourite = l.Favourite,
                 Visited = l.Visited,

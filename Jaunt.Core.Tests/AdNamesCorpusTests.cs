@@ -45,9 +45,9 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
 
         output.WriteLine($"labelled {labelled}, same {same}, within {within}, wrong {wrong}, none {none}");
         Assert.Equal(319, labelled);
-        Assert.True(same >= 203, $"{same} names read as labelled, down from 203");
+        Assert.True(same >= 195, $"{same} names read as labelled, down from 195");
         Assert.True(same + within >= 259, $"{same + within} names read as labelled or within the label, down from 259");
-        Assert.True(wrong <= 28, $"{wrong} names read that aren't the label, up from 28");
+        Assert.True(wrong <= 27, $"{wrong} names read that aren't the label, up from 27");
     }
 
     /// <summary>As the corpus normalises a name (Corpus/README.md): NFKC, case-folded, & as "and", punctuation as spaces, no leading "the".</summary>

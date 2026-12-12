@@ -14,7 +14,7 @@ public static class AdNames
     private static readonly HashSet<string> TagWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "rp", "sfw", "nsfw", "sfwrp", "nsfwrp", "ooc", "ic", "lgbt", "lgbtq", "lgbtqia", "mature",
-        "open", "now", "tonight", "today", "only", "immersive", "heavy", "new", "grand", "opening", "free", "venue", "ad", "venuead", "hiring",
+        "open", "now", "tonight", "today", "only", "immersive", "heavy", "opening", "venuead", "hiring",
         "eu", "na", "oce", "jp",
     };
 
@@ -106,7 +106,7 @@ public static class AdNames
         var end = 0;
         while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTags(words[end])))
             end++;
-        if (end > 1 && IsCapitals(words[0]))
+        if (end > 2 && IsCapitals(words[0]))
         {
             var caps = 1;
             while (caps < end && (IsCapitals(words[caps]) || !words[caps].Any(char.IsLetter)))

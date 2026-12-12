@@ -30,6 +30,55 @@ public class ListingDetailsTests
     }
 
     [Fact]
+    public void AnAdIsTitledByTheNameItLeadsWith()
+    {
+        Assert.Equal("Tipsy Whispers", ListingDetails.Title("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line"));
+        Assert.Equal("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11", ListingDetails.FirstLine(PartyFinderText.Normalise("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line")));
+    }
+
+    [Fact]
+    public void AnAdWithNoNameIsTitledByItsFirstLineCut()
+    {
+        const string line = "Please come and visit our little tavern by the sea and stay a while, Siren Empyreum W16 P20";
+        Assert.Equal(ListingDetails.Shorten(line), ListingDetails.Title(line));
+    }
+
+    [Fact]
+    public void ACachedAdKeepsItsWholeLineBesideItsTitle()
+    {
+        var ad = new CachedListing { Source = ListingSource.Xivpf, Id = "1", Description = "[SFW RP] Tipsy Whispers | Hali LB W21 P11\rMore" };
+
+        Assert.Equal("Tipsy Whispers", ad.Title);
+        Assert.Equal("[SFW RP] Tipsy Whispers | Hali LB W21 P11", ad.TitleLine);
+
+        ad.Description = "Ruby Hearts | Hali LB W21 P11";
+        Assert.Equal("Ruby Hearts", ad.Title);
+        Assert.Equal("Ruby Hearts | Hali LB W21 P11", ad.TitleLine);
+    }
+
+    [Fact]
+    public void AnAdKnownOnlyFromItsMarkIsTitledFromTheSavedLine()
+    {
+        // As saved before ads were titled by their name, and as saved since: the whole first line
+        var ad = new CachedListing { Source = ListingSource.Xivpf, Id = "1", Title = "[SFW RP] Tipsy Whispers | Hali LB W21 P11" };
+
+        Assert.Equal("Tipsy Whispers", ad.Title);
+        Assert.Equal("[SFW RP] Tipsy Whispers | Hali LB W21 P11", ad.TitleLine);
+
+        ad.Title = "Ruby Hearts | Hali LB W21 P11";
+        Assert.Equal("Ruby Hearts", ad.Title);
+    }
+
+    [Fact]
+    public void AListingThatIsNotAnAdIsTitledAsSent()
+    {
+        var venue = new CachedListing { Source = ListingSource.FfxivVenues, Id = "1", Title = "[SFW RP] Tipsy Whispers | Hali", Description = "Ruby Hearts" };
+
+        Assert.Equal("[SFW RP] Tipsy Whispers | Hali", venue.Title);
+        Assert.Equal("[SFW RP] Tipsy Whispers | Hali", venue.TitleLine);
+    }
+
+    [Fact]
     public void ParsesAddressesAndLinks()
     {
         var details = ListingDetails.Parse(TestGazetteer.Parser, "Velvet Room Mist W5 P12 discord.gg/velvet", "Siren");

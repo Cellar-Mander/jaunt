@@ -25,6 +25,10 @@ public class AdNamesTests
     // A run in capitals ends where the ad goes on in lower case
     [InlineData("VALKYRIE Primal Ultros LB W19 P58 Cute glams", "VALKYRIE")]
     [InlineData("THE RED MONKEY Bar & Lounge Cozy vibes LEVI/SHIRO/W13/P47", "THE RED MONKEY")]
+    // but a name of two words is kept whole, and "New" or "Ad" starts a name rather than tags it
+    [InlineData("VELVET Lounge | Siren Mist W3 P12", "VELVET Lounge")]
+    [InlineData("New Moon Cafe | Siren Mist W3 P12", "New Moon Cafe")]
+    [InlineData("Ad Astra | Siren Mist W3 P12", "Ad Astra")]
     // An age or rating after the name ends it
     [InlineData("VixXxeN OPEN 18+ NSFW Dynamis - Kraken Empyreum W12 P2", "VixXxeN")]
     [InlineData("Velvet Temptress 18+ NSFW DJs Kraken Empyreum W12 P2", "Velvet Temptress")]

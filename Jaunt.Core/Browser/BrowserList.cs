@@ -39,6 +39,12 @@ public sealed record BrowserRow(
     /// <summary>The place whose marks the entry carries, or null; set when the list is rebuilt and when a button marks one.</summary>
     public PlaceMark? Place { get; set; }
 
+    /// <summary>
+    /// For an ad titled by only the name its first line leads with, or by that line cut short, the
+    /// line whole, for the title's tooltip; null when the title is the whole line or not an ad's.
+    /// </summary>
+    public string? TitleLine { get; init; }
+
     /// <summary>Its members' interests and NSFW combined; set when the list is rebuilt.</summary>
     public Tagging Tagging { get; init; }
 
@@ -659,6 +665,7 @@ public sealed class BrowserList
         {
             Members = byTitle,
             Listed = merged.Listed,
+            TitleLine = first.TitleLine,
         };
         return Filterable(row with { Marks = MarksOf(row, byTitle) });
     }
@@ -790,7 +797,10 @@ public sealed class BrowserList
                     if (Recruitment.OnlyRecruits(adDetails, times))
                         return null;
                     // Stryker disable once NullCoalescing : the parser gives an address the ad's world when its text names none
-                    return new BrowserRow(listing, listing.Title, adDetails, adDetails.Addresses[0].World ?? listing.ListedOn, schedule, About(listing));
+                    return new BrowserRow(listing, listing.Title, adDetails, adDetails.Addresses[0].World ?? listing.ListedOn, schedule, About(listing))
+                    {
+                        TitleLine = string.Equals(listing.TitleLine, listing.Title, StringComparison.Ordinal) ? null : listing.TitleLine,
+                    };
                 }
 
             default:

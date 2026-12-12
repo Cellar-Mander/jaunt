@@ -7,9 +7,8 @@ namespace Jaunt.Core.Listings;
 public sealed class CachedListing
 {
     private string title = "";
-    private string? titledFrom;
-    // Stryker disable once String : titledFrom starts null, so adTitle is always assigned before it is read
-    private string adTitle = "";
+    // One reference, so a reader on another thread never pairs one ad's title with another's line
+    private AdTitle? adTitle;
     // One reference, so a reader on another thread never pairs one text with another's normalisation
     private Normalisation? normalised;
     private bool favourite;
@@ -23,26 +22,39 @@ public sealed class CachedListing
 
     /// <summary>
     /// The title, or for FFXIV Venues, Partake and the FFXIV RP Event Calendar the name or title as
-    /// sent, which <see cref="ShownTitle"/> reads. A Party Finder ad with text is titled from it
+    /// sent, which <see cref="ShownTitle"/> reads. A Party Finder ad is titled from its text
     /// (<see cref="ListingDetails.Title"/>), worked out on first read after the text changes, so
-    /// loading the cache doesn't title every ad; what is set is used only while it has no text.
+    /// loading the cache doesn't title every ad. An ad with no text, as one known only from its
+    /// mark, is titled from what is set, which is the title it was saved with.
     /// </summary>
     public string Title
     {
-        get
-        {
-            if (!Source.IsAd() || Description.Length == 0)
-                return title;
-            if (!ReferenceEquals(titledFrom, Description))
-            {
-                adTitle = ListingDetails.Title(Normalised);
-                titledFrom = Description;
-            }
-
-            return adTitle;
-        }
+        get => Source.IsAd() ? Titled().Title : title;
         set => title = value;
     }
+
+    /// <summary>
+    /// For a Party Finder ad, the line its title is taken from, whole, as the title may be only the
+    /// name the line leads with; otherwise <see cref="Title"/>.
+    /// </summary>
+    public string TitleLine => Source.IsAd() ? Titled().Line : title;
+
+    private AdTitle Titled()
+    {
+        var from = Description.Length > 0 ? Description : title;
+        var titled = adTitle;
+        if (titled is null || !ReferenceEquals(titled.From, from))
+        {
+            // A saved title is already a first line, normalised, perhaps cut or only the name
+            var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
+            titled = new AdTitle(from, Description.Length > 0 ? ListingDetails.Title(Normalised) : AdNames.Find(line) ?? line, line);
+            adTitle = titled;
+        }
+
+        return titled;
+    }
+
+    private sealed record AdTitle(string From, string Title, string Line);
 
     /// <summary>The title as the windows show and sort it, derived from <see cref="Title"/> for sources that send raw names.</summary>
     public string ShownTitle => Source switch

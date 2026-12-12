@@ -195,6 +195,24 @@ public static class PlaceMarks
         }
     }
 
+    /// <summary>
+    /// Whether the place still has the title one of the entry's ads had before ads were titled by
+    /// the name they lead with: its first line cut to 60 characters. Such a title is taken again.
+    /// </summary>
+    private static bool TitledAsBefore(PlaceMark place, MarkEntry entry)
+    {
+        foreach (var member in entry.Members)
+        {
+            if (!member.Source.IsAd())
+                continue;
+            var before = ListingDetails.Shorten(member.TitleLine);
+            if (string.Equals(place.Title, before, StringComparison.Ordinal) && !string.Equals(member.Title, before, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Keeps the entry's FFXIV Venues IDs, websites and Discord invites on the place, and its title and address as shown.</summary>
     /// <param name="retitle">
     /// Take the entry's title and address as shown even if the place has them: when it is marked or
@@ -203,7 +221,7 @@ public static class PlaceMarks
     internal static void Learn(PlaceMark place, MarkEntry entry, bool retitle)
     {
         var changed = false;
-        if ((retitle || place.Title.Length == 0) && entry.Places.Contains(place.Address))
+        if ((retitle || place.Title.Length == 0 || TitledAsBefore(place, entry)) && entry.Places.Contains(place.Address))
         {
             changed = !string.Equals(place.Title, entry.Title, StringComparison.Ordinal) || !string.Equals(place.ShownAddress, entry.ShownAddress, StringComparison.Ordinal);
             place.Title = entry.Title;
