@@ -84,7 +84,9 @@ public static class PartyFinderAds
                 var (ad, at) = ads[i];
                 // The poster's next ad: the first one after it, under another ID
                 var next = ads.FindIndex(i + 1, n => n.At > at && !string.Equals(n.Ad.Id, ad.Id, StringComparison.Ordinal));
-                if (next >= 0 && ads[next].At < Schedules.ListedUntil(ad.Source, ad.LastSeen, cooldownMinutes))
+                if (next == -1)
+                    continue;
+                if (ads[next].At < Schedules.ListedUntil(ad.Source, ad.LastSeen, cooldownMinutes))
                     replaced.Add(ad);
             }
         }
