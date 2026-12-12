@@ -50,6 +50,50 @@ public static class PartyFinderAds
         return elsewhere ? null : bestId;
     }
 
+    /// <summary>
+    /// The Party Finder ads, from the game or xivpf, that a re-post has replaced: the same poster's next ad
+    /// (by <see cref="CachedListing.FirstSeen"/>) was first seen while this one still counted as listed
+    /// (<see cref="Schedules.ListedUntil"/>). A character recruits one party at a time, so the older ad is
+    /// gone, and would otherwise lend the entry stale times or text. An ad that had lapsed before its poster's
+    /// next one keeps the openings it announced. The game's and xivpf's copies of one ad share its ID, so
+    /// neither replaces the other. Ads without a poster are never replaced; ads first seen at the same
+    /// moment replace neither.
+    /// </summary>
+    /// <param name="cooldownMinutes">The refresh cooldown, which sets how long an ad counts as listed.</param>
+    public static HashSet<CachedListing> Replaced(IEnumerable<CachedListing> listings, int cooldownMinutes)
+    {
+        var byPoster = new Dictionary<string, List<(CachedListing Ad, DateTimeOffset At)>>(StringComparer.Ordinal);
+        foreach (var listing in listings)
+        {
+            // No pattern variables here: Stryker's mutants of a condition binding one leave it unassigned, and it then mutates nothing in the method
+            var poster = listing.Poster;
+            var at = listing.FirstSeen;
+            if (listing.Source is not (ListingSource.InGamePartyFinder or ListingSource.Xivpf) || poster is null || at is null)
+                continue;
+            if (!byPoster.TryGetValue(poster, out var ads))
+                byPoster[poster] = ads = [];
+            ads.Add((listing, at.Value));
+        }
+
+        var replaced = new HashSet<CachedListing>(ReferenceEqualityComparer.Instance);
+        foreach (var ads in byPoster.Values)
+        {
+            ads.Sort((a, b) => a.At.CompareTo(b.At));
+            for (var i = 0; i < ads.Count; i++)
+            {
+                var (ad, at) = ads[i];
+                // The poster's next ad: the first one after it, under another ID
+                var next = ads.FindIndex(i + 1, n => n.At > at && !string.Equals(n.Ad.Id, ad.Id, StringComparison.Ordinal));
+                if (next == -1)
+                    continue;
+                if (ads[next].At < Schedules.ListedUntil(ad.Source, ad.LastSeen, cooldownMinutes))
+                    replaced.Add(ad);
+            }
+        }
+
+        return replaced;
+    }
+
     /// <summary>A Party Finder ad's listing ID; null for other sources, or an ID that isn't a number. One cached before <see cref="KeyOf"/> has no region.</summary>
     private static ulong? IdOf(CachedListing listing)
     {

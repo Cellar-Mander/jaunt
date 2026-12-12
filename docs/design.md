@@ -654,7 +654,14 @@ right, under a line of search and filters.
 - **Which listings**: in-game and xivpf Party Finder ads with at least one parsed address, FFXIV
   Venues venues with an address, Partake events, and FFXIV RP Event Calendar events with an address
   or a location, in the region listed. An entry with a hidden member (below) isn't shown. An xivpf ad the game has also sent shows once,
-  usually as the in-game copy (see "xivpf"). A listing with no opening to list (below) isn't shown.
+  usually as the in-game copy (see "xivpf"). A Party Finder ad, from the game or xivpf, isn't shown
+  once a re-post has replaced it (`PartyFinderAds.Replaced`): its poster's next ad was first seen
+  while it still counted as listed. A character recruits one party at a time, so the older ad is
+  gone, and its leftover would otherwise lend its old title, About, address or closing time to the
+  entry, or show at an address the venue has left, for up to the hour or so it still counts as
+  listed. An ad that had lapsed before its poster's next one keeps the openings it announced, such
+  as an event days ahead. The game's and xivpf's copies of one ad share its ID and don't replace
+  each other. A listing with no opening to list (below) isn't shown.
   Duplicates show as one entry (below).
 - **Openings** (`Schedules`), all instants in UTC:
   - FFXIV Venues: 24/7 (see "FFXIV Venues") is always open. Otherwise each schedule entry's
