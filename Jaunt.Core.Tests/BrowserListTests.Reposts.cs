@@ -63,6 +63,7 @@ public partial class BrowserListTests
     [Fact]
     public void AdsFromDifferentPostersAtOneAddressStillMerge()
     {
+        // revert-check: not revert-sensitive (guards against replacing too much, which the old code never did)
         Reposted(ListingSource.Xivpf, "1", LateLounge, 90, 30);
         Reposted(ListingSource.Xivpf, "2", EarlyLounge, 20, 5, poster: "Other Player");
 
