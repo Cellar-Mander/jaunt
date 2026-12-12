@@ -763,6 +763,28 @@ public partial class AddressParserTests
     public void DistrictAndWorldMustBeNearby(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
+    [InlineData("ハウス公開:ユニらべ8-36、あにゴブ6-35、あすエンピ26-47",
+        "Unicorn LavenderBeds 8.36 ; Anima Goblet 6.35 ; Asura Empyreum 26.47")] // each house its own world
+    [InlineData("ぱんゴブ17-35&24-49、まさミスト2-35&エンピ19-60、バハゴブ13-5",
+        "Pandaemonium Goblet 17.35 ; Masamune Mist 2.35 ; Masamune Empyreum 19.60 ; Bahamut Goblet 13.5")] // バハ is the next house's
+    [InlineData("Masa-Empy19-60&Mist2-35 Baha-Gob13-5", "Masamune Empyreum 19.60 ; Masamune Mist 2.35 ; Bahamut Goblet 13.5")]
+    [InlineData("、とあすエンピ26-47", "Lich? Empyreum 26.47")] // the end of a longer word
+    [InlineData("、あ すエンピ26-47", "Lich? Empyreum 26.47")] // not one word
+    [InlineData("Mist W8 P45 Sagi Gob 3-4", "Lich? Mist 8.45 ; Sagittarius Goblet 3.4")] // a world before the next district and ward
+    public void EachHouseInAListKeepsItsOwnWorld(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
+    [InlineData("デュラミスト10区 アパ拡張26号室/アパ80号室", "Durandal Mist 10._ sub apt26 ; Durandal Mist 10._ apt80")]
+    [InlineData("デュラミスト10区拡張アパ26/ミストアパ80", "Durandal Mist 10._ sub apt26 ; Durandal Mist 10._ apt80")]
+    [InlineData("Ifrit Mist W10 Apt 26、Apt 80 Sub", "Ifrit Mist 10._ apt26 ; Ifrit Mist 10._ sub apt80")]
+    [InlineData("デュラミスト10区アパ26/ゴブアパ80", "Durandal Mist 10._ apt26")] // another district names no ward
+    [InlineData("デュラミスト10区アパ26 アパ80", "Durandal Mist 10._ apt26")] // not a list
+    [InlineData("デュラミスト10区アパ26/ミスト", "Durandal Mist 10._ apt26")]
+    [InlineData("デュラミスト10区アパ26/アパ1234567", "Durandal Mist 10._ apt26")] // no apartment number for the second
+    [InlineData("デュラミスト10-5 アパ1/アパ80", "Durandal Mist 10.5 apt1")] // a house before it, not an apartment
+    public void EachOfTwoApartmentsInOneWard(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("Ult Mist W1 P2", "Ultros", "Ultros Mist 1.2")] // prefixes resolve in the listing's region
     [InlineData("Ult Mist W1 P2", "Anima", "Ultima Mist 1.2")]
     [InlineData("Ult Mist W1 P2", null, "null? Mist 1.2")] // ambiguous anywhere

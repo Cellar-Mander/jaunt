@@ -48,6 +48,7 @@ public sealed class Gazetteer
     private readonly Dictionary<string, Entry> entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GameWorld> worldsByName = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> cjkWords = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, GameWorld> joinedWorlds = new(StringComparer.Ordinal);
 
     /// <param name="worlds">Every public world.</param>
     /// <param name="districtNames">Each district's names, in any of the game's languages.</param>
@@ -77,6 +78,12 @@ public sealed class Gazetteer
             }
         }
 
+        foreach (var (name, world) in CommunityAliases.JoinedWorlds)
+        {
+            if (worldsByName.TryGetValue(world, out var w))
+                joinedWorlds[name] = w;
+        }
+
         foreach (var name in CommunityAliases.DataCenters)
             Add(name).DataCenter = true;
         foreach (var (district, name) in districtNames.Concat(CommunityAliases.Districts))
@@ -96,6 +103,9 @@ public sealed class Gazetteer
     public string? DataCentreOf(string? world) => FindWorld(world)?.DataCenter;
 
     internal GameWorld? FindWorld(string? name) => name is not null && worldsByName.TryGetValue(name, out var w) ? w : null;
+
+    /// <summary>The world a name in <see cref="CommunityAliases.JoinedWorlds"/> means, read only joined onto a district.</summary>
+    internal GameWorld? JoinedWorld(string name) => joinedWorlds.GetValueOrDefault(name);
 
     internal Entry? Find(string key) => entries.GetValueOrDefault(key);
 
