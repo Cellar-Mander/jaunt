@@ -233,6 +233,9 @@ public sealed class BrowserList
     /// <summary>Whether no character was logged in when the list was last worked out.</summary>
     public bool LoggedOut { get; private set; }
 
+    /// <summary>Whether the last rebuild (<see cref="Refresh"/>) listed another region than the one before it, or none, so the list was replaced whole.</summary>
+    public bool ListedAnotherRegion { get; private set; }
+
     /// <summary>Whether a region's list has been worked out since a character last logged in, so there is one to show while another is warmed.</summary>
     public bool Built => shown.Region is not null;
 
@@ -303,6 +306,7 @@ public sealed class BrowserList
     {
         var travel = regions.Current;
         LoggedOut = travel is null;
+        ListedAnotherRegion = !ReferenceEquals(travel, shown.Region);
         Build(shown, travel, now);
         if (travel is null)
         {

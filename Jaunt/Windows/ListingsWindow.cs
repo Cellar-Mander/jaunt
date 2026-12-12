@@ -75,6 +75,9 @@ internal sealed class ListingsWindow : Window
     private int emptyLine = -1;
     private bool aboutExpanded;
 
+    // Whether the list's next draw scrolls it to the top, set once another region is listed
+    private bool scrollListToTop;
+
     // In the single-column layout, whether the selected listing's details show in place of the list
     private bool showingDetail;
 
@@ -507,6 +510,12 @@ internal sealed class ListingsWindow : Window
 
     private void DrawList(DateTimeOffset now)
     {
+        if (scrollListToTop)
+        {
+            ImGui.SetScrollY(0);
+            scrollListToTop = false;
+        }
+
         var groups = browserList.Groups;
         if (groups.Count == 0)
         {
@@ -1351,6 +1360,8 @@ internal sealed class ListingsWindow : Window
     {
         if (!browserList.Refresh(now))
             return;
+        // Another region's listings are another list, so it starts at its top
+        scrollListToTop |= browserList.ListedAnotherRegion;
         imageSlots.Clear();
         if (browserList.LoggedOut)
             return;

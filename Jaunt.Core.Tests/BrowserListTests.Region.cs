@@ -37,6 +37,42 @@ public partial class BrowserListTests
     }
 
     [Fact]
+    public void SaysWhichRebuildsListAnotherRegion()
+    {
+        Ad("siren", TavernAd);
+        var list = Refreshed(List());
+        Ad("siren2", TavernAd + " again");
+        Assert.True(list.Refresh(Now));
+        Assert.False(list.ListedAnotherRegion);
+
+        regions.Pick(Of("Moogle"));
+        Assert.True(list.Refresh(Now));
+        Assert.True(list.ListedAnotherRegion);
+
+        Assert.True(list.Refresh(Now.AddDays(30)));
+        Assert.False(list.ListedAnotherRegion);
+
+        regions.Reset();
+        Assert.True(list.Refresh(Now));
+        Assert.True(list.ListedAnotherRegion);
+    }
+
+    [Fact]
+    public void LoggingOutAndInListsAnotherRegion()
+    {
+        var list = Refreshed(List());
+        Assert.True(list.ListedAnotherRegion);
+
+        region = null;
+        Assert.True(list.Refresh(Now));
+        Assert.True(list.ListedAnotherRegion);
+
+        region = Of("Moogle");
+        Assert.True(list.Refresh(Now));
+        Assert.True(list.ListedAnotherRegion);
+    }
+
+    [Fact]
     public void ReadsTimesInThePickedRegionsZone()
     {
         // 23:00 with no zone: New York's is 04:00 UTC on the 15th, Tokyo's 14:00 UTC
