@@ -342,11 +342,11 @@ public static class Duplicates
         }
 
         /// <summary>
-        /// Joins the owners of every two spans that overlap, through others: sorted by start, each span
-        /// that ends after it starts overlaps an earlier one exactly when the earlier one reaching furthest
-        /// does, and all earlier ones it overlaps hold its start, so overlap each other. A span ending before
-        /// it starts overlaps only spans holding both its ends, which overlap each other, so it joins the one
-        /// starting before its end that reaches furthest, if that holds its start.
+        /// Joins the owners of every two spans that overlap, through others. Each span joins the span
+        /// starting before its end that reaches furthest, if that reaches past its start, so overlaps it.
+        /// Following those joins from any span ends at a span reaching furthest of all starting before its
+        /// end, and spans that overlap, through others, lead to the same one: two different ones would
+        /// leave a moment that every span starting before it ends by, and every other starts at or after.
         /// </summary>
         public void JoinOverlapping(int[] parent)
         {
@@ -354,15 +354,13 @@ public static class Duplicates
             {
                 foreach (var member in Members)
                     Union(parent, member.Index, Members[0].Index);
-                return;
             }
 
             Spans.Sort((a, b) => a.From.CompareTo(b.From));
             var (reach, reacher) = Reach(Spans);
-            for (var k = 0; k < Spans.Count; k++)
+            foreach (var span in Spans)
             {
-                var span = Spans[k];
-                var before = span.From < span.To ? k : StartingBefore(Spans, span.To);
+                var before = StartingBefore(Spans, span.To);
                 if (before > 0 && reach[before - 1] > span.From)
                     Union(parent, span.Owner, reacher[before - 1]);
             }
@@ -373,23 +371,22 @@ public static class Duplicates
     private sealed class Ward
     {
         private readonly List<Span> spans = [];
+        private readonly List<int> alwaysOpen = [];
         private long[] reach = [];
         private int[] reacher = [];
         private long[] nextReach = [];
-        private int[] nextReacher = [];
-        private readonly List<int> alwaysOpen = [];
 
         public List<Place> Places { get; } = [];
 
         /// <summary>
         /// Sorts the places' spans by start (each span's owner standing for its place) and notes, for each
-        /// first so many, the place reaching furthest, and of the others the one reaching furthest.
+        /// first so many, the place reaching furthest, and how far the others reach.
         /// </summary>
         public void Index()
         {
             for (var p = 0; p < Places.Count; p++)
             {
-                if (Places[p].AlwaysOpen && alwaysOpen.Count < 2)
+                if (Places[p].AlwaysOpen)
                     alwaysOpen.Add(p);
                 spans.AddRange(Places[p].Spans.Select(s => s with { Owner = p }));
             }
@@ -398,18 +395,20 @@ public static class Duplicates
             reach = new long[spans.Count];
             reacher = new int[spans.Count];
             nextReach = new long[spans.Count];
-            nextReacher = new int[spans.Count];
-            var (furthest, place, next, nextPlace) = (long.MinValue, -1, long.MinValue, -1);
+            // The first span sets the place, as any reaches past long.MinValue
+            var (furthest, place, next) = (long.MinValue, 0, long.MinValue);
             for (var k = 0; k < spans.Count; k++)
             {
                 var span = spans[k];
+                // Stryker disable once Equality : on a tie the place reaching furthest and the next reach as far, so either found is the same
+                var further = span.To > furthest;
                 if (span.Owner == place)
                     furthest = Math.Max(furthest, span.To);
-                else if (span.To > furthest)
-                    (next, nextPlace, furthest, place) = (furthest, place, span.To, span.Owner);
-                else if (span.To > next)
-                    (next, nextPlace) = (span.To, span.Owner);
-                (reach[k], reacher[k], nextReach[k], nextReacher[k]) = (furthest, place, next, nextPlace);
+                else if (further)
+                    (next, furthest, place) = (furthest, span.To, span.Owner);
+                else
+                    next = Math.Max(next, span.To);
+                (reach[k], reacher[k], nextReach[k]) = (furthest, place, next);
             }
         }
 
@@ -419,30 +418,33 @@ public static class Duplicates
             if (member.AlwaysOpen)
                 return Places.Count == 1 ? Places[0] : null;
 
-            var (first, second) = (-1, -1);
-            void Found(int place)
+            var only = -1;
+            bool Another(int place)
             {
-                if (first < 0)
-                    first = place;
-                else if (place != first)
-                    second = place;
+                if (only >= 0 && place != only)
+                    return true;
+                only = place;
+                return false;
             }
 
             foreach (var place in alwaysOpen)
-                Found(place);
-            for (var k = 0; k < member.SpanCount && second < 0; k++)
+            {
+                if (Another(place))
+                    return null;
+            }
+
+            for (var k = 0; k < member.SpanCount; k++)
             {
                 var span = wardOnly.Spans[member.FirstSpan + k];
                 var before = StartingBefore(spans, span.To);
                 if (before == 0)
                     continue;
-                if (reach[before - 1] > span.From)
-                    Found(reacher[before - 1]);
-                if (nextReach[before - 1] > span.From)
-                    Found(nextReacher[before - 1]);
+                // A place other than the furthest reaching past its start makes two
+                if (nextReach[before - 1] > span.From || (reach[before - 1] > span.From && Another(reacher[before - 1])))
+                    return null;
             }
 
-            return first >= 0 && second < 0 ? Places[first] : null;
+            return only >= 0 ? Places[only] : null;
         }
     }
 
@@ -451,12 +453,15 @@ public static class Duplicates
     {
         var reach = new long[spans.Count];
         var reacher = new int[spans.Count];
+        // The first span sets the owner, as any reaches past long.MinValue
+        var (furthest, owner) = (long.MinValue, 0);
         for (var k = 0; k < spans.Count; k++)
         {
-            if (k == 0 || spans[k].To > reach[k - 1])
-                (reach[k], reacher[k]) = (spans[k].To, spans[k].Owner);
-            else
-                (reach[k], reacher[k]) = (reach[k - 1], reacher[k - 1]);
+            // Stryker disable once Equality : on a tie either span reaches as far, and a prefix always gives the same one
+            var further = spans[k].To > furthest;
+            if (further)
+                (furthest, owner) = (spans[k].To, spans[k].Owner);
+            (reach[k], reacher[k]) = (furthest, owner);
         }
 
         return (reach, reacher);
