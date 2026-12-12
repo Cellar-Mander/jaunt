@@ -37,18 +37,32 @@ public static class AdParses
     /// <summary>Parses each ad as the browser would at <paramref name="now"/>; safe to run on any thread.</summary>
     /// <param name="region">The region the ads were seen in, for the default zone of times stating none.</param>
     /// <param name="cooldownMinutes">The refresh cooldown, which sets how long an ad counts as still listed.</param>
-    public static IReadOnlyList<Parse> Run(IReadOnlyList<Ad> ads, AddressParser parser, PartyFinderRegion region, int cooldownMinutes, DateTimeOffset now)
+    public static IReadOnlyList<Parse> Run(IReadOnlyList<Ad> ads, AddressParser parser, PartyFinderRegion region, int cooldownMinutes, DateTimeOffset now) =>
+        Run(ads, parser, region, cooldownMinutes, now, Schedules.ParseAd, ListingDetails.Parse);
+
+    /// <summary>As <see cref="Run(IReadOnlyList{Ad}, AddressParser, PartyFinderRegion, int, DateTimeOffset)"/>, reading times and details with the parsers given.</summary>
+    /// <remarks>An ad a parser fails on is left out, so the list parses it again as it is worked out and says why.</remarks>
+    internal static IReadOnlyList<Parse> Run(
+        IReadOnlyList<Ad> ads, AddressParser parser, PartyFinderRegion region, int cooldownMinutes, DateTimeOffset now,
+        Func<NormalisedText, DateTimeOffset, IReadOnlyList<OpeningTime>> parseTimes, Func<AddressParser, NormalisedText, string?, ListingDetails> parseDetails)
     {
         var parses = new List<Parse>(ads.Count);
         foreach (var ad in ads)
         {
-            var normalised = PartyFinderText.Normalise(ad.Description);
-            var times = Schedules.ParseAd(normalised, ad.LastSeen);
-            var listed = Schedules.StillListed(ad.Source, ad.LastSeen, now, cooldownMinutes);
-            var schedule = Schedules.ForAd(times, ad.LastSeen, region, listed, now, firstSeen: ad.FirstSeen);
-            parses.Add(Duplicates.ListsNothingAnywhere(times, schedule, now)
-                ? new Parse(ad, times, null, QuietUntil(ad.Source, ad.LastSeen, cooldownMinutes, schedule, now))
-                : new Parse(ad, times, ListingDetails.Parse(parser, normalised, ad.ListedOn), null));
+            try
+            {
+                var normalised = PartyFinderText.Normalise(ad.Description);
+                var times = parseTimes(normalised, ad.LastSeen);
+                var listed = Schedules.StillListed(ad.Source, ad.LastSeen, now, cooldownMinutes);
+                var schedule = Schedules.ForAd(times, ad.LastSeen, region, listed, now, firstSeen: ad.FirstSeen);
+                parses.Add(Duplicates.ListsNothingAnywhere(times, schedule, now)
+                    ? new Parse(ad, times, null, QuietUntil(ad.Source, ad.LastSeen, cooldownMinutes, schedule, now))
+                    : new Parse(ad, times, parseDetails(parser, normalised, ad.ListedOn), null));
+            }
+            catch (Exception)
+            {
+                // Left for the list, which falls back to no times or no addresses for the ad alone
+            }
         }
 
         return parses;

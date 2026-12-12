@@ -100,6 +100,12 @@ public sealed class BrowserList
     private readonly Action<Exception?> parseFailed;
     private readonly TimeZoneInfo zone;
 
+    /// <summary>Reads an ad's opening times (<see cref="Schedules.ParseAd(NormalisedText, DateTimeOffset)"/>); tests swap it for one that throws.</summary>
+    internal Func<NormalisedText, DateTimeOffset, IReadOnlyList<OpeningTime>> ParseTimes { get; init; } = Schedules.ParseAd;
+
+    /// <summary>Reads an ad's addresses and links (<see cref="ListingDetails.Parse(AddressParser, NormalisedText, string?)"/>); tests swap it for one that throws.</summary>
+    internal Func<AddressParser, NormalisedText, string?, ListingDetails> ParseDetails { get; init; } = ListingDetails.Parse;
+
     // Parsed once per ad text or event location and world, and derived once per venue's fields, so
     // drawing doesn't re-parse every frame
     private readonly Dictionary<(ListingSource, string), (string Text, string? ListedOn, ListingDetails Details)> parsed = [];
@@ -201,7 +207,10 @@ public sealed class BrowserList
     /// <param name="saveCache">Saves the listing cache, after a mark changes.</param>
     /// <param name="saveConfiguration">Saves the settings, after the selection is forgotten.</param>
     /// <param name="fold">Third-party text as the font can draw it, for titles, About and search.</param>
-    /// <param name="parseFailed">Told why the first list's ads couldn't be parsed ahead, as they then are as the list is worked out.</param>
+    /// <param name="parseFailed">
+    /// Told why the first list's ads couldn't be parsed ahead, as they then are as the list is worked out, or
+    /// why one ad's text couldn't be parsed, once per text, as the ad is then listed with no times or no addresses.
+    /// </param>
     /// <param name="zone">The zone days and day headings are in.</param>
     public BrowserList(
         ListingCache cache, Gazetteer gazetteer, GamePlaces places, ConfigurationBase configuration, RegionFilter regions,
@@ -439,7 +448,7 @@ public sealed class BrowserList
                         ads.Add(AdParses.Ad.Of(listing));
                 }
 
-                firstParse = Task.Run(() => firstParses = AdParses.Run(ads, parser, adRegion, cooldown, now));
+                firstParse = Task.Run(() => firstParses = AdParses.Run(ads, parser, adRegion, cooldown, now, ParseTimes, ParseDetails));
                 return false;
             }
 
@@ -868,10 +877,22 @@ public sealed class BrowserList
         if (!parsed.TryGetValue(key, out var entry)
             || !string.Equals(entry.Text, text, StringComparison.Ordinal) || !string.Equals(entry.ListedOn, listedOn, StringComparison.Ordinal))
         {
-            // Stryker disable once String : Partake's world as shown is never null
-            entry = (text, listedOn, listing.Source == ListingSource.Partake
-                ? new ListingDetails(Partake.Addresses(text, listedOn ?? "", parser), [])
-                : ListingDetails.Parse(parser, listing.Normalised, listedOn));
+            ListingDetails details;
+            // One ad the parser fails on is listed without addresses rather than stopping the list
+            try
+            {
+                // Stryker disable once String : Partake's world as shown is never null
+                details = listing.Source == ListingSource.Partake
+                    ? new ListingDetails(Partake.Addresses(text, listedOn ?? "", parser), [])
+                    : ParseDetails(parser, listing.Normalised, listedOn);
+            }
+            catch (Exception e)
+            {
+                details = new ListingDetails([], []);
+                parseFailed(e);
+            }
+
+            entry = (text, listedOn, details);
             parsed[key] = entry;
         }
 
@@ -886,7 +907,19 @@ public sealed class BrowserList
         // Stryker disable once Boolean : a memo miss only parses the times again
         if (!adTimes.TryGetValue(key, out var entry) || entry.Seen != seen || !string.Equals(entry.Text, listing.Description, StringComparison.Ordinal))
         {
-            entry = (listing.Description, seen, Schedules.ParseAd(listing.Normalised, listing.LastSeen));
+            IReadOnlyList<OpeningTime> times;
+            // One ad the parser fails on is listed without times rather than stopping the list
+            try
+            {
+                times = ParseTimes(listing.Normalised, listing.LastSeen);
+            }
+            catch (Exception e)
+            {
+                times = [];
+                parseFailed(e);
+            }
+
+            entry = (listing.Description, seen, times);
             adTimes[key] = entry;
         }
 
