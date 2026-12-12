@@ -77,6 +77,8 @@ public sealed class Plugin : IDalamudPlugin
         Log.Information($"Jaunt {typeof(Plugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion} loaded");
 
         var gazetteer = GazetteerLoader.Load(DataManager);
+        // Ads' titles leave their addresses out
+        ListingCache.Parser = new Core.Text.AddressParser(gazetteer);
         regions = new RegionFilter(gazetteer, new CurrentRegion(PlayerState, gazetteer).Get);
         ClientState.Logout += OnLogout;
         var blacklist = new GameBlacklist(PlayerState, Log);
@@ -97,7 +99,7 @@ public sealed class Plugin : IDalamudPlugin
             Path.Combine(PluginInterface.ConfigDirectory.FullName, "images"), PublicNetwork.Handler(), FetchedListings.UserAgent,
             (message, e) => Log.Warning(e, message));
         ListingsWindow = new ListingsWindow(
-            ListingCache, gazetteer, GamePlacesLoader.Load(DataManager), new Lifestream(PluginInterface, Log), new GamePartyFinder(PlayerState), HousingMap.Load(DataManager, GameGui), NotificationManager, Configuration, FetchSources, SaveListingCache, regions, blacklist.Get, () => ConfigWindow.IsOpen = true,
+            ListingCache, gazetteer, GamePlacesLoader.Load(DataManager), new Lifestream(PluginInterface, Log), new GamePartyFinder(PlayerState, gazetteer), HousingMap.Load(DataManager, GameGui), NotificationManager, Configuration, FetchSources, SaveListingCache, regions, blacklist.Get, () => ConfigWindow.IsOpen = true,
             titleFont, iconFont, imageStore, TextureProvider, PlaceholderArt.Backdrops(DataManager),
             new CalendarOpener(Path.Combine(PluginInterface.ConfigDirectory.FullName, "calendar"), NotificationManager, Log));
         WindowSystem.AddWindow(ListingsWindow);

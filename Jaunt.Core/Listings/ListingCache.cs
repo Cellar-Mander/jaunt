@@ -34,6 +34,12 @@ public sealed partial class ListingCache
     /// </summary>
     public int Changes { get; private set; }
 
+    /// <summary>
+    /// Reads addresses for ads' titles (<see cref="ListingDetails.Title(NormalisedText, AddressParser?, string?, DateOnly?)"/>),
+    /// so an address is never taken for an ad's name; null leaves addresses unread there.
+    /// </summary>
+    public AddressParser? Parser { get; set; }
+
     public int Count => listings.Values.Sum(bySource => bySource.Count);
 
     public IEnumerable<CachedListing> Listings => listings.Values.SelectMany(bySource => bySource.Values);

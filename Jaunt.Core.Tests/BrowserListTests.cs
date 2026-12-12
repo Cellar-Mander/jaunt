@@ -118,6 +118,45 @@ public partial class BrowserListTests
         Assert.Equal(["The Tavern", "Next Door"], rows.Select(r => r.Title).Order().Reverse());
     }
 
+    [Theory]
+    // Titled by the name it leads with, so the line is kept whole for the title's tooltip
+    [InlineData("[SFW RP] Tipsy Whispers | Siren Empyreum W16 P20 come by", "Tipsy Whispers", "[SFW RP] Tipsy Whispers | Siren Empyreum W16 P20 come by")]
+    // Titled by the whole line, so there is nothing more to show
+    [InlineData("Siren Empyreum W16 P20", "Siren Empyreum W16 P20", null)]
+    public void AnAdsRowKeepsItsLineWhenItsTitleIsShorter(string text, string title, string? line)
+    {
+        Ad("a", text);
+
+        var row = Assert.Single(Rows(Refreshed(List())));
+
+        Assert.Equal((title, line), (row.Title, row.TitleLine));
+    }
+
+    [Fact]
+    public void AdsShownAsOneEntryKeepTheirLine()
+    {
+        const string text = "[SFW RP] Tipsy Whispers | Siren Empyreum W16 P20 come by";
+        Ad("a", text);
+        Ad("b", text, source: ListingSource.Shout);
+
+        var row = Assert.Single(Rows(Refreshed(List())));
+
+        Assert.Equal(2, row.Members.Count);
+        Assert.Equal(text, row.TitleLine);
+    }
+
+    [Fact]
+    public void AnEntryTitledByAVenueHasNoAdLine()
+    {
+        Venue("v", "The Tavern");
+        Ad("a", "[SFW RP] Tipsy Whispers | Siren Empyreum W16 P20 come by");
+
+        var row = Assert.Single(Rows(Refreshed(List())));
+
+        Assert.Equal(2, row.Members.Count);
+        Assert.Null(row.TitleLine);
+    }
+
     [Fact]
     public void SearchNarrowsTheListButKeepsTheSelection()
     {

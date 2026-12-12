@@ -58,6 +58,28 @@ public sealed class AddressParser(Gazetteer gazetteer)
         return new Run(gazetteer, tokens, listedOn).Parse();
     }
 
+    /// <summary>
+    /// Where in the normalised text each address <see cref="Parse(NormalisedText, string?)"/> reads is
+    /// written, with the world and district words it took from around it, in order; for text that
+    /// mustn't be read as anything else, such as an ad's name.
+    /// </summary>
+    public IReadOnlyList<Range> Ranges(NormalisedText normalised, string? listedOn)
+    {
+        var tokens = AddressTokenizer.Tokenize(normalised.Text, gazetteer.CjkWords, gazetteer.MaxCjkWordLength);
+        var run = new Run(gazetteer, tokens, listedOn);
+        run.Parse();
+        // Each token is its gap then its text, so a token starts where the ones before it end
+        var starts = new int[tokens.Count];
+        var at = 0;
+        for (var k = 0; k < tokens.Count; k++)
+        {
+            starts[k] = at + tokens[k].Gap.Length;
+            at = starts[k] + tokens[k].Raw.Length;
+        }
+
+        return [.. run.Spans.Select(span => new Range(starts[span.First], starts[span.Last] + tokens[span.Last].Raw.Length))];
+    }
+
     private readonly record struct Match(int Length, District? District, GameWorld? World, bool DataCenter, bool FullName, Gazetteer.Keyword Keyword);
 
     private sealed class Core
@@ -79,6 +101,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
     {
         private readonly GameWorld? listing = g.FindWorld(listedOn);
         private readonly List<HousingAddress> found = [];
+
+        /// <summary>The first and last token of each address found, its world and district words included.</summary>
+        public List<(int First, int Last)> Spans { get; } = [];
 
         public List<HousingAddress> Parse()
         {
@@ -510,10 +535,15 @@ public sealed class AddressParser(Gazetteer gazetteer)
         {
             var district = core.District;
             var world = core.World;
+            var (spanFirst, spanLast) = (core.Start, core.End - 1);
             if (world is null)
-                ScanBack(core.Start - 1, lower, ref district, ref world);
+                ScanBack(core.Start - 1, lower, ref district, ref world, ref spanFirst);
             if (district is null || world is null)
-                ScanForward(core.End, ref district, ref world);
+                ScanForward(core.End, ref district, ref world, ref spanLast);
+            // The data centre written before it, however the address was found: "Light/Phoenix/Mist/W29/P16"
+            // At the previous address's end, MatchEndingAt finds nothing: it reads no further back than lower
+            if (MatchEndingAt(spanFirst - 1, lower) is { DataCenter: true } centre)
+                spanFirst -= centre.Length;
             if (district is null && core.Plot is null && core.Apartment is null)
                 return; // "Ward 2" alone is not an address
             if (district is null && core.Plot is null && found.Count > 0 && found[^1] is var last
@@ -533,6 +563,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
             var address = new HousingAddress(worldName, source, district, core.Ward, core.Plot, core.Subdivision, core.Apartment, core.Room);
             found.Add(address);
+            Spans.Add((spanFirst, spanLast));
             if (core.SecondPlot is { } second)
                 found.Add(address with { Plot = second }); // "P29/30": two adjoining plots
         }
@@ -543,7 +574,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
         /// be either ("Gob": Goblet or Goblin) is the district when none has been found yet. A data
         /// centre where the world would be means the ad names none.
         /// </summary>
-        private void ScanBack(int j, int lower, ref District? district, ref GameWorld? world)
+        /// <param name="first">Moved back to the first token of a district or world found.</param>
+        private void ScanBack(int j, int lower, ref District? district, ref GameWorld? world, ref int first)
         {
             var reach = district is null ? DistrictReach : WorldReach;
             var skipped = 0;
@@ -555,6 +587,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 {
                     district = d;
                     j -= m.Length;
+                    first = j + 1;
                     reach = WorldReach;
                     skipped = 0;
                     continue;
@@ -564,13 +597,19 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 {
                     world = w;
                     j -= m.Length;
+                    first = j + 1;
                     reach = WorldReach;
                     skipped = 0;
                     continue;
                 }
 
                 if (m.DataCenter)
+                {
+                    // Not an address's world, but written as part of it: "Primal Famfrit"
+                    first = j - m.Length + 1;
                     return;
+                }
+
                 j -= Math.Max(m.Length, 1);
                 if (++skipped > reach)
                     return;
@@ -578,7 +617,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
         }
 
         /// <summary>Walks forward from an address for a missing district or world: "W8 P45 Mist Sagi".</summary>
-        private void ScanForward(int k, ref District? district, ref GameWorld? world)
+        /// <param name="last">Moved on to the last token of a district or world found.</param>
+        private void ScanForward(int k, ref District? district, ref GameWorld? world, ref int last)
         {
             var skipped = 0;
             while (Within(k) && skipped <= ForwardReach && (district is null || world is null))
@@ -588,6 +628,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 {
                     district = d;
                     k += m.Length;
+                    last = k - 1;
                     continue;
                 }
 
@@ -595,6 +636,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 {
                     world = w;
                     k += m.Length;
+                    last = k - 1;
                     continue;
                 }
 

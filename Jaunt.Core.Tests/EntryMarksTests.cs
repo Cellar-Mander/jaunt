@@ -12,7 +12,7 @@ public class EntryMarksTests
     private static readonly AddressKey NewHouse = new("SIREN", District.Mist, 3, 7, null, false);
     private static readonly AddressKey Elsewhere = new("SIREN", District.Goblet, 9, 1, null, false);
 
-    private readonly ListingCache cache = new();
+    private readonly ListingCache cache = new() { Parser = TestGazetteer.Parser };
 
     private CachedListing Venue(string id = "v") => cache.Seen(ListingSource.FfxivVenues, id, "Tavern", Now);
 
@@ -325,6 +325,65 @@ public class EntryMarksTests
 
         Assert.Equal("Tavern", place.Title);
         Assert.Equal("Siren, Empyreum, W16, P20", place.ShownAddress);
+    }
+
+    [Fact]
+    public void MatchingRetitlesAPlaceStillTitledByItsAdsWholeLine()
+    {
+        const string text = "[SFW RP] Tavern of the Long Night is open now! Come by for drinks and music Siren Empyreum W16 P20";
+        var ad = cache.SeenAd(ListingSource.Xivpf, "a", text, "Siren", Now);
+        var place = cache.Place(Tavern);
+        place.Hidden = true;
+        // As titled before ads were titled by their name: the first line cut to 60 characters
+        place.Title = ListingDetails.Shorten(text);
+
+        Match(new MarkEntry([ad], [Tavern], "Tavern of the Long Night", "Siren, Empyreum, W16, P20", []));
+
+        Assert.Equal("Tavern of the Long Night", place.Title);
+    }
+
+    [Fact]
+    public void MatchingKeepsAPlaceTitleThatIsNotAnAdsOldTitle()
+    {
+        var ad = cache.SeenAd(ListingSource.Xivpf, "a", "[SFW RP] Tavern of the Long Night is open now! Siren Empyreum W16 P20", "Siren", Now);
+        var place = cache.Place(Tavern);
+        place.Hidden = true;
+        place.Title = "Tavern";
+
+        Match(new MarkEntry([ad], [Tavern], "Tavern of the Long Night", "Siren, Empyreum, W16, P20", []));
+
+        Assert.Equal("Tavern", place.Title);
+    }
+
+    [Fact]
+    public void MatchingKeepsAnAdsOldTitleWhenItIsStillTheAdsTitle()
+    {
+        // No name to read, so the ad is still titled by its line cut short, as is the place
+        const string text = "Please come and visit our little tavern by the sea and stay a while, Siren Empyreum W16 P20";
+        var ad = cache.SeenAd(ListingSource.Xivpf, "a", text, "Siren", Now);
+        var venue = Venue();
+        var place = cache.Place(Tavern);
+        place.Hidden = true;
+        place.Title = ListingDetails.Shorten(text);
+
+        Match(new MarkEntry([venue, ad], [Tavern], "Tavern", "Siren, Empyreum, W16, P20", []));
+
+        Assert.Equal(ListingDetails.Shorten(text), place.Title);
+    }
+
+    [Fact]
+    public void MatchingKeepsAPlaceTitledByAVenuesLongNameCut()
+    {
+        // Only an ad's old title is taken again: a venue's name is cut the same way, but is no ad's line
+        var name = "Tavern " + new string('x', 70);
+        var venue = cache.Seen(ListingSource.FfxivVenues, "v-long", name, Now);
+        var place = cache.Place(Tavern);
+        place.Hidden = true;
+        place.Title = ListingDetails.Shorten(name);
+
+        Match(new MarkEntry([venue], [Tavern], "Another title", "Siren, Empyreum, W16, P20", []));
+
+        Assert.Equal(ListingDetails.Shorten(name), place.Title);
     }
 
     [Fact]

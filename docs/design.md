@@ -229,7 +229,8 @@ sources is two listings), with when it was last seen, whether it is a one-off ev
 last said) and the favourited, visited and hidden marks. It is saved in the plugin's config folder
 as separate files, each with a `version` (1); sources are named, not numbered:
 
-- `marks.json`: each marked listing's source, ID, title and one-off flag, and its three marks; and
+- `marks.json`: each marked listing's source, ID, title (an ad's whole first line, its title read
+  from it again on load) and one-off flag, and its three marks; and
   each marked place (see "Marks" under "Listing browser"): its address (the district by name), title
   and address as last shown, three marks, and the FFXIV Venues IDs, websites and Discord invites seen
   there, each sorted so saves are stable. A place with no mark left isn't written. Written when a
@@ -648,9 +649,38 @@ right, under a line of search and filters.
 
 - **Ingest**: every Party Finder ad in the None category the game sends is recorded in the listing
   cache as `InGamePartyFinder`, keyed by the PF listing ID and region (see "xivpf"), with its text (`description`, glyphs
-  included) and the world it is listed on (`listedOn`). Its title is the first line of the
-  normalised text, cut to 60 characters with "…" when longer. The cache is saved 5 seconds after
-  the first change since the last save, and on unload, not once per listing.
+  included) and the world it is listed on (`listedOn`). Its title is the venue name or event title
+  the first line of the normalised text leads with (`AdNames`), else that line cut to 60 characters
+  with "…" when longer. What the parsers read is never part of the name: the addresses (with the
+  world, district and data centre written around them) and the opening times and dates are read as
+  separators first.
+  - A leading bracket (`[]`, `【】`, `「」`, `『』`, `《》`) with no tag in it is the name. Brackets with
+    a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`) and any in `()`,
+    `{}` or `<>` are passed over, except one whose only tags follow a separator, as in
+    `{Midnight Echoes - Open Tonight}`.
+  - Otherwise the line is split at `|`, `/`, `!`, `:`, `,`, brackets, quotes and dashes beside a
+    space, and segments of only tags ("18+", "OPEN NOW", "NSFW18+") are passed over. Leading tags,
+    days and times are dropped from the first segment left, and an invitation ("Come by the",
+    "Follow the stars to", "Welcome To") up to the first word with a capital. The name is cut before
+    "is", "open", "now", "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an
+    amount (50M), or an age or rating, even with punctuation run on ("OPEN@"); and, when three words
+    or more are left and the first (after "The") is in capitals, after the run in capitals
+    ("VALKYRIE Primal Ultros" is "VALKYRIE", "The DRUNKEN BARD Bards Choice Night" is "The DRUNKEN
+    BARD"). One still too long is cut after a possessive the sentence goes on from ("Lucid Dream's
+    sushi and bathhouse your favorite venue" is "Lucid Dream's"). "Event @ Venue" (or "at" before a
+    capital) keeps both when they fit, else the venue; a side in lower case is the sentence going on,
+    not a name, and is dropped.
+  - Ads with Japanese text take a name only from brackets, where they put it.
+  - Decoration around a name is dropped, matched or not ("›› PILLOWTALK ‹‹" is "PILLOWTALK"). A name
+    must have a letter, not start in lower case, and be 2 to 40 characters long.
+
+  Measured on 8,738 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
+  Venues name at the same plot where the text contains it (2,549): the name exactly in 1,760 (69%),
+  within a few words of it in 517 (20%), the name and more in 60, something else in 143 (6%), no
+  name in 69. On the labelled corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping.
+
+  The cache is saved 5 seconds after the first change since the last save, and on unload, not once
+  per listing.
 - **Which listings**: in-game and xivpf Party Finder ads with at least one parsed address, FFXIV
   Venues venues with an address, Partake events, and FFXIV RP Event Calendar events with an address
   or a location, in the region listed. An entry with a hidden member (below) isn't shown. An xivpf ad the game has also sent shows once,
@@ -741,7 +771,8 @@ right, under a line of search and filters.
   each once however many of its openings are listed.
 - **Rows**: the icon (see "Icons and splash images"), a rounded square about 32 px at the default
   scale (no taller than the row) level with the first line, then three lines, each cut with "…" to the pane's
-  width: the status, the title in a font a quarter larger than the default, and the world dimmed. The status is "Open now · until 23:00" in green
+  width: the status, the title in a font a quarter larger than the default, and the world dimmed.
+  Hovering an ad's title shows its whole first line when the title is shorter. The status is "Open now · until 23:00" in green
   ("until Mon 16 Nov 23:00" when it closes more than a day ahead), "Open now" when the end isn't
   known, "Open now · 24h", or for a later opening its times ("20:00–23:00", or "20:00" without an end).
   Rows out of view are spaced, not drawn. The list is rebuilt only when it can change: when the
@@ -816,7 +847,8 @@ right, under a line of search and filters.
     or apartment marks its event, else each of its ads. Names never decide (decision `25e33e0a`), so
     two venues sharing a house share marks.
   - **Tooltips** say what will carry the mark: "Favourite Siren, Empyreum, W16, P20: every listing
-    there, from any source, now or later", "Mark this event visited", "Hide these ads"; a lit button
+    there, from any source, now or later", else the entry's title, as "Mark Gala visited" or "Hide
+    Tipsy Whispers"; a lit button
     says "Remove from favourites", "Mark not visited" or "Un-hide".
   - **Matching**, from the surest evidence down:
     1. The same FFXIV Venues ID as one seen at a place: the entry carries it. A place at one of the
@@ -839,7 +871,9 @@ right, under a line of search and filters.
       patterns are spike `e5a21c9f`.
   - **Learning**: a matched place keeps every FFXIV Venues ID, website and Discord invite its entries
     show. Its title and address as shown (for the hidden list) are taken when it is marked or moves, and
-    otherwise only filled in, so two entries at one place don't take turns. A move onto a place with
+    otherwise only filled in, so two entries at one place don't take turns. A title that is still one
+    of the entry's ads' first line cut to 60 characters, as ads were titled before, is taken again
+    once that ad is titled by its name. A move onto a place with
     marks makes them one place with every mark and everything either saw.
   - **Showing**: an entry shows a mark when its place or any of its listings carries it. Its button is
     lit (the star yellow, the tick green), and its row shows the star and tick in the top right of the

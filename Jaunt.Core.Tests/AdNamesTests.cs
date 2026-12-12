@@ -1,0 +1,136 @@
+using Jaunt.Core.Listings;
+
+namespace Jaunt.Core.Tests;
+
+/// <summary>The name an ad leads with, from the shapes Party Finder ads take.</summary>
+public class AdNamesTests
+{
+    [Theory]
+    // Leading tags in brackets are passed over; the first segment names the venue, cut where the ad says it's open or when
+    [InlineData("[SFW RP] Tipsy Whispers coffee lounge 8PM-12AM EST Hali/LB/W21/P11", "Tipsy Whispers coffee lounge")]
+    [InlineData("[21+ RP] Ruby Hearts | 8pm-2am EST | RP Bar, Music | Dyna - Hali - Shiro - W7- P37", "Ruby Hearts")]
+    [InlineData("(18+) The Cuddle Puddle is open now Jen, Gob w6p38", "The Cuddle Puddle")]
+    [InlineData("{RP 18+} CALLISTO-POPUP! GAMBA & VIBES! Raff LB W8 P57", "CALLISTO-POPUP")]
+    // A bracket with no tag in it is the name
+    [InlineData("[TWINKBUCKS CAFE ] RP Cafe Open Now 6pm-8:30pm EST Raff|Emp|w24|p46", "TWINKBUCKS CAFE")]
+    [InlineData("【Nu Memoria】Ton Mist W13 P32 | Midnight Dive Bar", "Nu Memoria")]
+    [InlineData("[Cafe RP] The Laughing Catte is OPEN! Mat | Shiro | W2 | P38", "The Laughing Catte")]
+    [InlineData("[9PM ST] | THE NIGHTBLOOM | Loui Mist W2P35 | 18+ bathhouse", "THE NIGHTBLOOM")]
+    // Only square and corner brackets hold a name; one in ( or <, tags or not, is passed over
+    [InlineData("(Primal/Cafe/AFK) Tinctures and Teapots is now open! Come warm yourself", "Tinctures and Teapots")]
+    [InlineData("<RP Venue> Ivywild Alehouse - Enjoy a drink beneath the Shroud!", "Ivywild Alehouse")]
+    // A bracket with tags that goes on past a separator gives the name before it
+    [InlineData("[RP-18+] {Midnight Echoes - Open Tonight} Live Music", "Midnight Echoes")]
+    // A name doesn't start in lower case, as the middle of a sentence does
+    [InlineData("(Cozy Corner) Open late | Drinks", null)]
+    // Segments of only tags are passed over
+    [InlineData("OPEN NOW! The Rainbow Rose cabaret, LGBTQ+ friendly", "The Rainbow Rose cabaret")]
+    [InlineData("18+ | Aurora Borealis Club | Open 8pm-1am CST | Ada Shiro w11p19", "Aurora Borealis Club")]
+    [InlineData("NOW MOONFLOWER | Bass Without Borders | Alpha-Mist-W6-P2", "MOONFLOWER")]
+    // A run in capitals ends where the ad goes on in lower case
+    [InlineData("VALKYRIE Primal Ultros LB W19 P58 Cute glams", "VALKYRIE")]
+    [InlineData("THE RED MONKEY Bar & Lounge Cozy vibes LEVI/SHIRO/W13/P47", "THE RED MONKEY")]
+    // but a name of two words is kept whole, and "New" or "Ad" starts a name rather than tags it
+    [InlineData("VELVET Lounge | Siren Mist W3 P12", "VELVET Lounge")]
+    [InlineData("New Moon Cafe | Siren Mist W3 P12", "New Moon Cafe")]
+    [InlineData("Ad Astra | Siren Mist W3 P12", "Ad Astra")]
+    // An age or rating after the name ends it
+    [InlineData("VixXxeN OPEN 18+ NSFW Dynamis - Kraken Empyreum W12 P2", "VixXxeN")]
+    [InlineData("Velvet Temptress 18+ NSFW DJs Kraken Empyreum W12 P2", "Velvet Temptress")]
+    // A time, day or "is open" ends it, and one before it is passed over
+    [InlineData("TONIGHT at 9pm EST WIDOW'S WEAVE 18+ CEMETERY VENUE GOL | LB | W19, P58", "WIDOW'S WEAVE")]
+    [InlineData("Cat's Garden Café is Open Light/Twin/L.B/W24/P36", "Cat's Garden Café")]
+    [InlineData("SELUNE 2nd Anniversary Sunday 6pm ST Light Alpha Goblet W3 P60", "SELUNE")]
+    [InlineData("Nebula 9p-1aEST Golem LB P3 W3", "Nebula")]
+    [InlineData("Starlit Hall from 7 to 10 Golem LB P3 W3", "Starlit Hall")]
+    [InlineData("Starlit Hall this Friday Golem LB P3 W3", "Starlit Hall")]
+    [InlineData("Starlit Hall on Fri. Golem LB P3 W3", "Starlit Hall")]
+    [InlineData("EPSILON 50M DRT Kraken|Mist|W19|P2", "EPSILON")]
+    [InlineData("Starlit Hall 8 - 11 Golem LB P3 W3", "Starlit Hall")]
+    [InlineData("Starlit Hall 8:30 EST Golem LB P3 W3", "Starlit Hall")]
+    // Decoration around the name is left out, matched or not
+    [InlineData("18+ ›› PILLOWTALK ‹‹ OPEN Raiden, Goblet, W10, P43 Cosy hideaway", "PILLOWTALK")]
+    [InlineData("»» Velvet Room ««", "Velvet Room")]
+    [InlineData("Velvet Room ✧ | Mist W3 P12", "Velvet Room")]
+    [InlineData("Y'shtola's Rest | Mist W3 P12", "Y'shtola's Rest")]
+    // A part in lower case on either side of @ is the sentence, not a name
+    [InlineData("Lucid Dream's sushi and bathhouse your favorite venue is now open. Come see us @ primal famfrit", "Lucid Dream's")]
+    [InlineData("tonight only @ The Velvet Room", "The Velvet Room")]
+    // Invitations before the name are passed over
+    [InlineData("|[18+]| RP | ] Come by the Honeysuckle Teahouse tonight for warm tea", "Honeysuckle Teahouse")]
+    [InlineData("Follow the stars to MIDNIGHT ECHOES. Drinks | Live Music", "MIDNIGHT ECHOES")]
+    [InlineData("Welcome To The Velvet Room | Drinks", "The Velvet Room")]
+    [InlineData("Come check out my apt", null)]
+    [InlineData("Come check out my apt | Drinks | Gamba", null)]
+    // "is" ends a name, and a run in capitals may follow "The"
+    [InlineData("The DRUNKEN BARD Christmas bash is on", "The DRUNKEN BARD")]
+    // A word run on to punctuation still stops the name; a glued tag is a tag
+    [InlineData("SHADOWSONG OPEN@ Raffle", "SHADOWSONG")]
+    [InlineData("NSFW18+ LAVENDER TOUCH is OPEN Dance Club", "LAVENDER TOUCH")]
+    // A name too long to be one is cut after a possessive that the sentence goes on from
+    [InlineData("Lucid Dream's sushi and bathhouse your favorite venue is now open", "Lucid Dream's")]
+    [InlineData("Lucid Dream's sushi and bathhouse is now open", "Lucid Dream's sushi and bathhouse")]
+    // An ampersand is part of the name, and an ordinal isn't a time
+    [InlineData("Sip & Brew cafe | Cac LB W19 P51", "Sip & Brew cafe")]
+    [InlineData("21st Century Club | Mist W3 P12", "21st Century Club")]
+    [InlineData("Starlit Hall 11st Mist W3 P12", "Starlit Hall")]
+    [InlineData("Starlit Hall 1ST Mist W3 P12", "Starlit Hall")]
+    // A bracketed name may have a number in it, but not an age or a time
+    [InlineData("[Club 1999] Mist W3 P12 retro night", "Club 1999")]
+    // An event at a venue keeps both, joined as written, when short, else the venue
+    [InlineData("BINGO NIGHT @ THE DOG HAUS Malboro Gob W17 P43 Join us 10pm-2am EST", "BINGO NIGHT @ THE DOG HAUS")]
+    [InlineData("Winter Wonderland Glam Contest at The Starlight Market | Gob W7", "The Starlight Market")]
+    [InlineData("@ Club Pulse | Crystal, Diabolos, Mist W26 P45", "Club Pulse")]
+    [InlineData("Karaoke Night at 9 | Club Pulse | Mist W26 P45", "Karaoke Night")]
+    [InlineData("Cafe at the End | Mist W3 P12", "Cafe at the End")]
+    // A dash beside a space separates; one inside a word doesn't
+    [InlineData("Cryptonite - Dancing through the decades! - Zodiark-LB-W17/P58", "Cryptonite")]
+    [InlineData("Club Rose-Gold -Zodiark-LB-W17/P58", "Club Rose-Gold")]
+    [InlineData("1-UP Arcade Mist W10 P5", "1-UP")]
+    [InlineData("Club Rose~ Zodiark LB", "Club Rose")]
+    [InlineData("Club Rose — Zodiark LB", "Club Rose")]
+    // Too long or no letters: no name
+    [InlineData("Please visit our Medieval Tavern and leave a message in the book Omega Goblet W30 P18", null)]
+    [InlineData("18+ | 404", null)]
+    [InlineData("", null)]
+    // Japanese ads give a name only in brackets, passing over one too short to be a name
+    [InlineData("雑談BAR【BACKBEAT】Ridill エンピ3-11|アメリカンスタイルの小さなBAR", "BACKBEAT")]
+    [InlineData("Bar「Plat」 Gaia-ifritエンピ1-55 休憩・雑談・放置", "Plat")]
+    [InlineData("寒いのでココアでも飲みながらのんびり雑談しませんか フェンリル・エンピ17ー6", null)]
+    [InlineData("【売】黄金ジェム納品証【雑談店】 Tiamatミスト3区", "雑談店")]
+    public void ReadsTheNameTheAdLeadsWith(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
+
+    [Theory]
+    // Times, dates and addresses the parsers read are never part of the name
+    [InlineData("SHADOWSONG OPEN@12amET 666M DRT-Raffle-Gamba Dyna-Kraken-Mist-W2 P45", "SHADOWSONG")]
+    [InlineData("Lucid Dream's sushi and bathhouse, your favorite venue is now open. Come see us @ primal famfrit Shirogane W13P48 until 00h", "Lucid Dream's sushi and bathhouse")]
+    [InlineData("[RP-18+] {Midnight Echoes - Open Tonight} 8pm-12am [EST] Lav Beds W4 P6 Mateus | Live Music", "Midnight Echoes")]
+    [InlineData("The DRUNKEN BARD Bards Choice Night is from 6-10pm CST IN PRIMEL EXO GOB W10 P12", "The DRUNKEN BARD")]
+    [InlineData("Come see us @ primal famfrit Shirogane W13P48 until 00h", null)]
+    [InlineData("Cozy Corner 21/11/26 7PM ST | Mist W10 P36", "Cozy Corner")]
+    public void LeavesOutWhatTheParsersRead(string ad, string? expected)
+    {
+        var normalised = Text.PartyFinderText.Normalise(ad);
+        var title = ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 11, 20));
+        Assert.Equal(expected ?? ListingDetails.Shorten(ListingDetails.FirstLine(normalised)), title);
+    }
+
+    [Fact]
+    public void ANameOfExactlyTheLimitIsKept()
+    {
+        var name = "A" + new string('b', AdNames.MaxLength - 1);
+        Assert.Equal(name, AdNames.Find($"[{name}] Mist W1 P1"));
+        Assert.Null(AdNames.Find($"[{name}b] Mist W1 P1"));
+    }
+
+    [Fact]
+    public void ANameOfTwoCharactersIsKeptAndOfOneIsNot()
+    {
+        Assert.Equal("Ab", AdNames.Find("[Ab] Mist W1 P1"));
+        Assert.Null(AdNames.Find("[A] Mist W1 P1"));
+    }
+
+    [Fact]
+    public void AnUnclosedBracketIsReadAsText() =>
+        Assert.Equal("The Den", AdNames.Find("[The Den | Mist W1 P1"));
+}

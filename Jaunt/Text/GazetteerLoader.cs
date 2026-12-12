@@ -22,12 +22,16 @@ internal static class GazetteerLoader
 
     public static Gazetteer Load(IDataManager data)
     {
+        // Lumina's World schema is a column out: DataCenter holds an older grouping (Phoenix in Chaos,
+        // Famfrit in Aether), and the data centre each world is in now is the column it calls Unknown0
+        var centres = data.GetExcelSheet<WorldDCGroupType>();
         var worlds = data.GetExcelSheet<World>()
-            .Where(w => w.IsPublic && w.DataCenter.IsValid)
-            .Select(w => new GameWorld(
-                w.Name.ExtractText(),
-                w.DataCenter.Value.Name.ExtractText(),
-                w.DataCenter.Value.Region.RowId.ToString(CultureInfo.InvariantCulture)))
+            .Where(w => w.IsPublic && centres.HasRow(w.Unknown0))
+            .Select(w => (World: w, Centre: centres.GetRow(w.Unknown0)))
+            .Select(p => new GameWorld(
+                p.World.Name.ExtractText(),
+                p.Centre.Name.ExtractText(),
+                p.Centre.Region.RowId.ToString(CultureInfo.InvariantCulture)))
             .ToList();
 
         var territories = data.GetExcelSheet<TerritoryType>();

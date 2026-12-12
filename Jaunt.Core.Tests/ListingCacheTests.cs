@@ -229,6 +229,20 @@ public class ListingCacheTests
     }
 
     [Fact]
+    public void AMarkedAdsWholeLineIsSavedSoItsMarkAloneStillTitlesIt()
+    {
+        var cache = new ListingCache();
+        var ad = cache.SeenAd(ListingSource.Xivpf, "7", "[SFW RP] Tipsy Whispers | Hali LB W21 P11\rMore", null, Now);
+        ad.Hidden = true;
+        var marksOnly = SavedFiles.All(cache).Where(f => f.Key == ListingCache.MarksFile).ToDictionary();
+
+        Assert.Contains("[SFW RP] Tipsy Whispers | Hali LB W21 P11", marksOnly[ListingCache.MarksFile], StringComparison.Ordinal);
+        var back = SavedFiles.Load(marksOnly).Find(ListingSource.Xivpf, "7")!;
+        Assert.Equal("", back.Description);
+        Assert.Equal("Tipsy Whispers", back.Title);
+    }
+
+    [Fact]
     public void TheSameIdFromAnotherSourceIsAnotherListing()
     {
         var cache = new ListingCache();

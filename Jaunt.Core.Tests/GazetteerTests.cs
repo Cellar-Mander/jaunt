@@ -41,6 +41,15 @@ public class GazetteerTests
     private static readonly Gazetteer G = TestGazetteer.Instance;
 
     [Theory]
+    [InlineData("Phoenix", "Light")]
+    [InlineData("phoenix", "Light")]
+    [InlineData("Cerberus", "Chaos")]
+    [InlineData("Famfrit", "Primal")]
+    [InlineData("Light", null)]
+    [InlineData(null, null)]
+    public void AWorldsDataCentreIsTheOneItIsIn(string? world, string? centre) => Assert.Equal(centre, G.DataCentreOf(world));
+
+    [Theory]
     [InlineData("the lavender beds", District.LavenderBeds)] // from the game's data
     [InlineData("ミスト ヴィレッジ", District.Mist)] // "ミスト・ヴィレッジ" spans two runs
     [InlineData("lav b", District.LavenderBeds)] // community shorthand

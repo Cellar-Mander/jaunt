@@ -22,19 +22,33 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
         new(parser.Parse(normalised, listedOn), WebLinks.Find(normalised)) { Recruits = Recruitment.Recruits(normalised) };
 
     /// <summary>
-    /// A title for an ad, which has none of its own: the first line of its normalised text, cut to
-    /// <see cref="MaxTitleLength"/> characters with "…" at the end when longer. Empty for an empty ad.
+    /// A title for an ad, which has none of its own: the venue name or event title its first line
+    /// leads with (<see cref="AdNames.Find"/>), else that line cut to <see cref="MaxTitleLength"/>
+    /// characters with "…" at the end when longer. Empty for an empty ad.
     /// </summary>
-    public static string Title(string adText) => Title(PartyFinderText.Normalise(adText));
+    public static string Title(string adText) => Title(PartyFinderText.Normalise(adText), null, null, DateOnly.FromDateTime(DateTime.UtcNow));
 
-    /// <summary>As <see cref="Title(string)"/>, from the ad's text already normalised.</summary>
-    public static string Title(NormalisedText normalised)
+    /// <summary>
+    /// As <see cref="Title(string)"/>, from the ad's text already normalised. The opening times and
+    /// dates it gives, and its addresses when a parser is given, are never part of the name.
+    /// </summary>
+    /// <param name="parser">Reads the ad's addresses, or null to leave them unread.</param>
+    /// <param name="listedOn">The world the ad is listed on, for the parser.</param>
+    /// <param name="seen">The date the ad was seen, for reading its dates (29 February only in a leap year).</param>
+    public static string Title(NormalisedText normalised, AddressParser? parser, string? listedOn, DateOnly seen)
+    {
+        var line = FirstLine(normalised);
+        IReadOnlyList<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, seen), .. parser?.Ranges(normalised, listedOn) ?? []];
+        return AdNames.Find(line, parsed) ?? Shorten(line);
+    }
+
+    /// <summary>The first line of the ad's normalised text, which its title is taken from, whole.</summary>
+    public static string FirstLine(NormalisedText normalised)
     {
         var text = normalised.Text;
         var lineEnd = text.IndexOf('\n', StringComparison.Ordinal);
         // Stryker disable once Equality : normalised text is trimmed, so it never starts with a line break and lineEnd is never 0
-        var line = lineEnd < 0 ? text : text[..lineEnd];
-        return Shorten(line);
+        return lineEnd < 0 ? text : text[..lineEnd];
     }
 
     /// <summary>A title cut to <see cref="MaxTitleLength"/> characters, with "…" at the end when longer.</summary>
