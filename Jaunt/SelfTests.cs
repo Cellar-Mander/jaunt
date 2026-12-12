@@ -127,7 +127,28 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         new Step("RP Event Calendar: first fetch records events, then waits 8 h", RpCalendarFirstFetch),
         new Step("The open listing browser and Settings draw without allocating", DrawsWithoutAllocating),
         new Step("Places outside housing are read from the game's data in English", PlacesFromGameData),
+        new Step("Ads' names leave out their address and data centre, with the game's worlds", AdNamesFromGameData),
     ];
+
+    // The game's worlds and data centres, which the unit tests only copy: a data centre written before
+    // the world is part of the address, never of the name
+    private IEnumerable<object?> AdNamesFromGameData()
+    {
+        var parser = new AddressParser(gazetteer);
+        foreach (var (ad, world, name) in new[]
+        {
+            ("Final Hour ♪ The after party ♪ Light/Phoenix/Mist/W29/P16! The SFW multi genre DJ.", "Phoenix", "Final Hour The after party"),
+            ("Lucid Dream's sushi and bathhouse your favorite venue is now open. Come see us @ primal famfrit Shirogane W13P48 until 00h", "Famfrit", "Lucid Dream's"),
+        })
+        {
+            var normalised = PartyFinderText.Normalise(ad);
+            var title = ListingDetails.Title(normalised, parser, world, new DateOnly(2026, 12, 12));
+            var read = string.Join("; ", parser.Ranges(normalised, world).Select(r => normalised.Text[r]));
+            Check(title == name, $"\"{ad}\" was titled \"{title}\", not \"{name}\"; its addresses were read from \"{read}\"");
+        }
+
+        yield break;
+    }
 
     // Whatever the client's language: zones and labels by their English names, an aetheryte where the
     // map shows it, the aetheryte serving a zone without one, and no zone for a housing district's twin
