@@ -40,7 +40,7 @@ public class ListingDetailsTests
     public void AnAdWithNoNameIsTitledByItsFirstLineCut()
     {
         const string line = "Please come and visit our little tavern by the sea and stay a while, Siren Empyreum W16 P20";
-        Assert.Equal(ListingDetails.Shorten(line), ListingDetails.Title(PartyFinderText.Normalise(line), TestGazetteer.Parser, "Siren"));
+        Assert.Equal(ListingDetails.Shorten(line), ListingDetails.Title(PartyFinderText.Normalise(line), TestGazetteer.Parser, "Siren", new DateOnly(2026, 11, 20)));
     }
 
     [Fact]
@@ -75,10 +75,14 @@ public class ListingDetailsTests
         var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Starlit Hall Mist W3 P12 | Siren", "Siren", DateTimeOffset.UnixEpoch);
         Assert.Equal("Starlit Hall", ad.Title);
 
+        var first = ad.Title;
+        Assert.Same(first, ad.Title);
+
         // On another world, "Siren" is read as the world written after the address, and stays out of the name either way
         ad.ListedOn = "Lich";
 
         Assert.Equal("Starlit Hall", ad.Title);
+        Assert.NotSame(first, ad.Title);
     }
 
     [Fact]

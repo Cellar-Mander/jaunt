@@ -541,7 +541,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
             if (district is null || world is null)
                 ScanForward(core.End, ref district, ref world, ref spanLast);
             // The data centre written before it, however the address was found: "Light/Phoenix/Mist/W29/P16"
-            if (spanFirst > lower && MatchEndingAt(spanFirst - 1, lower) is { DataCenter: true } centre)
+            // At the previous address's end, MatchEndingAt finds nothing: it reads no further back than lower
+            if (MatchEndingAt(spanFirst - 1, lower) is { DataCenter: true } centre)
                 spanFirst -= centre.Length;
             if (district is null && core.Plot is null && core.Apartment is null)
                 return; // "Ward 2" alone is not an address

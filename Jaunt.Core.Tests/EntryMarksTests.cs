@@ -372,6 +372,21 @@ public class EntryMarksTests
     }
 
     [Fact]
+    public void MatchingKeepsAPlaceTitledByAVenuesLongNameCut()
+    {
+        // Only an ad's old title is taken again: a venue's name is cut the same way, but is no ad's line
+        var name = "Tavern " + new string('x', 70);
+        var venue = cache.Seen(ListingSource.FfxivVenues, "v-long", name, Now);
+        var place = cache.Place(Tavern);
+        place.Hidden = true;
+        place.Title = ListingDetails.Shorten(name);
+
+        Match(new MarkEntry([venue], [Tavern], "Another title", "Siren, Empyreum, W16, P20", []));
+
+        Assert.Equal(ListingDetails.Shorten(name), place.Title);
+    }
+
+    [Fact]
     public void AMovedPlaceTakesTheTitleWhereItMovedTo()
     {
         var venue = Venue();

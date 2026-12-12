@@ -28,17 +28,11 @@ public static partial class OpeningTimes
     public static IReadOnlyList<Range> Ranges(string text, DateOnly seen)
     {
         var tokens = Tokenise(text);
+        // "24/7" reads as a date here (24 July), so it is covered without FindAlways
         var used = new bool[tokens.Count];
-        FindAlways(text, tokens, used);
         var dates = FindDates(tokens, used, seen);
         var spans = FindSpans(text, tokens, used, seen);
         var ranges = new List<Range>();
-        for (var i = 0; i < tokens.Count; i++)
-        {
-            if (used[i])
-                ranges.Add(new Range(tokens[i].Start, tokens[i].End));
-        }
-
         foreach (var (first, _) in dates)
             ranges.Add(new Range(tokens[first].Start, tokens[DateAt(tokens, first, seen)!.Value.Next - 1].End));
         foreach (var span in spans)

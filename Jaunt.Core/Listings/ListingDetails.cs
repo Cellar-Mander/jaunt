@@ -26,7 +26,7 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
     /// leads with (<see cref="AdNames.Find"/>), else that line cut to <see cref="MaxTitleLength"/>
     /// characters with "…" at the end when longer. Empty for an empty ad.
     /// </summary>
-    public static string Title(string adText) => Title(PartyFinderText.Normalise(adText));
+    public static string Title(string adText) => Title(PartyFinderText.Normalise(adText), null, null, DateOnly.FromDateTime(DateTime.UtcNow));
 
     /// <summary>
     /// As <see cref="Title(string)"/>, from the ad's text already normalised. The opening times and
@@ -34,12 +34,11 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
     /// </summary>
     /// <param name="parser">Reads the ad's addresses, or null to leave them unread.</param>
     /// <param name="listedOn">The world the ad is listed on, for the parser.</param>
-    /// <param name="seen">The date the ad was seen, for reading its dates; today when null.</param>
-    public static string Title(NormalisedText normalised, AddressParser? parser = null, string? listedOn = null, DateOnly? seen = null)
+    /// <param name="seen">The date the ad was seen, for reading its dates (29 February only in a leap year).</param>
+    public static string Title(NormalisedText normalised, AddressParser? parser, string? listedOn, DateOnly seen)
     {
         var line = FirstLine(normalised);
-        var day = seen ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        IReadOnlyList<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, day), .. parser?.Ranges(normalised, listedOn) ?? []];
+        IReadOnlyList<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, seen), .. parser?.Ranges(normalised, listedOn) ?? []];
         return AdNames.Find(line, parsed) ?? Shorten(line);
     }
 

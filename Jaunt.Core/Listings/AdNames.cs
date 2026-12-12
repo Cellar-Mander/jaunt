@@ -21,8 +21,9 @@ public static class AdNames
     // Words a name stops before: the ad goes on to say it is open, when, or who plays
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
     {
-        "open", "opens", "opening", "now", "tonight", "today", "present", "presents", "presenting",
-        "is", "until", "till", "til", "host", "hosts", "w/", "ft", "feat",
+        // "open", "now", "tonight" and the like are tags, which end a name too
+        "opens", "present", "presents", "presenting",
+        "is", "until", "till", "til", "host", "hosts", "ft", "feat",
         "mon", "tue", "wed", "thu", "fri", "sat", "sun", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     };
 
@@ -35,7 +36,7 @@ public static class AdNames
     // Small words an invitation passes over before the name, even written with a capital
     private static readonly HashSet<string> Linking = new(StringComparer.OrdinalIgnoreCase)
     {
-        "to", "the", "by", "us", "our", "at", "in", "into", "for", "a", "an", "and", "my", "over", "on", "down", "out",
+        "to", "the", "by", "us", "our", "in", "into", "for", "a", "an", "and", "my", "over", "on", "down", "out",
     };
 
     private static readonly HashSet<string> ClockSuffixes = new(StringComparer.OrdinalIgnoreCase)
@@ -60,7 +61,7 @@ public static class AdNames
     /// </param>
     public static string? Find(string line, IReadOnlyList<Range>? parsed = null)
     {
-        if (parsed is { Count: > 0 })
+        if (parsed is not null)
             line = Masked(line, parsed);
 
         if (HasJapanese(line))
@@ -73,7 +74,7 @@ public static class AdNames
             if (at >= line.Length || Openers.IndexOf(line[at], StringComparison.Ordinal) < 0)
                 break;
             var close = line.IndexOf(Closers[Openers.IndexOf(line[at], StringComparison.Ordinal)], at + 1);
-            if (close < 0)
+            if (close == -1)
                 break;
             var inner = line[(at + 1)..close];
             // A bracket with a rating, age or time in it labels the ad, as in [Cafe RP] or [9PM ST],
@@ -93,12 +94,11 @@ public static class AdNames
     {
         foreach (var segment in Segments(text, 0))
         {
-            if (IsTags(segment))
-                continue;
+            // A segment of only tags names nothing, as Named passes over tags
             if (Named(segment) is { Length: > 0 } named)
                 return Fit(named);
             // An invitation that names nothing is prose; what follows it is no name either
-            if (Invitations.Contains(segment.Split(' ', StringSplitOptions.RemoveEmptyEntries).SkipWhile(IsTags).FirstOrDefault() ?? ""))
+            if (segment.Split(' ', StringSplitOptions.RemoveEmptyEntries).SkipWhile(IsTags).FirstOrDefault() is { } first && Invitations.Contains(first))
                 return null;
         }
 
@@ -199,10 +199,9 @@ public static class AdNames
             return true;
         if (digits > 2)
             return false;
-        if (rest.Length >= 3 && rest[0] == ':' && char.IsAsciiDigit(rest[1]) && char.IsAsciiDigit(rest[2]))
-            rest = rest[3..];
+        // No word holds a colon, or starts with a dash, as both split segments
         if (rest.Length == 0)
-            return i + 1 < words.Length && (ClockSuffixes.Contains(words[i + 1]) || words[i + 1].StartsWith('-'));
+            return i + 1 < words.Length && ClockSuffixes.Contains(words[i + 1]);
         if (rest[0] == '-')
             return rest.Length > 1 && char.IsAsciiDigit(rest[1]);
         // 1st, 21st: an ordinal, not 1 server time
@@ -237,7 +236,8 @@ public static class AdNames
     {
         foreach (var word in Words(text))
         {
-            if (!word.All(char.IsAsciiDigit) && !TagWords.Contains(word))
+            // A word is all digits or has none (Words splits where they meet), so its first character tells
+            if (!char.IsAsciiDigit(word[0]) && !TagWords.Contains(word))
                 return false;
         }
 
@@ -246,7 +246,7 @@ public static class AdNames
 
     /// <summary>Whether any word of the text is a tag, an age or a time, or the text has no words.</summary>
     private static bool HasTag(string text) =>
-        !Words(text).Any() || Words(text).Any(w => TagWords.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit) || IsTime([w], 0));
+        !Words(text).Any() || Words(text).Any(w => TagWords.Contains(w) || w.Length <= 2 && char.IsAsciiDigit(w[0]) || IsTime([w], 0));
 
     /// <summary>Whether the word is a tag or an age, as "18+" or "NSFW"; a word of only punctuation, as "&amp;", is not.</summary>
     private static bool IsTag(string word) => Words(word).Any() && IsTags(word);
@@ -300,7 +300,7 @@ public static class AdNames
             if (kind < 0)
                 continue;
             var close = line.IndexOf(Closers[kind], at + 1);
-            if (close < 0)
+            if (close == -1)
                 return null;
             if (Fit(line[(at + 1)..close]) is { } name && !IsTags(name))
                 return name;
@@ -338,8 +338,12 @@ public static class AdNames
         name = name?.Trim();
         while (name is { Length: > 0 } && !char.IsLetterOrDigit(name[0]) && name[0] is not ('\'' or '’'))
             name = name[1..].TrimStart();
-        while (name is { Length: > 0 } && !char.IsLetterOrDigit(name[^1]) && name[^1] is not ('\'' or '’' or '!' or '?' or ')'))
-            name = name[..^1].TrimEnd();
+        // The loop above leaves the name empty or starting with what this one keeps, so this never empties it
+        if (name is { Length: > 0 })
+        {
+            while (!char.IsLetterOrDigit(name[^1]) && name[^1] is not ('\'' or '’' or '!' or '?' or ')'))
+                name = name[..^1].TrimEnd();
+        }
         return name is { Length: >= 2 and <= MaxLength } && name.Any(char.IsLetter) && !char.IsLower(name[0]) ? name : null;
     }
 }
