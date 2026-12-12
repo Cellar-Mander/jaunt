@@ -22,19 +22,26 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
         new(parser.Parse(normalised, listedOn), WebLinks.Find(normalised)) { Recruits = Recruitment.Recruits(normalised) };
 
     /// <summary>
-    /// A title for an ad, which has none of its own: the first line of its normalised text, cut to
-    /// <see cref="MaxTitleLength"/> characters with "…" at the end when longer. Empty for an empty ad.
+    /// A title for an ad, which has none of its own: the venue name or event title its first line
+    /// leads with (<see cref="AdNames.Find"/>), else that line cut to <see cref="MaxTitleLength"/>
+    /// characters with "…" at the end when longer. Empty for an empty ad.
     /// </summary>
     public static string Title(string adText) => Title(PartyFinderText.Normalise(adText));
 
     /// <summary>As <see cref="Title(string)"/>, from the ad's text already normalised.</summary>
     public static string Title(NormalisedText normalised)
     {
+        var line = FirstLine(normalised);
+        return AdNames.Find(line) ?? Shorten(line);
+    }
+
+    /// <summary>The first line of the ad's normalised text, which its title is taken from, whole.</summary>
+    public static string FirstLine(NormalisedText normalised)
+    {
         var text = normalised.Text;
         var lineEnd = text.IndexOf('\n', StringComparison.Ordinal);
         // Stryker disable once Equality : normalised text is trimmed, so it never starts with a line break and lineEnd is never 0
-        var line = lineEnd < 0 ? text : text[..lineEnd];
-        return Shorten(line);
+        return lineEnd < 0 ? text : text[..lineEnd];
     }
 
     /// <summary>A title cut to <see cref="MaxTitleLength"/> characters, with "…" at the end when longer.</summary>
