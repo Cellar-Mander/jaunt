@@ -31,7 +31,10 @@ public static class WebLinks
     private static readonly ConditionalWeakTable<Uri, string> Addresses = [];
     private static readonly ConditionalWeakTable<Uri, string> ShownAddresses = [];
 
-    /// <summary>The longest address <see cref="ShownAddress"/> shows whole, in characters. The longest captured link is 158.</summary>
+    /// <summary>
+    /// The longest address <see cref="ShownAddress"/> shows whole, in characters. The longest captured link
+    /// is 158. At 3 bytes a character that is 480 bytes, leaving 30 for text around it ("Copy ") under 511.
+    /// </summary>
     public const int MaxShownLength = 160;
 
     /// <summary>Finds every link in one ad, in the order written.</summary>

@@ -1050,7 +1050,7 @@ internal sealed class ListingsWindow : Window
             if (IconButton("##copyLink", FontAwesomeIcon.Clone, "Copy link"))
             {
                 ImGui.SetClipboardText(LinkAddress(uri));
-                Notify($"Copied {LinkAddress(uri)}", NotificationType.Success, "Copied the link");
+                Notify($"Copied {ShownLinkAddress(uri)}", NotificationType.Success, "Copied the link");
             }
 
             if (ImGui.IsItemHovered())
