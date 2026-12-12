@@ -127,13 +127,17 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         new Step("RP Event Calendar: first fetch records events, then waits 8 h", RpCalendarFirstFetch),
         new Step("The open listing browser and Settings draw without allocating", DrawsWithoutAllocating),
         new Step("Places outside housing are read from the game's data in English", PlacesFromGameData),
-        new Step("Ads' names leave out their address and data centre, with the game's worlds", AdNamesFromGameData),
+        new Step("Worlds' data centres, and ads' names leaving them and addresses out", AdNamesFromGameData),
     ];
 
     // The game's worlds and data centres, which the unit tests only copy: a data centre written before
     // the world is part of the address, never of the name
     private IEnumerable<object?> AdNamesFromGameData()
     {
+        // World.DataCenter is out of date for some worlds, so the gazetteer reads the right column
+        foreach (var (world, centre) in new[] { ("Phoenix", "Light"), ("Cerberus", "Chaos"), ("Famfrit", "Primal"), ("Siren", "Aether"), ("Seraph", "Dynamis") })
+            Check(gazetteer.DataCentreOf(world) == centre, $"{world} was read as on {gazetteer.DataCentreOf(world)}, not {centre}");
+
         var parser = new AddressParser(gazetteer);
         foreach (var (ad, world, name) in new[]
         {

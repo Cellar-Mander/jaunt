@@ -92,6 +92,9 @@ public sealed class Gazetteer
     /// <summary>The most tokens any name spans.</summary>
     internal int MaxNameTokens { get; private set; } = 1;
 
+    /// <summary>The data centre a public world is in, or null for a name that is no public world's.</summary>
+    public string? DataCentreOf(string? world) => FindWorld(world)?.DataCenter;
+
     internal GameWorld? FindWorld(string? name) => name is not null && worldsByName.TryGetValue(name, out var w) ? w : null;
 
     internal Entry? Find(string key) => entries.GetValueOrDefault(key);
