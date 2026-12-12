@@ -64,6 +64,16 @@ public class PerFrameAllocationTests
         AssertNoAllocation(() => help.Span.Length);
     }
 
+    // The selected listing's About, measured and drawn on each frame; the same text as another string too
+    [Fact]
+    public void ListingTextDoesNotAllocatePerFrame()
+    {
+        var about = new string('a', 2000);
+        var sameAbout = new string(about.AsSpan());
+        var slot = new Utf8Slot();
+        AssertNoAllocation(() => slot.Of(about).Length + slot.Of(sameAbout).Length);
+    }
+
     // Each row drawn without an icon picks its pictogram
     [Fact]
     public void IconInterestDoesNotAllocatePerFrame()
