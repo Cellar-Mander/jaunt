@@ -164,6 +164,8 @@ public class AdNamesWordTests
     [InlineData("Velvet Room ぀【Bar】", "Bar")]
     [InlineData("Velvet Room 鿿【Bar】", "Bar")]
     [InlineData("Velvet Room｜Mist W1 P2", "Velvet Room")]
+    // An unclosed bracket in a Japanese ad gives no name
+    [InlineData("雑談【Bar Mist", null)]
     // A bracket of only marks gives no name, and the next one is read
     [InlineData("【★】雑談【Bar】", "Bar")]
     // Marks around a bracketed name; what can end a name stays

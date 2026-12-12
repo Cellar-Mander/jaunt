@@ -37,17 +37,8 @@ public static partial class OpeningTimes
             ranges.Add(new Range(tokens[first].Start, tokens[DateAt(tokens, first, seen)!.Value.Next - 1].End));
         foreach (var span in spans)
             ranges.Add(new Range(tokens[span.First].Start, tokens[span.Last].End));
-        // One range for what is written together, as "24/7" is three tokens
-        var merged = new List<Range>();
-        foreach (var range in ranges.OrderBy(r => r.Start.Value))
-        {
-            if (merged.Count > 0 && range.Start.Value <= merged[^1].End.Value)
-                merged[^1] = new Range(merged[^1].Start, Math.Max(merged[^1].End.Value, range.End.Value));
-            else
-                merged.Add(range);
-        }
-
-        return merged;
+        // Overlapping ranges, as a dated range's own dates, are left as they are: each is text read
+        return [.. ranges.OrderBy(r => r.Start.Value)];
     }
 
     /// <summary>Reads the openings in one ad.</summary>
