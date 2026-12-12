@@ -1039,7 +1039,7 @@ internal sealed class ListingsWindow : Window
             if (IconButton("##openPage", FontAwesomeIcon.ExternalLinkAlt, "Open page"))
                 Util.OpenLink(LinkAddress(link.Uri));
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(LinkAddress(link.Uri));
+                ImGui.SetTooltip(ShownLinkAddress(link.Uri));
         }
 
         // Copy link: the entry's own website, else an event or venue page, its address in the tooltip
@@ -1050,11 +1050,11 @@ internal sealed class ListingsWindow : Window
             if (IconButton("##copyLink", FontAwesomeIcon.Clone, "Copy link"))
             {
                 ImGui.SetClipboardText(LinkAddress(uri));
-                Notify($"Copied {LinkAddress(uri)}", NotificationType.Success, "Copied the link");
+                Notify($"Copied {ShownLinkAddress(uri)}", NotificationType.Success, "Copied the link");
             }
 
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"Copy {LinkAddress(uri)}");
+                ImGui.SetTooltip($"Copy {ShownLinkAddress(uri)}");
         }
     }
 
@@ -1222,7 +1222,7 @@ internal sealed class ListingsWindow : Window
     internal static void DrawLinkText(string text, Uri uri)
     {
         if (LinkText(text))
-            ImGui.SetTooltip(LinkAddress(uri));
+            ImGui.SetTooltip(ShownLinkAddress(uri));
         if (ImGui.IsItemClicked())
             Util.OpenLink(LinkAddress(uri));
     }
@@ -1247,6 +1247,15 @@ internal sealed class ListingsWindow : Window
         if (filled)
             AllocationWatch.Filled();
         return address;
+    }
+
+    /// <summary>A link's address cut to fit a tooltip under 511 UTF-8 bytes; the first read of each allocates, so counts as a fill.</summary>
+    private static string ShownLinkAddress(Uri uri)
+    {
+        var shown = Core.Text.WebLinks.ShownAddress(uri, out var filled);
+        if (filled)
+            AllocationWatch.Filled();
+        return shown;
     }
 
     private (ListingSource, string)? SelectedKey => browserList.SelectedKey;

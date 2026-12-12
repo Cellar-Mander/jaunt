@@ -128,6 +128,36 @@ public class PerFrameAllocationTests
         AssertNoAllocation(() => ReadAddresses(links));
     }
 
+    // The address a link's tooltip shows, cut when long: it allocates only on the first hover, which it reports
+    [Fact]
+    public void ShownLinkAddressAllocatesOnlyOnAFillItReports()
+    {
+        _ = WebLinks.ShownAddress(new Uri("https://example.com/shown-warm-up"), out _); // the JIT allocates on the first call
+        Uri[] links = [new("https://ffxivvenues.com/"), new("https://example.com/r?q=" + new string('q', 2000))];
+        foreach (var link in links)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            _ = WebLinks.ShownAddress(link, out var filled);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.True(filled);
+            Assert.True(allocated > 0);
+        }
+
+        AssertNoAllocation(() => ReadShownAddresses(links));
+    }
+
+    private static int ReadShownAddresses(Uri[] links)
+    {
+        var read = 0;
+        for (var frame = 0; frame < Frames; frame++)
+        {
+            read += WebLinks.ShownAddress(links[frame % links.Length], out var filled).Length;
+            Assert.False(filled);
+        }
+
+        return read;
+    }
+
     private static int ReadAddresses(Uri[] links)
     {
         var read = 0;

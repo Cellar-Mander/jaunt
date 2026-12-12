@@ -29,6 +29,13 @@ public static class WebLinks
 
     // Keyed by the Uri instance, so a lookup never reads its parts; an entry goes with its Uri
     private static readonly ConditionalWeakTable<Uri, string> Addresses = [];
+    private static readonly ConditionalWeakTable<Uri, string> ShownAddresses = [];
+
+    /// <summary>
+    /// The longest address <see cref="ShownAddress"/> shows whole, in characters. The longest captured link
+    /// is 158. At 3 bytes a character that is 480 bytes, leaving 30 for text around it ("Copy ") under 511.
+    /// </summary>
+    public const int MaxShownLength = 160;
 
     /// <summary>Finds every link in one ad, in the order written.</summary>
     /// <param name="adText">The ad's text as the game sends it, glyphs included.</param>
@@ -112,6 +119,34 @@ public static class WebLinks
         }
 
         return address!;
+    }
+
+    /// <summary>
+    /// A link's <see cref="Address"/> as tooltips show it: whole up to <see cref="MaxShownLength"/>
+    /// characters, else cut with "…" to that many. A character takes at most 3 UTF-8 bytes, so the
+    /// tooltip stays under the 511 bytes past which Dalamud's bindings copy it into a buffer rented from
+    /// <c>ArrayPool</c>, which can allocate (ebd bb6b11de). Copy and open the whole <see cref="Address"/>.
+    /// <paramref name="filled"/> and the draw thread as for <see cref="Address"/>.
+    /// </summary>
+    public static string ShownAddress(Uri uri, out bool filled)
+    {
+        filled = !ShownAddresses.TryGetValue(uri, out var shown);
+        if (filled)
+        {
+            var address = Address(uri, out _);
+            shown = address.Length <= MaxShownLength ? address : Cut(address);
+            ShownAddresses.Add(uri, shown);
+        }
+
+        return shown!;
+    }
+
+    private static string Cut(string address)
+    {
+        var length = MaxShownLength - 1;
+        if (char.IsHighSurrogate(address[length - 1])) // not half a character
+            length--;
+        return string.Concat(address.AsSpan(0, length), "…");
     }
 
     private static bool IsUrlChar(char c) => char.IsAsciiLetterOrDigit(c) || c == '_' || UrlPunctuation.Contains(c);

@@ -769,7 +769,9 @@ right, under a line of search and filters.
   and open in the browser when clicked. Who listed an ad
   ("Listed by …") is `d12eb2c4`.
 - **Copy link** (`CopyLinks`): left out when the entry has no page to copy; its tooltip shows the
-  address it will copy. It takes the first of:
+  address it will copy. A link's tooltip, here and on Open page and link text, shows at most 160
+  characters, cut with "…", so it stays under the 511 bytes past which Dalamud's bindings can
+  allocate; copying and opening use the whole address. It takes the first of:
   1. The entry's own website: the first of its links that isn't a Discord invite, a stream or profile
      (the hosts that are never a place's website, under "Marks"), Partake or FFXIV Venues. The RP
      calendar's `xiv.fyi` links count, as they forward to the organiser's page.
