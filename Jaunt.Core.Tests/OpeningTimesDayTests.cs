@@ -84,6 +84,21 @@ public class OpeningTimesDayTests
     public void HalfANightIsNoDate(string text, string expected) => Assert.Equal(expected, P(text));
 
     [Theory]
+    [InlineData("call 12345678901/12 8pm", "20:00-")] // too long for an int: no date, and the time after is still read
+    [InlineData("1387356202526052383.25", "")]
+    [InlineData("Jackpot 10000000000.00 gil 8pm", "20:00-")]
+    [InlineData("call 1234567890/12 8pm", "20:00-")] // ten digits
+    [InlineData("call 123456789/12 8pm", "20:00-")] // nine digits fit, but are no day or month
+    [InlineData("2147483647/12 8pm", "20:00-")] // int.MaxValue
+    [InlineData("2147483648/12 8pm", "20:00-")]
+    [InlineData("2147483648.12 8pm", "20:00-")]
+    [InlineData("12/2147483647 8pm", "20:00-")]
+    [InlineData("12/2147483648 8pm", "20:00-")] // the second number too long
+    [InlineData("12/12345678901, 11/14 7pm", "2026-11-14 19:00-")] // a date later in the ad is still read
+    [InlineData("0000000000012/5", "2026-12-05")] // leading zeros still fit
+    public void DigitRunsTooLongForADate(string text, string expected) => Assert.Equal(expected, P(text));
+
+    [Theory]
     [InlineData("FIRE ICE FESTIVAL! 4PMDec5-5PMDec7 AEDT", "2026-12-05 16:00- AEDT")] // the end, days later, is left out
     [InlineData("12AMDec 5–1AMDec7 EST", "2026-12-05 00:00- EST")]
     [InlineData("4pm Dec 5 - 5pm Dec 7", "2026-12-05 16:00-")]
