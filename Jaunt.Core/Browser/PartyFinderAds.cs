@@ -65,19 +65,19 @@ public static class PartyFinderAds
         var byPoster = new Dictionary<string, List<(CachedListing Ad, DateTimeOffset At)>>(StringComparer.Ordinal);
         foreach (var listing in listings)
         {
-            if (listing.Source is not (ListingSource.InGamePartyFinder or ListingSource.Xivpf)
-                || listing.Poster is not { } poster || listing.FirstSeen is not { } at)
+            // No pattern variables here: Stryker's mutants of a condition binding one leave it unassigned, and it then mutates nothing in the method
+            var poster = listing.Poster;
+            var at = listing.FirstSeen;
+            if (listing.Source is not (ListingSource.InGamePartyFinder or ListingSource.Xivpf) || poster is null || at is null)
                 continue;
             if (!byPoster.TryGetValue(poster, out var ads))
                 byPoster[poster] = ads = [];
-            ads.Add((listing, at));
+            ads.Add((listing, at.Value));
         }
 
         var replaced = new HashSet<CachedListing>(ReferenceEqualityComparer.Instance);
         foreach (var ads in byPoster.Values)
         {
-            if (ads.Count < 2)
-                continue;
             ads.Sort((a, b) => a.At.CompareTo(b.At));
             for (var i = 0; i < ads.Count; i++)
             {
