@@ -202,7 +202,14 @@ public static partial class OpeningTimes
             return null; // 10.30 pm, 10.30 P.M. and 10.30 ST are times
         }
 
-        return NumberedDate(int.Parse(a.Text, CultureInfo.InvariantCulture), int.Parse(second.Text, CultureInfo.InvariantCulture), seen);
+        // a number too long for an int ("call 12345678901/12", "10000000000.00 gil") is no day or month
+        if (!int.TryParse(a.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var first)
+            || !int.TryParse(second.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var last))
+        {
+            return null;
+        }
+
+        return NumberedDate(first, last, seen);
     }
 
     /// <summary>
