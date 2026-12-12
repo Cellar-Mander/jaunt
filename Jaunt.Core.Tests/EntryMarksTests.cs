@@ -12,7 +12,7 @@ public class EntryMarksTests
     private static readonly AddressKey NewHouse = new("SIREN", District.Mist, 3, 7, null, false);
     private static readonly AddressKey Elsewhere = new("SIREN", District.Goblet, 9, 1, null, false);
 
-    private readonly ListingCache cache = new();
+    private readonly ListingCache cache = new() { Parser = TestGazetteer.Parser };
 
     private CachedListing Venue(string id = "v") => cache.Seen(ListingSource.FfxivVenues, id, "Tavern", Now);
 

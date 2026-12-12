@@ -40,7 +40,7 @@ public class ListingDetailsTests
     public void AnAdWithNoNameIsTitledByItsFirstLineCut()
     {
         const string line = "Please come and visit our little tavern by the sea and stay a while, Siren Empyreum W16 P20";
-        Assert.Equal(ListingDetails.Shorten(line), ListingDetails.Title(line));
+        Assert.Equal(ListingDetails.Shorten(line), ListingDetails.Title(PartyFinderText.Normalise(line), TestGazetteer.Parser, "Siren"));
     }
 
     [Fact]
@@ -54,6 +54,18 @@ public class ListingDetailsTests
         ad.Description = "Ruby Hearts | Hali LB W21 P11";
         Assert.Equal("Ruby Hearts", ad.Title);
         Assert.Equal("Ruby Hearts | Hali LB W21 P11", ad.TitleLine);
+    }
+
+    [Fact]
+    public void ACachedAdIsTitledAgainOnceItsCacheHasAParser()
+    {
+        var cache = new ListingCache();
+        var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Come see us @ primal famfrit Shirogane W13P48 until 00h", "Famfrit", DateTimeOffset.UnixEpoch);
+        Assert.Equal("Shirogane W13P48", ad.Title);
+
+        cache.Parser = TestGazetteer.Parser;
+
+        Assert.Equal("Come see us @ primal famfrit Shirogane W13P48 until 00h", ad.Title);
     }
 
     [Fact]

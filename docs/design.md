@@ -651,23 +651,31 @@ right, under a line of search and filters.
   cache as `InGamePartyFinder`, keyed by the PF listing ID and region (see "xivpf"), with its text (`description`, glyphs
   included) and the world it is listed on (`listedOn`). Its title is the venue name or event title
   the first line of the normalised text leads with (`AdNames`), else that line cut to 60 characters
-  with "…" when longer:
+  with "…" when longer. What the parsers read is never part of the name: the addresses (with the
+  world, district and data centre written around them) and the opening times and dates are read as
+  separators first.
   - A leading bracket (`[]`, `【】`, `「」`, `『』`, `《》`) with no tag in it is the name. Brackets with
-    a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`) are passed over.
+    a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`) and any in `()`,
+    `{}` or `<>` are passed over, except one whose only tags follow a separator, as in
+    `{Midnight Echoes - Open Tonight}`.
   - Otherwise the line is split at `|`, `/`, `!`, `:`, `,`, brackets, quotes and dashes beside a
-    space, and segments of only tags ("18+", "OPEN NOW") are passed over. Leading tags, days and times
-    are dropped from the first segment left, which is cut before "is open", "open", "now", "tonight",
-    "until", "ft.", a day, a clock time or hours (9pm, 8-11), an amount (50M), or an age or rating;
-    and, when three words or more are left and the first is in capitals, after the run in capitals
-    ("VALKYRIE Primal Ultros" is "VALKYRIE"). "Event @ Venue" (or "at") keeps both when they fit, else
-    the venue.
+    space, and segments of only tags ("18+", "OPEN NOW", "NSFW18+") are passed over. Leading tags,
+    days and times are dropped from the first segment left, and an invitation ("Come by the",
+    "Follow the stars to", "Welcome To") up to the first word with a capital. The name is cut before
+    "is", "open", "now", "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an
+    amount (50M), or an age or rating, even with punctuation run on ("OPEN@"); and, when three words
+    or more are left and the first (after "The") is in capitals, after the run in capitals
+    ("VALKYRIE Primal Ultros" is "VALKYRIE", "The DRUNKEN BARD Bards Choice Night" is "The DRUNKEN
+    BARD"). One still too long is cut after a possessive the sentence goes on from ("Lucid Dream's
+    sushi and bathhouse your favorite venue" is "Lucid Dream's"). "Event @ Venue" (or "at") keeps both
+    when they fit, else the venue.
   - Ads with Japanese text take a name only from brackets, where they put it.
-  - A name must have a letter and be 2 to 40 characters long.
+  - A name must have a letter, not start in lower case, and be 2 to 40 characters long.
 
-  Measured on 8,728 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
-  Venues name at the same plot where the text contains it (2,546): the name exactly in 1,716 (67%),
-  within a few words of it in 539 (21%), the name and more in 70, something else in 144 (6%), no
-  name in 77. On the labelled corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping.
+  Measured on 8,737 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
+  Venues name at the same plot where the text contains it (2,549): the name exactly in 1,745 (68%),
+  within a few words of it in 516 (20%), the name and more in 60, something else in 143 (6%), no
+  name in 85. On the labelled corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping.
 
   The cache is saved 5 seconds after the first change since the last save, and on unload, not once
   per listing.

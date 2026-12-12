@@ -77,6 +77,8 @@ public sealed class Plugin : IDalamudPlugin
         Log.Information($"Jaunt {typeof(Plugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion} loaded");
 
         var gazetteer = GazetteerLoader.Load(DataManager);
+        // Ads' titles leave their addresses out
+        ListingCache.Parser = new Core.Text.AddressParser(gazetteer);
         regions = new RegionFilter(gazetteer, new CurrentRegion(PlayerState, gazetteer).Get);
         ClientState.Logout += OnLogout;
         var blacklist = new GameBlacklist(PlayerState, Log);

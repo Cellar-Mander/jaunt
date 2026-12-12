@@ -24,7 +24,9 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
                 continue;
             labelled++;
             var expected = label.GetProperty("normalised").GetString()!;
-            var found = AdNames.Find(ListingDetails.FirstLine(PartyFinderText.Normalise(root.GetProperty("text").GetString()!)));
+            var normalised = PartyFinderText.Normalise(root.GetProperty("text").GetString()!);
+            var listedOn = root.GetProperty("listedOn")[0].GetString();
+            var found = Found(ListingDetails.Title(normalised, TestGazetteer.Parser, listedOn, new DateOnly(2026, 11, 6)), normalised);
             if (found is null)
             {
                 none++;
@@ -45,10 +47,14 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
 
         output.WriteLine($"labelled {labelled}, same {same}, within {within}, wrong {wrong}, none {none}");
         Assert.Equal(319, labelled);
-        Assert.True(same >= 195, $"{same} names read as labelled, down from 195");
-        Assert.True(same + within >= 255, $"{same + within} names read as labelled or within the label, down from 255");
-        Assert.True(wrong <= 27, $"{wrong} names read that aren't the label, up from 27");
+        Assert.True(same >= 203, $"{same} names read as labelled, down from 203");
+        Assert.True(same + within >= 254, $"{same + within} names read as labelled or within the label, down from 254");
+        Assert.True(wrong <= 21, $"{wrong} names read that aren't the label, up from 21");
     }
+
+    /// <summary>The title when it is a name read from the ad, null when it is the first line, as when none is read.</summary>
+    private static string? Found(string title, NormalisedText normalised) =>
+        title == ListingDetails.Shorten(ListingDetails.FirstLine(normalised)) ? null : title;
 
     /// <summary>As the corpus normalises a name (Corpus/README.md): NFKC, case-folded, & as "and", punctuation as spaces, no leading "the".</summary>
     private static string Normalised(string name)

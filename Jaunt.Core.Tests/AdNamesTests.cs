@@ -16,8 +16,13 @@ public class AdNamesTests
     [InlineData("【Nu Memoria】Ton Mist W13 P32 | Midnight Dive Bar", "Nu Memoria")]
     [InlineData("[Cafe RP] The Laughing Catte is OPEN! Mat | Shiro | W2 | P38", "The Laughing Catte")]
     [InlineData("[9PM ST] | THE NIGHTBLOOM | Loui Mist W2P35 | 18+ bathhouse", "THE NIGHTBLOOM")]
-    // Only square and corner brackets hold a name; a bracket of any other kind ends the search
-    [InlineData("(Cozy Corner) Open late Mist W2 P3", null)]
+    // Only square and corner brackets hold a name; one in ( or <, tags or not, is passed over
+    [InlineData("(Primal/Cafe/AFK) Tinctures and Teapots is now open! Come warm yourself", "Tinctures and Teapots")]
+    [InlineData("<RP Venue> Ivywild Alehouse - Enjoy a drink beneath the Shroud!", "Ivywild Alehouse")]
+    // A bracket with tags that goes on past a separator gives the name before it
+    [InlineData("[RP-18+] {Midnight Echoes - Open Tonight} Live Music", "Midnight Echoes")]
+    // A name doesn't start in lower case, as the middle of a sentence does
+    [InlineData("(Cozy Corner) Open late | Drinks", null)]
     // Segments of only tags are passed over
     [InlineData("OPEN NOW! The Rainbow Rose cabaret, LGBTQ+ friendly", "The Rainbow Rose cabaret")]
     [InlineData("18+ | Aurora Borealis Club | Open 8pm-1am CST | Ada Shiro w11p19", "Aurora Borealis Club")]
@@ -43,6 +48,19 @@ public class AdNamesTests
     [InlineData("EPSILON 50M DRT Kraken|Mist|W19|P2", "EPSILON")]
     [InlineData("Starlit Hall 8 - 11 Golem LB P3 W3", "Starlit Hall")]
     [InlineData("Starlit Hall 8:30 EST Golem LB P3 W3", "Starlit Hall")]
+    // Invitations before the name are passed over
+    [InlineData("|[18+]| RP | ] Come by the Honeysuckle Teahouse tonight for warm tea", "Honeysuckle Teahouse")]
+    [InlineData("Follow the stars to MIDNIGHT ECHOES. Drinks | Live Music", "MIDNIGHT ECHOES")]
+    [InlineData("Welcome To The Velvet Room | Drinks", "The Velvet Room")]
+    [InlineData("Come check out my apt", null)]
+    // "is" ends a name, and a run in capitals may follow "The"
+    [InlineData("The DRUNKEN BARD Christmas bash is on", "The DRUNKEN BARD")]
+    // A word run on to punctuation still stops the name; a glued tag is a tag
+    [InlineData("SHADOWSONG OPEN@ Raffle", "SHADOWSONG")]
+    [InlineData("NSFW18+ LAVENDER TOUCH is OPEN Dance Club", "LAVENDER TOUCH")]
+    // A name too long to be one is cut after a possessive that the sentence goes on from
+    [InlineData("Lucid Dream's sushi and bathhouse your favorite venue is now open", "Lucid Dream's")]
+    [InlineData("Lucid Dream's sushi and bathhouse is now open", "Lucid Dream's sushi and bathhouse")]
     // An ampersand is part of the name, and an ordinal isn't a time
     [InlineData("Sip & Brew cafe | Cac LB W19 P51", "Sip & Brew cafe")]
     [InlineData("21st Century Club | Mist W3 P12", "21st Century Club")]
@@ -72,6 +90,21 @@ public class AdNamesTests
     [InlineData("寒いのでココアでも飲みながらのんびり雑談しませんか フェンリル・エンピ17ー6", null)]
     [InlineData("【売】黄金ジェム納品証【雑談店】 Tiamatミスト3区", "雑談店")]
     public void ReadsTheNameTheAdLeadsWith(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
+
+    [Theory]
+    // Times, dates and addresses the parsers read are never part of the name
+    [InlineData("SHADOWSONG OPEN@12amET 666M DRT-Raffle-Gamba Dyna-Kraken-Mist-W2 P45", "SHADOWSONG")]
+    [InlineData("Lucid Dream's sushi and bathhouse, your favorite venue is now open. Come see us @ primal famfrit Shirogane W13P48 until 00h", "Lucid Dream's sushi and bathhouse")]
+    [InlineData("[RP-18+] {Midnight Echoes - Open Tonight} 8pm-12am [EST] Lav Beds W4 P6 Mateus | Live Music", "Midnight Echoes")]
+    [InlineData("The DRUNKEN BARD Bards Choice Night is from 6-10pm CST IN PRIMEL EXO GOB W10 P12", "The DRUNKEN BARD")]
+    [InlineData("Come see us @ primal famfrit Shirogane W13P48 until 00h", null)]
+    [InlineData("Cozy Corner 21/11/26 7PM ST | Mist W10 P36", "Cozy Corner")]
+    public void LeavesOutWhatTheParsersRead(string ad, string? expected)
+    {
+        var normalised = Text.PartyFinderText.Normalise(ad);
+        var title = ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 11, 20));
+        Assert.Equal(expected ?? ListingDetails.Shorten(ListingDetails.FirstLine(normalised)), title);
+    }
 
     [Fact]
     public void ANameOfExactlyTheLimitIsKept()

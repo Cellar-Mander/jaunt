@@ -42,19 +42,24 @@ public sealed class CachedListing
     private AdTitle Titled()
     {
         var from = Description.Length > 0 ? Description : title;
+        var parser = Owner?.Parser;
         var titled = adTitle;
-        if (titled is null || !ReferenceEquals(titled.From, from))
+        // Again once the cache has its parser, as marks are loaded before it
+        if (titled is null || !ReferenceEquals(titled.From, from) || !ReferenceEquals(titled.Parser, parser))
         {
             // A saved title is already a first line, normalised, perhaps cut or only the name
             var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
-            titled = new AdTitle(from, Description.Length > 0 ? ListingDetails.Title(Normalised) : AdNames.Find(line) ?? line, line);
+            var name = Description.Length > 0
+                ? ListingDetails.Title(Normalised, parser, ListedOn, DateOnly.FromDateTime(LastSeen.UtcDateTime))
+                : AdNames.Find(line) ?? line;
+            titled = new AdTitle(from, parser, name, line);
             adTitle = titled;
         }
 
         return titled;
     }
 
-    private sealed record AdTitle(string From, string Title, string Line);
+    private sealed record AdTitle(string From, Text.AddressParser? Parser, string Title, string Line);
 
     /// <summary>The title as the windows show and sort it, derived from <see cref="Title"/> for sources that send raw names.</summary>
     public string ShownTitle => Source switch

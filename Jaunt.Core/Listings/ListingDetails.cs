@@ -28,11 +28,19 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
     /// </summary>
     public static string Title(string adText) => Title(PartyFinderText.Normalise(adText));
 
-    /// <summary>As <see cref="Title(string)"/>, from the ad's text already normalised.</summary>
-    public static string Title(NormalisedText normalised)
+    /// <summary>
+    /// As <see cref="Title(string)"/>, from the ad's text already normalised. The opening times and
+    /// dates it gives, and its addresses when a parser is given, are never part of the name.
+    /// </summary>
+    /// <param name="parser">Reads the ad's addresses, or null to leave them unread.</param>
+    /// <param name="listedOn">The world the ad is listed on, for the parser.</param>
+    /// <param name="seen">The date the ad was seen, for reading its dates; today when null.</param>
+    public static string Title(NormalisedText normalised, AddressParser? parser = null, string? listedOn = null, DateOnly? seen = null)
     {
         var line = FirstLine(normalised);
-        return AdNames.Find(line) ?? Shorten(line);
+        var day = seen ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        IReadOnlyList<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, day), .. parser?.Ranges(normalised, listedOn) ?? []];
+        return AdNames.Find(line, parsed) ?? Shorten(line);
     }
 
     /// <summary>The first line of the ad's normalised text, which its title is taken from, whole.</summary>

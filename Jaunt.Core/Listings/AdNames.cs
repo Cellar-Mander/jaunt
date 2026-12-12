@@ -14,7 +14,7 @@ public static class AdNames
     private static readonly HashSet<string> TagWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "rp", "sfw", "nsfw", "sfwrp", "nsfwrp", "ooc", "ic", "lgbt", "lgbtq", "lgbtqia", "mature",
-        "open", "now", "tonight", "today", "only", "immersive", "heavy", "opening", "venuead", "hiring",
+        "open", "now", "tonight", "today", "only", "immersive", "heavy", "opening", "venuead", "hiring", "recruiting", "non", "afk",
         "eu", "na", "oce", "jp",
     };
 
@@ -22,12 +22,21 @@ public static class AdNames
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "open", "opens", "opening", "now", "tonight", "today", "present", "presents", "presenting",
-        "until", "till", "til", "host", "hosts", "w/", "ft", "ft.", "feat", "feat.",
+        "is", "until", "till", "til", "host", "hosts", "w/", "ft", "feat",
         "mon", "tue", "wed", "thu", "fri", "sat", "sun", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     };
 
-    // After "is", these say what the venue is doing, not what it is called
-    private static readonly HashSet<string> AfterIs = new(StringComparer.OrdinalIgnoreCase) { "open", "now", "back", "having", "hosting" };
+    // Words an ad opens with to invite people in before naming the place: "Come by the Teahouse"
+    private static readonly HashSet<string> Invitations = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "come", "join", "visit", "welcome", "follow", "stop", "swing", "head", "step", "please",
+    };
+
+    // Small words an invitation passes over before the name, even written with a capital
+    private static readonly HashSet<string> Linking = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "to", "the", "by", "us", "our", "at", "in", "into", "for", "a", "an", "and", "my", "over", "on", "down", "out",
+    };
 
     private static readonly HashSet<string> ClockSuffixes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -36,8 +45,8 @@ public static class AdNames
 
     private static readonly string[] Weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-    private const string Openers = "[【「『《(（{";
-    private const string Closers = "]】」』》)）}";
+    private const string Openers = "[【「『《(（{<";
+    private const string Closers = "]】」』》)）}>";
     // Only these brackets hold a name; ( and { hold tags or asides
     private const string NameOpeners = "[【「『《";
     private const string Separators = "|｜/!！。:：,()（）[]{}\"“”≪≫《》<>【】「」『』•†";
@@ -45,8 +54,15 @@ public static class AdNames
 
     /// <summary>The name the ad's first line leads with, or null if it gives none.</summary>
     /// <param name="line">The first line of the ad's normalised text.</param>
-    public static string? Find(string line)
+    /// <param name="parsed">
+    /// Where in the ad's normalised text the parsers read an address, a time or a date, which can't be
+    /// part of a name: each is read as a separator.
+    /// </param>
+    public static string? Find(string line, IReadOnlyList<Range>? parsed = null)
     {
+        if (parsed is { Count: > 0 })
+            line = Masked(line, parsed);
+
         if (HasJapanese(line))
             return Bracketed(line);
 
@@ -60,14 +76,22 @@ public static class AdNames
             if (close < 0)
                 break;
             var inner = line[(at + 1)..close];
-            // A bracket with a rating, age or time in it labels the ad, as in [Cafe RP] or [9PM ST]
-            if (!HasTag(inner))
-                return NameOpeners.Contains(line[at], StringComparison.Ordinal) ? Fit(inner) : null;
+            // A bracket with a rating, age or time in it labels the ad, as in [Cafe RP] or [9PM ST],
+            // unless only tags follow a separator in it: {Name - Open Tonight}. One in ( or < is an aside.
+            if (!HasTag(inner) && NameOpeners.Contains(line[at], StringComparison.Ordinal))
+                return Fit(inner);
+            if (Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsTags(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
+                return named;
             at = close + 1;
         }
 
-        // The first segment that names something: one that is only tags or a time is passed over
-        foreach (var segment in Segments(line, at))
+        return FirstNamed(line[at..]);
+    }
+
+    /// <summary>The name in the first segment that gives one: one that is only tags or a time is passed over.</summary>
+    private static string? FirstNamed(string text)
+    {
+        foreach (var segment in Segments(text, 0))
         {
             if (!IsTags(segment) && Named(segment) is { Length: > 0 } named)
                 return Fit(named);
@@ -84,6 +108,16 @@ public static class AdNames
         var skip = 0;
         while (skip < words.Length && (IsTags(words[skip]) || Stops(words, skip) || ClockSuffixes.Contains(words[skip])))
             skip++;
+        // "Come by the Honeysuckle Teahouse", "Follow the stars to MIDNIGHT ECHOES": the name starts at
+        // the first word with a capital after the invitation and the small words that join it on
+        if (skip < words.Length && Invitations.Contains(words[skip]))
+        {
+            var name = skip + 1;
+            while (name < words.Length && (Linking.Contains(words[name]) && !(IsThe(words[name]) && StartsUpper(words, name + 1)) || !StartsUpper(words, name)))
+                name++;
+            skip = name;
+        }
+
         for (var i = skip; i < words.Length; i++)
         {
             if (words[i] == "@" || string.Equals(words[i], "at", StringComparison.OrdinalIgnoreCase) && !StartsWithDigit(words, i + 1))
@@ -107,24 +141,36 @@ public static class AdNames
         var end = 0;
         while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])))
             end++;
-        if (end > 2 && IsCapitals(words[0]))
+        // "The DRUNKEN BARD Bards Choice Night": the run in capitals may follow "The"
+        var lead = end > 1 && IsThe(words[0]) && IsCapitals(words[1]) ? 1 : 0;
+        if (end - lead > 2 && IsCapitals(words[lead]))
         {
-            var caps = 1;
+            var caps = lead + 1;
             while (caps < end && (IsCapitals(words[caps]) || !words[caps].Any(char.IsLetter)))
                 caps++;
             end = caps;
         }
 
-        return string.Join(' ', words, 0, end).Trim(Decoration).Trim();
+        var name = string.Join(' ', words, 0, end).Trim(Decoration).Trim();
+        if (name.Length <= MaxLength)
+            return name;
+        // Too long for a name: "Lucid Dream's sushi and bathhouse your favorite venue" is Lucid Dream's
+        for (var i = 0; i + 1 < end; i++)
+        {
+            if ((words[i].EndsWith("'s", StringComparison.OrdinalIgnoreCase) || words[i].EndsWith("’s", StringComparison.OrdinalIgnoreCase))
+                && char.IsLower(words[i + 1][0]))
+                return string.Join(' ', words, 0, i + 1).Trim(Decoration).Trim();
+        }
+
+        return name;
     }
 
     private static bool Stops(string[] words, int i)
     {
         var word = words[i];
-        if (StopWords.Contains(word.TrimEnd('.')))
+        // Punctuation run on, as in "OPEN@" or "now!", doesn't hide the word
+        if (StopWords.Contains(word.TrimEnd(Trailing)))
             return true;
-        if (string.Equals(word, "is", StringComparison.OrdinalIgnoreCase))
-            return i + 1 < words.Length && AfterIs.Contains(words[i + 1]);
         if (string.Equals(word, "from", StringComparison.OrdinalIgnoreCase) || string.Equals(word, "at", StringComparison.OrdinalIgnoreCase))
             return StartsWithDigit(words, i + 1);
         if (string.Equals(word, "this", StringComparison.OrdinalIgnoreCase) || string.Equals(word, "on", StringComparison.OrdinalIgnoreCase))
@@ -200,11 +246,17 @@ public static class AdNames
 
     private static IEnumerable<string> Words(string text)
     {
+        // Split where letters meet digits too, so "NSFW18+" is two tags
         var start = -1;
         for (var i = 0; i <= text.Length; i++)
         {
             var letter = i < text.Length && char.IsLetterOrDigit(text[i]);
-            if (letter && start < 0)
+            if (letter && start >= 0 && char.IsAsciiDigit(text[i]) != char.IsAsciiDigit(text[i - 1]))
+            {
+                yield return text[start..i];
+                start = i;
+            }
+            else if (letter && start < 0)
                 start = i;
             else if (!letter && start >= 0)
             {
@@ -220,6 +272,12 @@ public static class AdNames
             at++;
         return at;
     }
+
+    private static readonly char[] Trailing = [.. ".,!?@:;~*"];
+
+    private static bool IsThe(string word) => string.Equals(word, "the", StringComparison.OrdinalIgnoreCase);
+
+    private static bool StartsUpper(string[] words, int i) => i < words.Length && (char.IsUpper(words[i][0]) || char.IsAsciiDigit(words[i][0]));
 
     private static bool StartsWithDigit(string[] words, int i) => i < words.Length && char.IsAsciiDigit(words[i][0]);
 
@@ -245,13 +303,29 @@ public static class AdNames
         return null;
     }
 
+    private static string Masked(string line, IReadOnlyList<Range> parsed)
+    {
+        var chars = line.ToCharArray();
+        foreach (var range in parsed)
+        {
+            var (start, length) = range.GetOffsetAndLength(int.MaxValue);
+            for (var i = start; i < Math.Min(start + length, chars.Length); i++)
+                chars[i] = '|';
+        }
+
+        return new string(chars);
+    }
+
     private static bool HasJapanese(string line) =>
         line.Any(c => c is >= '぀' and <= 'ヿ' or >= '一' and <= '鿿');
 
-    /// <summary>The name trimmed, or null if it is too short, too long or has no letter.</summary>
+    /// <summary>
+    /// The name trimmed, or null if it is too short, too long, has no letter or starts in lower case,
+    /// as a sentence's middle does ("late", "for a limited time").
+    /// </summary>
     private static string? Fit(string? name)
     {
         name = name?.Trim(Decoration).Trim();
-        return name is { Length: >= 2 and <= MaxLength } && name.Any(char.IsLetter) ? name : null;
+        return name is { Length: >= 2 and <= MaxLength } && name.Any(char.IsLetter) && !char.IsLower(name[0]) ? name : null;
     }
 }

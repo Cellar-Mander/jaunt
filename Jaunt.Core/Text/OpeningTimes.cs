@@ -19,6 +19,43 @@ public static partial class OpeningTimes
 
     private readonly record struct Token(Kind Kind, int Start, int End, string Text);
 
+    /// <summary>
+    /// Where in the text the times and dates <see cref="Parse"/> reads are written, "24/7" included, in
+    /// order; for text that mustn't be read as anything else, such as an ad's name.
+    /// </summary>
+    /// <param name="text">The ad's text after <see cref="PartyFinderText.Normalise"/>.</param>
+    /// <param name="seen">The date the ad was seen, as for <see cref="Parse"/>.</param>
+    public static IReadOnlyList<Range> Ranges(string text, DateOnly seen)
+    {
+        var tokens = Tokenise(text);
+        var used = new bool[tokens.Count];
+        FindAlways(text, tokens, used);
+        var dates = FindDates(tokens, used, seen);
+        var spans = FindSpans(text, tokens, used, seen);
+        var ranges = new List<Range>();
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            if (used[i])
+                ranges.Add(new Range(tokens[i].Start, tokens[i].End));
+        }
+
+        foreach (var (first, _) in dates)
+            ranges.Add(new Range(tokens[first].Start, tokens[DateAt(tokens, first, seen)!.Value.Next - 1].End));
+        foreach (var span in spans)
+            ranges.Add(new Range(tokens[span.First].Start, tokens[span.Last].End));
+        // One range for what is written together, as "24/7" is three tokens
+        var merged = new List<Range>();
+        foreach (var range in ranges.OrderBy(r => r.Start.Value))
+        {
+            if (merged.Count > 0 && range.Start.Value <= merged[^1].End.Value)
+                merged[^1] = new Range(merged[^1].Start, Math.Max(merged[^1].End.Value, range.End.Value));
+            else
+                merged.Add(range);
+        }
+
+        return merged;
+    }
+
     /// <summary>Reads the openings in one ad.</summary>
     /// <param name="text">The ad's text after <see cref="PartyFinderText.Normalise"/>.</param>
     /// <param name="seen">The date the ad was seen, which picks the year and reading of a date like 7/11.</param>
