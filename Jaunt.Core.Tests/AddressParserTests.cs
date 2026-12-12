@@ -769,6 +769,7 @@ public partial class AddressParserTests
         "Pandaemonium Goblet 17.35 ; Masamune Mist 2.35 ; Masamune Empyreum 19.60 ; Bahamut Goblet 13.5")] // バハ is the next house's
     [InlineData("Masa-Empy19-60&Mist2-35 Baha-Gob13-5", "Masamune Empyreum 19.60 ; Masamune Mist 2.35 ; Bahamut Goblet 13.5")]
     [InlineData("、とあすエンピ26-47", "Lich? Empyreum 26.47")] // the end of a longer word
+    [InlineData("、あ すエンピ26-47", "Lich? Empyreum 26.47")] // not one word
     [InlineData("Mist W8 P45 Sagi Gob 3-4", "Lich? Mist 8.45 ; Sagittarius Goblet 3.4")] // a world before the next district and ward
     public void EachHouseInAListKeepsItsOwnWorld(string text, string expected) => Assert.Equal(expected, P(text));
 
@@ -779,6 +780,7 @@ public partial class AddressParserTests
     [InlineData("デュラミスト10区アパ26/ゴブアパ80", "Durandal Mist 10._ apt26")] // another district names no ward
     [InlineData("デュラミスト10区アパ26 アパ80", "Durandal Mist 10._ apt26")] // not a list
     [InlineData("デュラミスト10区アパ26/ミスト", "Durandal Mist 10._ apt26")]
+    [InlineData("デュラミスト10区アパ26/アパ1234567", "Durandal Mist 10._ apt26")] // no apartment number for the second
     [InlineData("デュラミスト10-5 アパ1/アパ80", "Durandal Mist 10.5 apt1")] // a house before it, not an apartment
     public void EachOfTwoApartmentsInOneWard(string text, string expected) => Assert.Equal(expected, P(text));
 

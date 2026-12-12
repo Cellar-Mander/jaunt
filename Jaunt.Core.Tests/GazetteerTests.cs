@@ -101,4 +101,14 @@ public class GazetteerTests
         Assert.Equal("Kraken", g.FindWorld("KRAKEN")?.Name);
         Assert.Null(g.FindWorld(null));
     }
+
+    [Fact]
+    public void JoinedWorldNamesNeedTheirWorldInTheData()
+    {
+        // A fresh gazetteer: the shared one is built before a mutant is switched on
+        var g = new Gazetteer([new GameWorld("Asura", "Mana", "JP")], []);
+
+        Assert.Equal("Asura", g.JoinedWorld("あす")?.Name);
+        Assert.Null(g.JoinedWorld("ぱん")); // Pandaemonium is not in the data
+    }
 }
