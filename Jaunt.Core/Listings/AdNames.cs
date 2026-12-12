@@ -92,7 +92,8 @@ public static class AdNames
                 var after = Cut(words[(i + 1)..]);
                 if (before.Length == 0 || after.Length == 0)
                     return before.Length == 0 ? after : before;
-                return before.Length + after.Length + 3 <= MaxLength ? $"{before} @ {after}" : after;
+                // Joined by the word as written, so a name with "at" in it reads as before
+                return before.Length + after.Length + words[i].Length + 2 <= MaxLength ? $"{before} {words[i]} {after}" : after;
             }
         }
 
@@ -104,7 +105,7 @@ public static class AdNames
     {
         // A rating or age after the name ends it, as in "Name 18+ NSFW"
         var end = 0;
-        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTags(words[end])))
+        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])))
             end++;
         if (end > 2 && IsCapitals(words[0]))
         {
@@ -151,6 +152,9 @@ public static class AdNames
             return i + 1 < words.Length && (ClockSuffixes.Contains(words[i + 1]) || words[i + 1].StartsWith('-'));
         if (rest[0] == '-')
             return rest.Length > 1 && char.IsAsciiDigit(rest[1]);
+        // 1st, 21st: an ordinal, not 1 server time
+        if (rest.StartsWith("st", StringComparison.Ordinal) && word[digits - 1] == '1' && !(digits == 2 && word[0] == '1'))
+            return false;
         // 9pm, 8PM-12AM, 9p-1aEST: the letters straight after the hour
         var letters = 0;
         while (letters < rest.Length && char.IsAsciiLetter(rest[letters]))
@@ -187,9 +191,12 @@ public static class AdNames
         return true;
     }
 
-    /// <summary>Whether any word of the text is a tag or has a digit in it, or the text has no words.</summary>
+    /// <summary>Whether any word of the text is a tag, an age or a time, or the text has no words.</summary>
     private static bool HasTag(string text) =>
-        !Words(text).Any() || Words(text).Any(w => TagWords.Contains(w) || w.Any(char.IsAsciiDigit));
+        !Words(text).Any() || Words(text).Any(w => TagWords.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit) || IsTime([w], 0));
+
+    /// <summary>Whether the word is a tag or an age, as "18+" or "NSFW"; a word of only punctuation, as "&amp;", is not.</summary>
+    private static bool IsTag(string word) => Words(word).Any() && IsTags(word);
 
     private static IEnumerable<string> Words(string text)
     {

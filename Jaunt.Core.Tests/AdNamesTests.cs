@@ -43,11 +43,19 @@ public class AdNamesTests
     [InlineData("EPSILON 50M DRT Kraken|Mist|W19|P2", "EPSILON")]
     [InlineData("Starlit Hall 8 - 11 Golem LB P3 W3", "Starlit Hall")]
     [InlineData("Starlit Hall 8:30 EST Golem LB P3 W3", "Starlit Hall")]
-    // An event at a venue keeps both when short, else the venue
+    // An ampersand is part of the name, and an ordinal isn't a time
+    [InlineData("Sip & Brew cafe | Cac LB W19 P51", "Sip & Brew cafe")]
+    [InlineData("21st Century Club | Mist W3 P12", "21st Century Club")]
+    [InlineData("Starlit Hall 11st Mist W3 P12", "Starlit Hall")]
+    [InlineData("Starlit Hall 1ST Mist W3 P12", "Starlit Hall")]
+    // A bracketed name may have a number in it, but not an age or a time
+    [InlineData("[Club 1999] Mist W3 P12 retro night", "Club 1999")]
+    // An event at a venue keeps both, joined as written, when short, else the venue
     [InlineData("BINGO NIGHT @ THE DOG HAUS Malboro Gob W17 P43 Join us 10pm-2am EST", "BINGO NIGHT @ THE DOG HAUS")]
     [InlineData("Winter Wonderland Glam Contest at The Starlight Market | Gob W7", "The Starlight Market")]
     [InlineData("@ Club Pulse | Crystal, Diabolos, Mist W26 P45", "Club Pulse")]
     [InlineData("Karaoke Night at 9 | Club Pulse | Mist W26 P45", "Karaoke Night")]
+    [InlineData("Cafe at the End | Mist W3 P12", "Cafe at the End")]
     // A dash beside a space separates; one inside a word doesn't
     [InlineData("Cryptonite - Dancing through the decades! - Zodiark-LB-W17/P58", "Cryptonite")]
     [InlineData("Club Rose-Gold -Zodiark-LB-W17/P58", "Club Rose-Gold")]

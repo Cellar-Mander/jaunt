@@ -664,12 +664,13 @@ right, under a line of search and filters.
   - Ads with Japanese text take a name only from brackets, where they put it.
   - A name must have a letter and be 2 to 40 characters long.
 
-  Measured on 8,710 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
-  Venues name at the same plot where the text contains it (2,546): the name exactly in 1,703 (67%),
-  within a few words of it in 569 (22%), the name and more in 60, something else in 150 (6%), no
-  name in 64. On the labelled
-  corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping. The cache is saved 5 seconds after
-  the first change since the last save, and on unload, not once per listing.
+  Measured on 8,728 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
+  Venues name at the same plot where the text contains it (2,546): the name exactly in 1,716 (67%),
+  within a few words of it in 539 (21%), the name and more in 70, something else in 144 (6%), no
+  name in 77. On the labelled corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping.
+
+  The cache is saved 5 seconds after the first change since the last save, and on unload, not once
+  per listing.
 - **Which listings**: in-game and xivpf Party Finder ads with at least one parsed address, FFXIV
   Venues venues with an address, Partake events, and FFXIV RP Event Calendar events with an address
   or a location, in the region listed. An entry with a hidden member (below) isn't shown. An xivpf ad the game has also sent shows once,
