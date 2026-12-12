@@ -1,6 +1,6 @@
 using Dalamud.Plugin.Services;
-using Jaunt.Core.Text;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using Jaunt.Core.Text;
 
 namespace Jaunt.Listings;
 

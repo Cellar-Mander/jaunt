@@ -61,6 +61,7 @@ public class AdNamesTests
     [InlineData("Follow the stars to MIDNIGHT ECHOES. Drinks | Live Music", "MIDNIGHT ECHOES")]
     [InlineData("Welcome To The Velvet Room | Drinks", "The Velvet Room")]
     [InlineData("Come check out my apt", null)]
+    [InlineData("Come check out my apt | Drinks | Gamba", null)]
     // "is" ends a name, and a run in capitals may follow "The"
     [InlineData("The DRUNKEN BARD Christmas bash is on", "The DRUNKEN BARD")]
     // A word run on to punctuation still stops the name; a glued tag is a tag

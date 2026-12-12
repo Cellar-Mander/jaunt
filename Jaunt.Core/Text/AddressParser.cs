@@ -613,7 +613,6 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 if (++skipped > reach)
                     return;
             }
-
         }
 
         /// <summary>Walks forward from an address for a missing district or world: "W8 P45 Mist Sagi".</summary>

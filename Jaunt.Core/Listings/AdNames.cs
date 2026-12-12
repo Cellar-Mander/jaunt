@@ -93,8 +93,13 @@ public static class AdNames
     {
         foreach (var segment in Segments(text, 0))
         {
-            if (!IsTags(segment) && Named(segment) is { Length: > 0 } named)
+            if (IsTags(segment))
+                continue;
+            if (Named(segment) is { Length: > 0 } named)
                 return Fit(named);
+            // An invitation that names nothing is prose; what follows it is no name either
+            if (Invitations.Contains(segment.Split(' ', StringSplitOptions.RemoveEmptyEntries).SkipWhile(IsTags).FirstOrDefault() ?? ""))
+                return null;
         }
 
         return null;

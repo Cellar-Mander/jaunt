@@ -69,6 +69,19 @@ public class ListingDetailsTests
     }
 
     [Fact]
+    public void ACachedAdIsTitledAgainWhenItsWorldChanges()
+    {
+        var cache = new ListingCache { Parser = TestGazetteer.Parser };
+        var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Starlit Hall Mist W3 P12 | Siren", "Siren", DateTimeOffset.UnixEpoch);
+        Assert.Equal("Starlit Hall", ad.Title);
+
+        // On another world, "Siren" is read as the world written after the address, and stays out of the name either way
+        ad.ListedOn = "Lich";
+
+        Assert.Equal("Starlit Hall", ad.Title);
+    }
+
+    [Fact]
     public void AnAdKnownOnlyFromItsMarkIsTitledFromTheSavedLine()
     {
         // As saved before ads were titled by their name, and as saved since: the whole first line
