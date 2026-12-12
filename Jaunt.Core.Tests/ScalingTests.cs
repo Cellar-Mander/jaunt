@@ -25,6 +25,8 @@ public class ScalingTests
         AnAddressEach,
         ADozenAtEachAddress,
         ADozenInEachWardHalfNamingNoPlot,
+        AllAtOneAddress,
+        AllInOneWardHalfNamingNoPlot,
         OneTextAtAnAddressEach,
         OneTextWithNoAddress,
         NothingToMatchOn,
@@ -32,8 +34,8 @@ public class ScalingTests
 
     public static TheoryData<Spread, bool> Spreads => Every(Enum.GetValues<Spread>(), [true, false]);
 
-    // Counts reads of the candidates and of their openings, so comparing each with every other shows.
-    // Merge does compare every pair at one address or in one ward (ebd cdc73027), so those get a dozen each.
+    // Counts reads of the candidates and of their openings, so comparing each with every other shows,
+    // at one address or in one ward as well as across them.
     // Not seen: passes over Merge's own indexes (a long chain of parents, a list searched for each
     // entry), comparing texts, and sorting a merged entry's openings
     [Theory]
@@ -60,11 +62,14 @@ public class ScalingTests
             Spread.AnAddressEach or Spread.OneTextAtAnAddressEach => new("SIREN", District.Mist, i, 1, null, false),
             Spread.ADozenAtEachAddress => new("SIREN", District.Mist, i / AtOneAddress, 1, null, false),
             Spread.ADozenInEachWardHalfNamingNoPlot => new("SIREN", District.Mist, i / AtOneAddress, i % 2 == 0 ? null : i % AtOneAddress, null, false),
+            Spread.AllAtOneAddress => new("SIREN", District.Mist, 1, 1, null, false),
+            // Paired with the next plot's listing by their openings, below, so each ward-only listing joins one
+            Spread.AllInOneWardHalfNamingNoPlot => new("SIREN", District.Mist, 1, i % 2 == 0 ? null : (i % 60) + 1, null, false),
             _ => null,
         };
         var text = spread is Spread.OneTextAtAnAddressEach or Spread.OneTextWithNoAddress ? "Tavern night" : $"Tavern night {i}";
         // A recurring listing's current opening and the next
-        var start = overlapping ? Now : Now.AddHours(2 * i);
+        var start = overlapping ? Now : Now.AddHours(2 * (spread == Spread.AllInOneWardHalfNamingNoPlot ? i / 2 : i));
         Occurrence[] openings = [new(start, start.AddHours(1)), new(start.AddDays(700), start.AddDays(700).AddHours(1))];
         return new(i, address, new ListingSchedule(false, false, openings), new Counted<Occurrence>(openings, reads), text);
     }

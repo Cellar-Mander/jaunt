@@ -1102,9 +1102,10 @@ Caps on user-configurable lists and text, and how input from other players or th
   list's first rebuild, as before. Keeping every region's listings from xivpf, Partake and the RP
   calendar about trebles what those files hold; only the region listed is worked out. On a pick that
   region is parsed off the game thread and then worked out a few milliseconds a frame, like the first list.
-- Finding duplicates groups listings by address with one dictionary pass per rebuild, then compares
-  the listings at each address pairwise. An address has a handful of listings at most, so this stays
-  linear in the number of listings.
+- Finding duplicates groups listings by address with one dictionary pass per rebuild, then sorts each
+  address's openings by start and joins those that overlap in one sweep. A listing naming only its
+  ward looks up the plots and apartments in that ward it overlaps in one index of the ward's openings
+  sorted by start. So it grows with n log n in the listings, however many share an address or a ward.
 - The refresh cooldown is entered as a number and clamped to 10–1440 minutes, in the window and in
   `Normalize`.
 - Link finding is one pass over the normalised ad with no regex, so it stays linear in the ad's length.
