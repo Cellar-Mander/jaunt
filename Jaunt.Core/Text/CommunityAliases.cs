@@ -45,6 +45,16 @@ internal static class CommunityAliases
         ("Ruda", "Garuda"), ("Alx", "Alexander"), ("Pandemonium", "Pandaemonium"),
     ];
 
+    /// <summary>
+    /// Two-kana world names that are also words (あす "tomorrow", ぱん "bread"), so they name their world
+    /// only joined straight onto a district and its ward: "あすエンピ26-47".
+    /// </summary>
+    public static readonly (string Name, string World)[] JoinedWorlds =
+    [
+        ("あに", "Anima"), ("アニ", "Anima"), ("あす", "Asura"), ("ぱん", "Pandaemonium"),
+        ("まさ", "Masamune"), ("マサ", "Masamune"), ("ばは", "Bahamut"),
+    ];
+
     /// <summary>The Japanese names in <see cref="Worlds"/> that are full names rather than abbreviations.</summary>
     public static readonly HashSet<string> FullJapaneseNames =
     [

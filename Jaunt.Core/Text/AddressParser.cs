@@ -112,8 +112,15 @@ public sealed class AddressParser(Gazetteer gazetteer)
             {
                 if (TryCore(i, lower) is { } core)
                 {
-                    Resolve(core, lower);
+                    var address = Resolve(core, lower);
                     lower = i = core.End;
+                    // "アパ拡張26号室/アパ80号室": another apartment in the same ward, each its own address
+                    while (address is not null && NextApartment(core, address.District) is { } next)
+                    {
+                        address = Resolve(next, lower);
+                        lower = i = next.End;
+                        core = next;
+                    }
                 }
                 else
                 {
@@ -130,7 +137,10 @@ public sealed class AddressParser(Gazetteer gazetteer)
         {
             var m = MatchAt(i);
             if (m.District is { } d && DistrictLed(i, m.Length, d) is { } byDistrict)
+            {
+                JoinedWorld(byDistrict, lower);
                 return byDistrict;
+            }
             if (m.World is { } w && WorldLed(i, m.Length, w) is { } byWorld)
                 return byWorld;
             // Stryker disable once NullCoalescing : a ward needs w, ward or a number at i and a plot needs p or plot there, so at most one is found
@@ -182,6 +192,44 @@ public sealed class AddressParser(Gazetteer gazetteer)
             core.End = Tail(k, core);
             // A bare number after a district is a ward only when an apartment follows it.
             return core.Plot is null && !core.WardExplicit && core.Apartment is null ? null : core;
+        }
+
+        /// <summary>
+        /// "あすエンピ26-47": a two-kana world name that is also a word, joined straight onto the district,
+        /// and not the end of a longer word.
+        /// </summary>
+        private void JoinedWorld(Core core, int lower)
+        {
+            var s = core.Start - 2;
+            if (s < lower || t[s + 1].Gap.Length > 0 || t[s + 2].Gap.Length > 0 || t[s].Text.Length != 1
+                || t[s + 1].Text.Length != 1 || RunsOn(s) || g.JoinedWorld(t[s].Text + t[s + 1].Text) is not { } world)
+                return;
+            core.World = world;
+            core.Start = s;
+        }
+
+        /// <summary>
+        /// Another apartment written straight after one with no plot, in the same ward and district:
+        /// "アパ拡張26号室/アパ80号室", "拡張アパ26/ミストアパ80". It has its own subdivision, if any.
+        /// </summary>
+        /// <param name="district">The previous apartment's district, wherever in the ad it was read.</param>
+        private Core? NextApartment(Core previous, District? district)
+        {
+            var k = previous.End;
+            if (previous.Apartment is null || previous.Plot is not null || !Within(k) || t[k].Gap.Trim() is not ("/" or "、"))
+                return null;
+            var core = new Core { Start = k, District = district, Ward = previous.Ward };
+            if (MatchAt(k) is { District: { } named } m)
+            {
+                if (named != district)
+                    return null;
+                k += m.Length;
+            }
+
+            if (MatchAt(k) is not { Keyword: Gazetteer.Keyword.Apartment })
+                return null;
+            core.End = Tail(k, core);
+            return core.Apartment is null ? null : core;
         }
 
         /// <summary>"Ifrit/6-51": a world, then a ward and plot with a dash, and no district.</summary>
@@ -341,6 +389,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
                         apartmentBuilding = true;
                         k += m.Length;
                         continue;
+                    case Gazetteer.Keyword.Apartment when core.Apartment is not null:
+                        return k; // another apartment: see NextApartment
                     case Gazetteer.Keyword.Apartment:
                         k = ApartmentNumber(k + m.Length, core);
                         continue;
@@ -531,7 +581,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
 
         // ---- Finding the district and world ----
 
-        private void Resolve(Core core, int lower)
+        /// <returns>The address read, or null when the core is none.</returns>
+        private HousingAddress? Resolve(Core core, int lower)
         {
             var district = core.District;
             var world = core.World;
@@ -545,11 +596,11 @@ public sealed class AddressParser(Gazetteer gazetteer)
             if (MatchEndingAt(spanFirst - 1, lower) is { DataCenter: true } centre)
                 spanFirst -= centre.Length;
             if (district is null && core.Plot is null && core.Apartment is null)
-                return; // "Ward 2" alone is not an address
+                return null; // "Ward 2" alone is not an address
             if (district is null && core.Plot is null && found.Count > 0 && found[^1] is var last
                 && (world is null || world.Name == last.World) && (core.Subdivision is null || core.Subdivision == last.Subdivision)
                 && (last.Ward, last.Apartment) == (core.Ward, core.Apartment))
-                return; // the apartment before again, without its district: "Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59"
+                return null; // the apartment before again, without its district: "Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59"
 
             var source = WorldSource.Text;
             var worldName = world?.Name
@@ -566,6 +617,7 @@ public sealed class AddressParser(Gazetteer gazetteer)
             Spans.Add((spanFirst, spanLast));
             if (core.SecondPlot is { } second)
                 found.Add(address with { Plot = second }); // "P29/30": two adjoining plots
+            return address;
         }
 
         /// <summary>
@@ -632,6 +684,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
                     continue;
                 }
 
+                // "まさミスト2-35&エンピ19-60、バハゴブ13-5": a world before a district and ward starts the next address
+                if (m.World is not null && StartsDistrictWard(k + m.Length))
+                    return;
                 if (world is null && m.World is { } w)
                 {
                     world = w;
@@ -644,6 +699,8 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 skipped++;
             }
         }
+
+        private bool StartsDistrictWard(int k) => MatchAt(k) is { District: not null } m && Number(k + m.Length) is not null;
 
         private GameWorld? FullNameAnywhere()
         {

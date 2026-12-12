@@ -244,4 +244,19 @@ public partial class AddressParserTests
         // revert-check: not revert-sensitive (kills surviving mutants: pins existing behaviour)
         Assert.Equal(expected, P(text));
     }
+
+    [Theory]
+    [InlineData("あに", "Anima")]
+    [InlineData("アニ", "Anima")]
+    [InlineData("あす", "Asura")]
+    [InlineData("ぱん", "Pandaemonium")]
+    [InlineData("まさ", "Masamune")]
+    [InlineData("マサ", "Masamune")]
+    [InlineData("ばは", "Bahamut")]
+    public void ATwoKanaWorldNameCountsJoinedOntoTheDistrict(string written, string world)
+    {
+        Assert.Equal($"{world} Mist 5.12", P($"、{written}ミスト5-12"));
+        Assert.Equal("Lich? Mist 5.12", P($"、{written} ミスト5-12")); // not apart from it
+        Assert.Equal("Lich? Mist 5.12", P($"ミスト5-12 {written}")); // nor after the address
+    }
 }

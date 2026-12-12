@@ -82,7 +82,9 @@ district shorthand (`LB`, `Lav`, `Gob`, `Shiro`, `Emp`, `Em`, the misspelling `E
 shorthand (`Dyn`, `Cry`, `Pri`, マナ, メテオ…). Names are matched case-insensitively and may span
 several words separated by spaces, `.` or `・`. Any word of three or more letters that starts exactly one
 world's name in the listing world's region is that world ("Krak", "Sagi"). When no world in that region
-starts with it, the one world anywhere that does. `gil` is never an abbreviation.
+starts with it, the one world anywhere that does. `gil` is never an abbreviation. Two-kana world names
+that are also words (あす "tomorrow", ぱん "bread", あに, まさ, ばは, アニ, マサ) name their world only joined
+straight onto a district and its ward ("あすエンピ26-47"), and not at the end of a longer word.
 
 **Words.** Latin text splits where a lower-case letter meets an upper-case one ("HypMist", "BalGob")
 and where letters meet digits ("W30"). Japanese text has no spaces, so it splits on known names,
@@ -112,6 +114,9 @@ number ("二十三区"). `subdivision` or `Sub` run onto the end of a word is a 
   区, 第), or a district is found for it. "Ward 2" alone is not an address; "Mist 22" alone is not.
   A number followed by 号室 or 号 is never a plot.
 - An apartment with no district that repeats the one before it ("Mist 18 アパ1-59号室 W18-TheTopmastWing1-Rm59") is read once.
+- A second apartment after a `/` or `、`, with no plot before it and with the same district or none,
+  is another address in the same ward with its own subdivision: `アパ拡張26号室/アパ80号室`,
+  `拡張アパ26/ミストアパ80`. Otherwise a second apartment ends the address.
 
 **After the plot** (up to 8 words): 拡張, or 拡 touching アパ, or `subdivision` sets subdivision true, and 表 or `main` sets it false,
 also inside brackets ("(拡張街南東)"). `subd` and `subdiv` mean `subdivision`. アパ or `Apt` then a number is an apartment. After a ward with no plot,
@@ -141,7 +146,8 @@ then, skipping up to 3 more, the nearest world. If a world comes first, the dist
 before it, skipping up to 3 more ("Goblet Zalera W7 P5"). A word that names both ("Gob", "Gobby") is the district if none has been
 found yet, and the world otherwise. A data centre where the world would be ("Materia-LB-W22-P36") means
 the text names no world there. Walking back never goes into the previous address. If either is still
-missing, look forward, skipping up to 2 other words ("W8 P45 Mist Sagi"). If no world is found, use the world of the
+missing, look forward, skipping up to 2 other words ("W8 P45 Mist Sagi"), but not into a world just before
+a district and ward, which starts the next address ("まさミスト2-35&エンピ19-60、バハゴブ13-5"). If no world is found, use the world of the
 previous address in the same ad, then a world's full name anywhere in the ad. Abbreviations don't count
 for this. Only then use the listing world, marked as lower confidence (`WorldSource.Listing`). An
 unknown listing world is passed through as written.
