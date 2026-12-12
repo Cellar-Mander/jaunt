@@ -1,3 +1,4 @@
+using System.Text;
 using Jaunt.Core.Text;
 
 namespace Jaunt.Core.Tests;
@@ -164,4 +165,56 @@ public class WebLinksTests
     [InlineData("https://venue.carrd.co/url?q=https://elsewhere.com/", "https://venue.carrd.co/url?q=https://elsewhere.com/")]
     public void UnwrapsGoogleRedirects(string uri, string expected) =>
         Assert.Equal(new Uri(expected), WebLinks.Unwrap(new Uri(uri)));
+
+    // Tooltips show an address cut to stay under the 511 UTF-8 bytes past which Dalamud's bindings rent a
+    // buffer; Copy and Open still take the whole address (ebd bb6b11de)
+    [Theory]
+    [InlineData(158)] // the longest captured link
+    [InlineData(160)]
+    public void ShowsAnAddressUpTo160CharactersWhole(int length)
+    {
+        var uri = new Uri("https://example.com/" + new string('a', length - "https://example.com/".Length));
+        Assert.Equal(length, uri.AbsoluteUri.Length);
+        Assert.Equal(uri.AbsoluteUri, WebLinks.ShownAddress(uri, out _));
+    }
+
+    [Theory]
+    [InlineData(161)]
+    [InlineData(2000)]
+    public void CutsALongerAddressTo160CharactersWithAnEllipsis(int length)
+    {
+        var address = "https://example.com/r?q=" + new string('q', length - "https://example.com/r?q=".Length);
+        var uri = new Uri(address);
+        Assert.Equal(address[..159] + "…", WebLinks.ShownAddress(uri, out _));
+        Assert.Equal(address, WebLinks.Address(uri, out _));
+    }
+
+    // .NET keeps a host's non-ASCII letters in AbsoluteUri, at up to 3 UTF-8 bytes a character
+    [Fact]
+    public void ACutNonAsciiAddressStaysUnder511BytesInTheCopyTooltip()
+    {
+        var uri = new Uri("https://" + string.Concat(Enumerable.Repeat("毎週土曜日曜.", 30)) + "jp/");
+        var shown = WebLinks.ShownAddress(uri, out _);
+        Assert.StartsWith(shown[..^1], uri.AbsoluteUri, StringComparison.Ordinal);
+        Assert.True(Encoding.UTF8.GetByteCount("Copy " + shown) < 511);
+    }
+
+    [Fact]
+    public void KeepsANonAsciiAddressUnderTheCapWholeAndUnchanged()
+    {
+        var uri = new Uri("https://カフェ.example/パス?q=値#🍷");
+        Assert.Equal(uri.AbsoluteUri, WebLinks.ShownAddress(uri, out _));
+        Assert.Equal("https://カフェ.example/%E3%83%91%E3%82%B9?q=%E5%80%A4#%F0%9F%8D%B7", WebLinks.Address(uri, out _));
+    }
+
+    // A cut just after the first half of an emoji would leave a lone surrogate, garbled in the tooltip
+    [Fact]
+    public void DoesNotCutACharacterInHalf()
+    {
+        var address = "https://" + new string('a', 50) + "." + new string('b', 50) + "." + new string('c', 48) + "🍷.jp/";
+        var uri = new Uri(address);
+        Assert.Equal(address, uri.AbsoluteUri);
+        Assert.True(char.IsHighSurrogate(address[158]));
+        Assert.Equal(address[..158] + "…", WebLinks.ShownAddress(uri, out _));
+    }
 }
