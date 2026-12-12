@@ -42,7 +42,6 @@ public class ScalingTests
     [MemberData(nameof(Spreads))]
     public void FindingDuplicatesGrowsInLineWithTheListings(Spread spread, bool overlapping)
     {
-        // revert-check: not revert-sensitive (guards unchanged code against growing faster; planted faults check it instead)
         AssertGrowsInLine(count =>
         {
             var reads = new Reads();

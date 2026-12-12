@@ -296,7 +296,7 @@ public static class Duplicates
     /// says the openings do: from its start up to, not including, its end. One with neither is the moment
     /// now, a span of one tick. One that ends before it starts overlaps only a span holding both its end and start.
     /// </summary>
-    internal static (long From, long To) Ticks(Occurrence occurrence, DateTimeOffset now)
+    private static (long From, long To) Ticks(Occurrence occurrence, DateTimeOffset now)
     {
         var from = (occurrence.Start ?? now).UtcTicks;
         var to = occurrence.End ?? occurrence.Start + DayGroups.AssumedLength;

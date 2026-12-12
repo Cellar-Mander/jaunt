@@ -220,6 +220,7 @@ public class DuplicatesTests
     [Fact]
     public void AWardOnlyListingSpanningTwoOpeningsAtThePlotJoinsBoth()
     {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
         // early and late don't overlap each other, so only vague joins them
         Assert.Equal([["vague", "early", "late"], ["bar"]],
             Groups(Ad("vague", Ward5, At(0, 6)), Ad("early", Lounge, At(1, 2)), Ad("late", Lounge, At(4, 5)), Ad("bar", Bar, At(7, 8))));
@@ -228,6 +229,7 @@ public class DuplicatesTests
     [Fact]
     public void A24HourWardOnlyListingJoinsEveryListingAtTheOnePlotInItsWard()
     {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
         Assert.Equal([["vague", "early", "late", "always"]],
             Groups(Always("vague", Ward5), Ad("early", Lounge, At(1, 2)), Ad("late", Lounge, At(4, 5)), Always("always", Ward5)));
     }
@@ -235,12 +237,14 @@ public class DuplicatesTests
     [Fact]
     public void A24HourWardOnlyListingJoinsNoneOfTwoPlots()
     {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
         Assert.Equal([["vague"], ["lounge"], ["bar"]], Groups(Always("vague", Ward5), Ad("lounge", Lounge, At(10, 12)), Ad("bar", Bar, At(20, 22))));
     }
 
     [Fact]
     public void AWardOnlyListingJoinsTheOne24HourPlotInItsWard()
     {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
         Assert.Equal([["vague", "venue", "ad"], ["bar"]],
             Groups(Ad("vague", Ward5, At(30, 31)), Always("venue", Lounge), Ad("ad", Lounge, At(40, 41)), Ad("bar", Bar, At(20, 22))));
     }
@@ -248,6 +252,7 @@ public class DuplicatesTests
     [Fact]
     public void AnOpeningEndingBeforeItStartsMergesOnlyWithOneHoldingBothEnds()
     {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
         // As Overlap reads it: start before the other's end, and end after the other's start
         var backwards = At(3, 2);
         Assert.Equal([["backwards"], ["early"], ["late"]], Groups(Ad("backwards", Lounge, backwards), Ad("early", Lounge, At(0, 2.5)), Ad("late", Lounge, At(2.5, 5))));
@@ -295,6 +300,7 @@ public class DuplicatesTests
     [Fact]
     public void MergeGroupsAsComparingEveryPairWould()
     {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
         // Times on a half-hour grid near now, so openings meet, overlap, hold now and end before they start
         var random = new Random(17);
         DateTimeOffset? Time() => random.Next(5) == 0 ? null : Now.AddHours(random.Next(-4, 9) / 2.0);
