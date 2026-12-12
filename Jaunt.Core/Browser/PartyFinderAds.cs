@@ -51,32 +51,42 @@ public static class PartyFinderAds
     }
 
     /// <summary>
-    /// The Party Finder ads, from the game or xivpf, that a newer ad from the same poster has replaced: a
-    /// character recruits one party at a time, so their ad first seen latest (<see cref="CachedListing.FirstSeen"/>)
-    /// is the one up, and an older ad still counting as listed is a re-post's leftover with stale times or text.
-    /// The game's and xivpf's copies of one ad share its ID, so neither replaces the other. Ads without a
-    /// poster are never replaced; ads first seen at the same moment replace neither.
+    /// The Party Finder ads, from the game or xivpf, that a re-post has replaced: the same poster's next ad
+    /// (by <see cref="CachedListing.FirstSeen"/>) was first seen while this one still counted as listed
+    /// (<see cref="Schedules.ListedUntil"/>). A character recruits one party at a time, so the older ad is
+    /// gone, and would otherwise lend the entry stale times or text. An ad that had lapsed before its poster's
+    /// next one keeps the openings it announced. The game's and xivpf's copies of one ad share its ID, so
+    /// neither replaces the other. Ads without a poster are never replaced; ads first seen at the same
+    /// moment replace neither.
     /// </summary>
-    public static HashSet<CachedListing> Replaced(IEnumerable<CachedListing> listings)
+    /// <param name="cooldownMinutes">The refresh cooldown, which sets how long an ad counts as listed.</param>
+    public static HashSet<CachedListing> Replaced(IEnumerable<CachedListing> listings, int cooldownMinutes)
     {
-        var ads = new List<(CachedListing Ad, string Poster, DateTimeOffset At)>();
-        var newest = new Dictionary<string, (string Id, DateTimeOffset At)>(StringComparer.Ordinal);
+        var byPoster = new Dictionary<string, List<(CachedListing Ad, DateTimeOffset At)>>(StringComparer.Ordinal);
         foreach (var listing in listings)
         {
             if (listing.Source is not (ListingSource.InGamePartyFinder or ListingSource.Xivpf)
                 || listing.Poster is not { } poster || listing.FirstSeen is not { } at)
                 continue;
-            ads.Add((listing, poster, at));
-            if (!newest.TryGetValue(poster, out var best) || at > best.At)
-                newest[poster] = (listing.Id, at);
+            if (!byPoster.TryGetValue(poster, out var ads))
+                byPoster[poster] = ads = [];
+            ads.Add((listing, at));
         }
 
         var replaced = new HashSet<CachedListing>(ReferenceEqualityComparer.Instance);
-        foreach (var (ad, poster, at) in ads)
+        foreach (var ads in byPoster.Values)
         {
-            var best = newest[poster];
-            if (at < best.At && !string.Equals(ad.Id, best.Id, StringComparison.Ordinal))
-                replaced.Add(ad);
+            if (ads.Count < 2)
+                continue;
+            ads.Sort((a, b) => a.At.CompareTo(b.At));
+            for (var i = 0; i < ads.Count; i++)
+            {
+                var (ad, at) = ads[i];
+                // The poster's next ad: the first one after it, under another ID
+                var next = ads.FindIndex(i + 1, n => n.At > at && !string.Equals(n.Ad.Id, ad.Id, StringComparison.Ordinal));
+                if (next >= 0 && ads[next].At < Schedules.ListedUntil(ad.Source, ad.LastSeen, cooldownMinutes))
+                    replaced.Add(ad);
+            }
         }
 
         return replaced;

@@ -349,7 +349,7 @@ public sealed class BrowserList
         var adRegion = AdRegion(travel);
         QuietFor(configuration.RefreshCooldownMinutes);
         var rows = new List<(BrowserRow Row, AddressKey? Address)>();
-        var replaced = PartyFinderAds.Replaced(cache.Listings);
+        var replaced = PartyFinderAds.Replaced(cache.Listings, configuration.RefreshCooldownMinutes);
         foreach (var listing in cache.Listings)
         {
             if (replaced.Contains(listing))
