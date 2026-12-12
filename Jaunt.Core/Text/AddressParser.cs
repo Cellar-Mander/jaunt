@@ -540,6 +540,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
                 ScanBack(core.Start - 1, lower, ref district, ref world, ref spanFirst);
             if (district is null || world is null)
                 ScanForward(core.End, ref district, ref world, ref spanLast);
+            // The data centre written before it, however the address was found: "Light/Phoenix/Mist/W29/P16"
+            if (spanFirst > lower && MatchEndingAt(spanFirst - 1, lower) is { DataCenter: true } centre)
+                spanFirst -= centre.Length;
             if (district is null && core.Plot is null && core.Apartment is null)
                 return; // "Ward 2" alone is not an address
             if (district is null && core.Plot is null && found.Count > 0 && found[^1] is var last
@@ -611,9 +614,6 @@ public sealed class AddressParser(Gazetteer gazetteer)
                     return;
             }
 
-            // The data centre written before the world: "Primal Famfrit Shirogane W13P48"
-            if (j >= lower && MatchEndingAt(j, lower) is { DataCenter: true } centre)
-                first = j - centre.Length + 1;
         }
 
         /// <summary>Walks forward from an address for a missing district or world: "W8 P45 Mist Sagi".</summary>

@@ -21,6 +21,9 @@ public class ParsedRangesTests
     // The world and district before the ward and plot, and the data centre before the world
     [InlineData("Velvet Room | Light Alpha Empyreum W18 P30 | discord", "Light Alpha Empyreum W18 P30")]
     [InlineData("Come see us @ primal famfrit Shirogane W13P48 until 00h", "primal famfrit Shirogane W13P48")]
+    // also when the address starts with its world
+    [InlineData("Final Hour Light Phoenix W29 P16 Mist", "Light Phoenix W29 P16 Mist")]
+    [InlineData("Final Hour | Light Phoenix W29 P16", "Light Phoenix W29 P16")]
     // The district and world after it
     [InlineData("Velvet Room W8 P45 Mist Sagi come by", "W8 P45 Mist Sagi")]
     // Only the ward and plot when the ad names neither

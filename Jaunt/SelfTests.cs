@@ -144,7 +144,8 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
             var normalised = PartyFinderText.Normalise(ad);
             var title = ListingDetails.Title(normalised, parser, world, new DateOnly(2026, 12, 12));
             var read = string.Join("; ", parser.Ranges(normalised, world).Select(r => normalised.Text[r]));
-            Check(title == name, $"\"{ad}\" was titled \"{title}\", not \"{name}\"; its addresses were read from \"{read}\"");
+            var centres = string.Join(", ", gazetteer.TravelRegion(world)?.DataCentres ?? []);
+            Check(title == name, $"\"{ad}\" was titled \"{title}\", not \"{name}\"; its addresses were read from \"{read}\"; {world}'s region has data centres {centres}");
         }
 
         yield break;
