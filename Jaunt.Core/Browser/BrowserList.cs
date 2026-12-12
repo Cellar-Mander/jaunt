@@ -209,7 +209,7 @@ public sealed class BrowserList
     /// <param name="fold">Third-party text as the font can draw it, for titles, About and search.</param>
     /// <param name="parseFailed">
     /// Told why the first list's ads couldn't be parsed ahead, as they then are as the list is worked out, or
-    /// why one ad's text couldn't be parsed, once per text, as the ad is then listed with no times or no addresses.
+    /// why one listing's text couldn't be parsed, once per text, as it is then listed with no times or no addresses.
     /// </param>
     /// <param name="zone">The zone days and day headings are in.</param>
     public BrowserList(
