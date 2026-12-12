@@ -47,8 +47,8 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
 
         output.WriteLine($"labelled {labelled}, same {same}, within {within}, wrong {wrong}, none {none}");
         Assert.Equal(319, labelled);
-        Assert.True(same >= 203, $"{same} names read as labelled, down from 203");
-        Assert.True(same + within >= 254, $"{same + within} names read as labelled or within the label, down from 254");
+        Assert.True(same >= 207, $"{same} names read as labelled, down from 207");
+        Assert.True(same + within >= 257, $"{same + within} names read as labelled or within the label, down from 257");
         Assert.True(wrong <= 21, $"{wrong} names read that aren't the label, up from 21");
     }
 

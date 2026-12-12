@@ -48,6 +48,14 @@ public class AdNamesTests
     [InlineData("EPSILON 50M DRT Kraken|Mist|W19|P2", "EPSILON")]
     [InlineData("Starlit Hall 8 - 11 Golem LB P3 W3", "Starlit Hall")]
     [InlineData("Starlit Hall 8:30 EST Golem LB P3 W3", "Starlit Hall")]
+    // Decoration around the name is left out, matched or not
+    [InlineData("18+ ›› PILLOWTALK ‹‹ OPEN Raiden, Goblet, W10, P43 Cosy hideaway", "PILLOWTALK")]
+    [InlineData("»» Velvet Room ««", "Velvet Room")]
+    [InlineData("Velvet Room ✧ | Mist W3 P12", "Velvet Room")]
+    [InlineData("Y'shtola's Rest | Mist W3 P12", "Y'shtola's Rest")]
+    // A part in lower case on either side of @ is the sentence, not a name
+    [InlineData("Lucid Dream's sushi and bathhouse your favorite venue is now open. Come see us @ primal famfrit", "Lucid Dream's")]
+    [InlineData("tonight only @ The Velvet Room", "The Velvet Room")]
     // Invitations before the name are passed over
     [InlineData("|[18+]| RP | ] Come by the Honeysuckle Teahouse tonight for warm tea", "Honeysuckle Teahouse")]
     [InlineData("Follow the stars to MIDNIGHT ECHOES. Drinks | Live Music", "MIDNIGHT ECHOES")]

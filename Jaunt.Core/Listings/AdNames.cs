@@ -120,10 +120,12 @@ public static class AdNames
 
         for (var i = skip; i < words.Length; i++)
         {
-            if (words[i] == "@" || string.Equals(words[i], "at", StringComparison.OrdinalIgnoreCase) && !StartsWithDigit(words, i + 1))
+            // "at" joins an event to a venue only before a capital: "Cafe at the End" is one name
+            if (words[i] == "@" || string.Equals(words[i], "at", StringComparison.OrdinalIgnoreCase) && !StartsWithDigit(words, i + 1) && StartsUpper(words, i + 1))
             {
-                var before = Cut(words[skip..i]);
-                var after = Cut(words[(i + 1)..]);
+                // A part in lower case is the sentence going on, not a name: "Come see us @ primal ..."
+                var before = Capitalised(Cut(words[skip..i]));
+                var after = Capitalised(Cut(words[(i + 1)..]));
                 if (before.Length == 0 || after.Length == 0)
                     return before.Length == 0 ? after : before;
                 // Joined by the word as written, so a name with "at" in it reads as before
@@ -319,13 +321,20 @@ public static class AdNames
     private static bool HasJapanese(string line) =>
         line.Any(c => c is >= '぀' and <= 'ヿ' or >= '一' and <= '鿿');
 
+    private static string Capitalised(string part) => part.Length > 0 && char.IsLower(part[0]) ? "" : part;
+
     /// <summary>
     /// The name trimmed, or null if it is too short, too long, has no letter or starts in lower case,
     /// as a sentence's middle does ("late", "for a limited time").
     /// </summary>
     private static string? Fit(string? name)
     {
-        name = name?.Trim(Decoration).Trim();
+        // Decoration around a name, matched or not, as "›› PILLOWTALK ‹‹": all but what can end a name
+        name = name?.Trim();
+        while (name is { Length: > 0 } && !char.IsLetterOrDigit(name[0]) && name[0] is not ('\'' or '’'))
+            name = name[1..].TrimStart();
+        while (name is { Length: > 0 } && !char.IsLetterOrDigit(name[^1]) && name[^1] is not ('\'' or '’' or '!' or '?' or ')'))
+            name = name[..^1].TrimEnd();
         return name is { Length: >= 2 and <= MaxLength } && name.Any(char.IsLetter) && !char.IsLower(name[0]) ? name : null;
     }
 }

@@ -667,15 +667,17 @@ right, under a line of search and filters.
     or more are left and the first (after "The") is in capitals, after the run in capitals
     ("VALKYRIE Primal Ultros" is "VALKYRIE", "The DRUNKEN BARD Bards Choice Night" is "The DRUNKEN
     BARD"). One still too long is cut after a possessive the sentence goes on from ("Lucid Dream's
-    sushi and bathhouse your favorite venue" is "Lucid Dream's"). "Event @ Venue" (or "at") keeps both
-    when they fit, else the venue.
+    sushi and bathhouse your favorite venue" is "Lucid Dream's"). "Event @ Venue" (or "at" before a
+    capital) keeps both when they fit, else the venue; a side in lower case is the sentence going on,
+    not a name, and is dropped.
   - Ads with Japanese text take a name only from brackets, where they put it.
-  - A name must have a letter, not start in lower case, and be 2 to 40 characters long.
+  - Decoration around a name is dropped, matched or not ("›› PILLOWTALK ‹‹" is "PILLOWTALK"). A name
+    must have a letter, not start in lower case, and be 2 to 40 characters long.
 
-  Measured on 8,737 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
-  Venues name at the same plot where the text contains it (2,549): the name exactly in 1,745 (68%),
-  within a few words of it in 516 (20%), the name and more in 60, something else in 143 (6%), no
-  name in 85. On the labelled corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping.
+  Measured on 8,738 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
+  Venues name at the same plot where the text contains it (2,549): the name exactly in 1,760 (69%),
+  within a few words of it in 517 (20%), the name and more in 60, something else in 143 (6%), no
+  name in 69. On the labelled corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping.
 
   The cache is saved 5 seconds after the first change since the last save, and on unload, not once
   per listing.
