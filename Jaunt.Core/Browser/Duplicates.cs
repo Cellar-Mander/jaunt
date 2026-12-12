@@ -64,40 +64,35 @@ public static class Duplicates
     /// their listed openings overlap, or either is 24/7; the grouping is transitive. A candidate whose
     /// address names only the ward also joins the plot or apartment in that ward it overlaps, when
     /// there is exactly one, as a busy ward can have several venues open at once. Ads with exactly the
-    /// same non-blank text are one entry whatever their address or openings. Candidates at an address or
-    /// in a ward are compared pairwise, which stays small as each has a handful of listings at most.
+    /// same non-blank text are one entry whatever their address or openings. Openings at an address, and
+    /// in a ward, are sorted by start rather than compared pairwise, so this takes n log n time however
+    /// many share an address.
     /// </summary>
     /// <param name="now">An opening without a start is open now, so it counts as starting now.</param>
     public static IReadOnlyList<MergedListing<T>> Merge<T>(IReadOnlyList<MergeCandidate<T>> candidates, DateTimeOffset now)
     {
         var parent = new int[candidates.Count];
-        var byAddress = new Dictionary<AddressKey, List<int>>();
+        var places = new Dictionary<AddressKey, Place>();
         var byText = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < candidates.Count; i++)
         {
             parent[i] = i;
-            var text = candidates[i].AdText;
+            var candidate = candidates[i];
+            var text = candidate.AdText;
             if (!string.IsNullOrWhiteSpace(text) && !byText.TryAdd(text, i))
-                parent[Root(parent, i)] = Root(parent, byText[text]);
+                Union(parent, i, byText[text]);
 
-            var address = candidates[i].Address;
-            if (!address.HasValue)
+            if (candidate.Address is not { } key)
                 continue;
-            var key = address.Value;
-            var others = byAddress.GetValueOrDefault(key);
-            if (others is null)
-                byAddress[key] = others = [];
-
-            foreach (var j in others)
-            {
-                if (Overlap(candidates[i], candidates[j], now))
-                    parent[Root(parent, i)] = Root(parent, j);
-            }
-
-            others.Add(i);
+            var place = places.GetValueOrDefault(key);
+            if (place is null)
+                places[key] = place = new Place();
+            place.Add(i, candidate, now);
         }
 
-        JoinWardOnly(candidates, parent, byAddress, now);
+        JoinWardOnly(places, parent);
+        foreach (var place in places.Values)
+            place.JoinOverlapping(parent);
 
         var members = new Dictionary<int, List<int>>();
         var order = new List<int>();
@@ -232,26 +227,58 @@ public static class Duplicates
         _ => 3,
     };
 
-    /// <summary>Joins each ward-only candidate to the one plot or apartment in its ward that it overlaps, if only one does.</summary>
-    private static void JoinWardOnly<T>(IReadOnlyList<MergeCandidate<T>> candidates, int[] parent, Dictionary<AddressKey, List<int>> byAddress, DateTimeOffset now)
+    /// <summary>
+    /// Joins each ward-only candidate to the one plot or apartment in its ward that it overlaps, if only
+    /// one does: to that place's members it overlaps, by adding its openings to the place's before the
+    /// place joins those that overlap, or to every member when the candidate or one member is 24/7.
+    /// </summary>
+    private static void JoinWardOnly(Dictionary<AddressKey, Place> places, int[] parent)
     {
-        var wards = new HashSet<AddressKey>(byAddress.Keys.Where(k => k.WardOnly));
-        var specificInWard = byAddress.Where(p => !p.Key.WardOnly && wards.Contains(p.Key.InWard)).ToLookup(p => p.Key.InWard);
-        foreach (var ward in wards)
+        var wards = new Dictionary<AddressKey, Ward>();
+        foreach (var key in places.Keys)
         {
-            foreach (var i in byAddress[ward])
+            if (key.WardOnly)
+                wards[key] = new Ward();
+        }
+
+        foreach (var (key, place) in places)
+        {
+            if (!key.WardOnly && wards.TryGetValue(key.InWard, out var ward))
+                ward.Places.Add(place);
+        }
+
+        foreach (var (key, ward) in wards)
+        {
+            if (ward.Places.Count == 0)
+                continue;
+            ward.Index();
+            var wardOnly = places[key];
+            foreach (var member in wardOnly.Members)
             {
-                var overlapping = specificInWard[ward]
-                    .Select(p => p.Value.Where(j => Overlap(candidates[i], candidates[j], now)).ToList())
-                    .Where(js => js.Count > 0)
-                    .ToList();
-                if (overlapping.Count != 1)
+                if (ward.OnlyOverlapping(wardOnly, member) is not { } place)
                     continue;
-                foreach (var j in overlapping[0])
-                    parent[Root(parent, i)] = Root(parent, j);
+                if (member.AlwaysOpen && !place.JoinedWhole)
+                {
+                    // Every other 24/7 candidate naming only this ward is joined to this one, so once is enough
+                    place.JoinedWhole = true;
+                    foreach (var other in place.Members)
+                        Union(parent, member.Index, other.Index);
+                }
+                else if (member.AlwaysOpen || place.AlwaysOpen)
+                {
+                    // A 24/7 place joins all its members, and a joined whole all of them
+                    Union(parent, member.Index, place.Members[0].Index);
+                }
+                else
+                {
+                    for (var k = 0; k < member.SpanCount; k++)
+                        place.Spans.Add(wardOnly.Spans[member.FirstSpan + k]);
+                }
             }
         }
     }
+
+    private static void Union(int[] parent, int i, int j) => parent[Root(parent, i)] = Root(parent, j);
 
     private static int Root(int[] parent, int i)
     {
@@ -264,20 +291,193 @@ public static class Duplicates
         return i;
     }
 
-    private static bool Overlap<T>(MergeCandidate<T> a, MergeCandidate<T> b, DateTimeOffset now)
+    /// <summary>
+    /// An opening as a span of ticks that overlaps another's exactly when <see cref="Overlap(Occurrence, Occurrence, DateTimeOffset)"/>
+    /// says the openings do: from its start up to, not including, its end. One with neither is the moment
+    /// now, a span of one tick. One that ends before it starts overlaps only a span holding both its end and start.
+    /// </summary>
+    private static (long From, long To) Ticks(Occurrence occurrence, DateTimeOffset now)
     {
-        if (a.Schedule.AlwaysOpen || b.Schedule.AlwaysOpen)
-            return true;
-        foreach (var x in a.Listed)
+        var from = (occurrence.Start ?? now).UtcTicks;
+        var to = occurrence.End ?? occurrence.Start + DayGroups.AssumedLength;
+        return (from, to?.UtcTicks ?? from + 1);
+    }
+
+    /// <summary>One of a candidate's openings as <see cref="Ticks"/> gives it.</summary>
+    private readonly record struct Span(long From, long To, int Owner);
+
+    /// <summary>A candidate at a place: where its openings' spans are in <see cref="Place.Spans"/>.</summary>
+    private readonly record struct Member(int Index, bool AlwaysOpen, int FirstSpan, int SpanCount);
+
+    /// <summary>The candidates at one address, and the spans of their openings.</summary>
+    private sealed class Place
+    {
+        public List<Member> Members { get; } = [];
+
+        /// <summary>Its members' spans, then those of ward-only candidates joining it.</summary>
+        public List<Span> Spans { get; } = [];
+
+        /// <summary>Whether a member is 24/7, so overlaps every candidate.</summary>
+        public bool AlwaysOpen { get; private set; }
+
+        /// <summary>Whether a 24/7 candidate naming only the ward joined every member.</summary>
+        public bool JoinedWhole { get; set; }
+
+        public void Add<T>(int index, MergeCandidate<T> candidate, DateTimeOffset now)
         {
-            foreach (var y in b.Listed)
+            var first = Spans.Count;
+            var alwaysOpen = candidate.Schedule.AlwaysOpen;
+            AlwaysOpen |= alwaysOpen;
+            // A 24/7 candidate overlaps everything, so its openings don't matter
+            if (!alwaysOpen)
             {
-                if (Overlap(x, y, now))
-                    return true;
+                foreach (var occurrence in candidate.Listed)
+                {
+                    var (from, to) = Ticks(occurrence, now);
+                    Spans.Add(new Span(from, to, index));
+                }
+            }
+
+            Members.Add(new Member(index, alwaysOpen, first, Spans.Count - first));
+        }
+
+        /// <summary>
+        /// Joins the owners of every two spans that overlap, through others. Each span joins the span
+        /// starting before its end that reaches furthest, if that reaches past its start, so overlaps it.
+        /// Following those joins from any span ends at a span reaching furthest of all starting before its
+        /// end, and spans that overlap, through others, lead to the same one: two different ones would
+        /// leave a moment that every span starting before it ends by, and every other starts at or after.
+        /// </summary>
+        public void JoinOverlapping(int[] parent)
+        {
+            if (AlwaysOpen)
+            {
+                foreach (var member in Members)
+                    Union(parent, member.Index, Members[0].Index);
+            }
+
+            Spans.Sort((a, b) => a.From.CompareTo(b.From));
+            var (reach, reacher) = Reach(Spans);
+            foreach (var span in Spans)
+            {
+                var before = StartingBefore(Spans, span.To);
+                if (before > 0 && reach[before - 1] > span.From)
+                    Union(parent, span.Owner, reacher[before - 1]);
+            }
+        }
+    }
+
+    /// <summary>The places in a ward that name a plot or apartment, for the candidates naming only the ward.</summary>
+    private sealed class Ward
+    {
+        private readonly List<Span> spans = [];
+        private readonly List<int> alwaysOpen = [];
+        private long[] reach = [];
+        private int[] reacher = [];
+        private long[] nextReach = [];
+
+        public List<Place> Places { get; } = [];
+
+        /// <summary>
+        /// Sorts the places' spans by start (each span's owner standing for its place) and notes, for each
+        /// first so many, the place reaching furthest, and how far the others reach.
+        /// </summary>
+        public void Index()
+        {
+            for (var p = 0; p < Places.Count; p++)
+            {
+                if (Places[p].AlwaysOpen)
+                    alwaysOpen.Add(p);
+                spans.AddRange(Places[p].Spans.Select(s => s with { Owner = p }));
+            }
+
+            spans.Sort((a, b) => a.From.CompareTo(b.From));
+            reach = new long[spans.Count];
+            reacher = new int[spans.Count];
+            nextReach = new long[spans.Count];
+            // The first span sets the place, as any reaches past long.MinValue
+            var (furthest, place, next) = (long.MinValue, 0, long.MinValue);
+            for (var k = 0; k < spans.Count; k++)
+            {
+                var span = spans[k];
+                // Of another place and the one reaching furthest so far, the one reaching less far is the next
+                if (span.Owner != place)
+                    next = Math.Max(next, Math.Min(furthest, span.To));
+                furthest = Math.Max(furthest, span.To);
+                if (furthest == span.To)
+                    place = span.Owner;
+                (reach[k], reacher[k], nextReach[k]) = (furthest, place, next);
             }
         }
 
-        return false;
+        /// <summary>The one place a ward-only member overlaps, or null when it overlaps none or several.</summary>
+        public Place? OnlyOverlapping(Place wardOnly, Member member)
+        {
+            if (member.AlwaysOpen)
+                return Places.Count == 1 ? Places[0] : null;
+
+            var only = -1;
+            bool Another(int place)
+            {
+                if (only >= 0 && place != only)
+                    return true;
+                only = place;
+                return false;
+            }
+
+            foreach (var place in alwaysOpen)
+            {
+                if (Another(place))
+                    return null;
+            }
+
+            for (var k = 0; k < member.SpanCount; k++)
+            {
+                var span = wardOnly.Spans[member.FirstSpan + k];
+                var before = StartingBefore(spans, span.To);
+                if (before == 0)
+                    continue;
+                // A place other than the furthest reaching past its start makes two
+                if (nextReach[before - 1] > span.From || (reach[before - 1] > span.From && Another(reacher[before - 1])))
+                    return null;
+            }
+
+            return only >= 0 ? Places[only] : null;
+        }
+    }
+
+    /// <summary>For each first so many spans, the furthest end among them, and whose it is.</summary>
+    private static (long[] Reach, int[] Reacher) Reach(List<Span> spans)
+    {
+        var reach = new long[spans.Count];
+        var reacher = new int[spans.Count];
+        // The first span sets the owner, as any reaches past long.MinValue
+        var (furthest, owner) = (long.MinValue, 0);
+        for (var k = 0; k < spans.Count; k++)
+        {
+            furthest = Math.Max(furthest, spans[k].To);
+            if (furthest == spans[k].To)
+                owner = spans[k].Owner;
+            (reach[k], reacher[k]) = (furthest, owner);
+        }
+
+        return (reach, reacher);
+    }
+
+    /// <summary>How many of the spans, sorted by start, start before the moment.</summary>
+    private static int StartingBefore(List<Span> spans, long moment)
+    {
+        var (low, high) = (0, spans.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (spans[middle].From < moment)
+                low = middle + 1;
+            else
+                high = middle;
+        }
+
+        return low;
     }
 
     /// <summary>

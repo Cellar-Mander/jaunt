@@ -218,6 +218,108 @@ public class DuplicatesTests
     }
 
     [Fact]
+    public void AWardOnlyListingSpanningTwoOpeningsAtThePlotJoinsBoth()
+    {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
+        // early and late don't overlap each other, so only vague joins them
+        Assert.Equal([["vague", "early", "late"], ["bar"]],
+            Groups(Ad("vague", Ward5, At(0, 6)), Ad("early", Lounge, At(1, 2)), Ad("late", Lounge, At(4, 5)), Ad("bar", Bar, At(7, 8))));
+    }
+
+    [Fact]
+    public void A24HourWardOnlyListingJoinsEveryListingAtTheOnePlotInItsWard()
+    {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
+        Assert.Equal([["vague", "early", "late", "always"]],
+            Groups(Always("vague", Ward5), Ad("early", Lounge, At(1, 2)), Ad("late", Lounge, At(4, 5)), Always("always", Ward5)));
+    }
+
+    [Fact]
+    public void A24HourWardOnlyListingJoinsNoneOfTwoPlots()
+    {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
+        Assert.Equal([["vague"], ["lounge"], ["bar"]], Groups(Always("vague", Ward5), Ad("lounge", Lounge, At(10, 12)), Ad("bar", Bar, At(20, 22))));
+    }
+
+    [Fact]
+    public void AWardOnlyListingJoinsTheOne24HourPlotInItsWard()
+    {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
+        Assert.Equal([["vague", "venue", "ad"], ["bar"]],
+            Groups(Ad("vague", Ward5, At(30, 31)), Always("venue", Lounge), Ad("ad", Lounge, At(40, 41)), Ad("bar", Bar, At(20, 22))));
+    }
+
+    [Fact]
+    public void AnOpeningEndingBeforeItStartsMergesOnlyWithOneHoldingBothEnds()
+    {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
+        // As Overlap reads it: start before the other's end, and end after the other's start
+        var backwards = At(3, 2);
+        Assert.Equal([["backwards"], ["early"], ["late"]], Groups(Ad("backwards", Lounge, backwards), Ad("early", Lounge, At(0, 2.5)), Ad("late", Lounge, At(2.5, 5))));
+        Assert.Equal([["backwards", "around"]], Groups(Ad("backwards", Lounge, backwards), Ad("around", Lounge, At(1, 4))));
+    }
+
+    // The rules Merge follows, as it once applied them, comparing every pair at an address and each
+    // ward-only listing with every listing in its ward
+    private static IReadOnlyList<IReadOnlyList<int>> PairwiseGroups(List<MergeCandidate<int>> candidates)
+    {
+        var parent = Enumerable.Range(0, candidates.Count).ToArray();
+        int Root(int i) => parent[i] == i ? i : parent[i] = Root(parent[i]);
+        void Join(int i, int j) => parent[Root(i)] = Root(j);
+        bool Overlap(MergeCandidate<int> a, MergeCandidate<int> b) =>
+            a.Schedule.AlwaysOpen || b.Schedule.AlwaysOpen || a.Listed.Any(x => b.Listed.Any(y => Duplicates.Overlap(x, y, Now)));
+
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            for (var j = 0; j < i; j++)
+            {
+                var (a, b) = (candidates[i], candidates[j]);
+                if ((!string.IsNullOrWhiteSpace(a.AdText) && a.AdText == b.AdText) || (a.Address is { } key && key == b.Address && Overlap(a, b)))
+                    Join(i, j);
+            }
+        }
+
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (candidates[i].Address is not { WardOnly: true } ward)
+                continue;
+            var overlapping = Enumerable.Range(0, candidates.Count)
+                .Where(j => candidates[j].Address is { WardOnly: false } key && key.InWard == ward && Overlap(candidates[i], candidates[j]))
+                .GroupBy(j => candidates[j].Address)
+                .ToList();
+            if (overlapping.Count == 1)
+            {
+                foreach (var j in overlapping[0])
+                    Join(i, j);
+            }
+        }
+
+        return [.. Enumerable.Range(0, candidates.Count).GroupBy(Root).Select(g => g.ToList())];
+    }
+
+    [Fact]
+    public void MergeGroupsAsComparingEveryPairWould()
+    {
+        // revert-check: not revert-sensitive (pins the pairwise behaviour the sorted sweep must keep)
+        // Times on a half-hour grid near now, so openings meet, overlap, hold now and end before they start
+        var random = new Random(17);
+        DateTimeOffset? Time() => random.Next(5) == 0 ? null : Now.AddHours(random.Next(-4, 9) / 2.0);
+        AddressKey?[] addresses = [Lounge, Bar, Ward5, Lounge with { Plot = null, Apartment = 3 }, Lounge with { Ward = 6 }, Ward5 with { Ward = 6 }, null];
+        string?[] texts = [null, null, null, "", "Velvet", "Lounge"];
+        for (var run = 0; run < 3000; run++)
+        {
+            var candidates = Enumerable.Range(0, random.Next(1, 9)).Select(i =>
+            {
+                Occurrence[] listed = [.. Enumerable.Range(0, random.Next(0, 3)).Select(_ => new Occurrence(Time(), Time()))];
+                var schedule = random.Next(10) == 0 ? ListingSchedule.Always : new ListingSchedule(false, false, listed);
+                return new MergeCandidate<int>(i, addresses[random.Next(addresses.Length)], schedule, listed, texts[random.Next(texts.Length)]);
+            }).ToList();
+
+            Assert.Equal(PairwiseGroups(candidates), Duplicates.Merge(candidates, Now).Select(m => m.Members).ToList());
+        }
+    }
+
+    [Fact]
     public void A24HourVenueMergesWithEveryListingAtItsAddress()
     {
         var merged = Assert.Single(Duplicates.Merge([Always("venue", Lounge), Ad("ad", Lounge, At(48, 50))], Now));
