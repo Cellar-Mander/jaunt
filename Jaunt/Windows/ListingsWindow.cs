@@ -177,7 +177,7 @@ internal sealed class ListingsWindow : Window
         this.regions = regions;
         browserList = new BrowserList(
             cache, gazetteer, places, configuration, regions, blacklist, saveCache, configuration.Save, ShownText.Fold,
-            e => Plugin.Log.Warning(e, "Parsing the cached ads for the first list failed; parsing them as it is worked out"),
+            e => Plugin.Log.Warning(e, "Parsing cached listings failed; listing them without what couldn't be parsed"),
             TimeZoneInfo.Local);
         Size = new Vector2(900, 600);
         SizeCondition = ImGuiCond.FirstUseEver;
