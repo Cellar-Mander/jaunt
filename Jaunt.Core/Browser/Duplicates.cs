@@ -400,14 +400,12 @@ public static class Duplicates
             for (var k = 0; k < spans.Count; k++)
             {
                 var span = spans[k];
-                // Stryker disable once Equality : on a tie the place reaching furthest and the next reach as far, so either found is the same
-                var further = span.To > furthest;
-                if (span.Owner == place)
-                    furthest = Math.Max(furthest, span.To);
-                else if (further)
-                    (next, furthest, place) = (furthest, span.To, span.Owner);
-                else
-                    next = Math.Max(next, span.To);
+                // Of another place and the one reaching furthest so far, the one reaching less far is the next
+                if (span.Owner != place)
+                    next = Math.Max(next, Math.Min(furthest, span.To));
+                furthest = Math.Max(furthest, span.To);
+                if (furthest == span.To)
+                    place = span.Owner;
                 (reach[k], reacher[k], nextReach[k]) = (furthest, place, next);
             }
         }
@@ -457,10 +455,9 @@ public static class Duplicates
         var (furthest, owner) = (long.MinValue, 0);
         for (var k = 0; k < spans.Count; k++)
         {
-            // Stryker disable once Equality : on a tie either span reaches as far, and a prefix always gives the same one
-            var further = spans[k].To > furthest;
-            if (further)
-                (furthest, owner) = (spans[k].To, spans[k].Owner);
+            furthest = Math.Max(furthest, spans[k].To);
+            if (furthest == spans[k].To)
+                owner = spans[k].Owner;
             (reach[k], reacher[k]) = (furthest, owner);
         }
 
