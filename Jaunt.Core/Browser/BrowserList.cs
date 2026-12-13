@@ -106,8 +106,8 @@ public sealed class BrowserList
     /// <summary>Reads an ad's addresses and links (<see cref="ListingDetails.Parse(AddressParser, NormalisedText, string?)"/>); tests swap it for one that throws.</summary>
     internal Func<AddressParser, NormalisedText, string?, ListingDetails> ParseDetails { get; init; } = ListingDetails.Parse;
 
-    /// <summary>Reads what the list shows for a calendar event, its location included (<see cref="RpEventCalendar.Show(CachedListing, AddressParser)"/>); tests swap it for one that throws.</summary>
-    internal Func<CachedListing, AddressParser, RpEventCalendar.Shown> ShowEvent { get; init; } = RpEventCalendar.Show;
+    /// <summary>Reads what the list shows for a calendar event, its location included (<see cref="RpEventCalendar.Show(CachedListing, AddressParser, Forwarders?)"/>); tests swap it for one that throws.</summary>
+    internal Func<CachedListing, AddressParser, Forwarders?, RpEventCalendar.Shown> ShowEvent { get; init; } = RpEventCalendar.Show;
 
     /// <summary>Reads what the list shows for a venue, its address included (<see cref="FfxivVenues.Show(CachedListing, Gazetteer)"/>); tests swap it for one that throws.</summary>
     internal Func<CachedListing, Gazetteer, FfxivVenues.Shown> ShowVenue { get; init; } = FfxivVenues.Show;
@@ -204,18 +204,18 @@ public sealed class BrowserList
     }
 
     /// <summary>
-    /// A calendar event's fields that <see cref="RpEventCalendar.Show"/> reads. Recording a fetch assigns
-    /// new objects, so a reference check finds every change.
+    /// A calendar event's fields that <see cref="RpEventCalendar.Show"/> reads, and the forwarders'
+    /// change count. Recording a fetch assigns new objects, so a reference check finds every change.
     /// </summary>
     private readonly record struct CalendarFields(
-        string Title, string? Location, string? ListedOn, string? Rating, IReadOnlyList<string> LinkTexts, ListingAbout? About)
+        string Title, string? Location, string? ListedOn, string? Rating, IReadOnlyList<string> LinkTexts, ListingAbout? About, int Forwards)
     {
-        public static CalendarFields Of(CachedListing listing) =>
-            new(listing.Title, listing.Location, listing.ListedOn, listing.Rating, listing.LinkTexts, listing.About);
+        public static CalendarFields Of(CachedListing listing, Forwarders forwards) =>
+            new(listing.Title, listing.Location, listing.ListedOn, listing.Rating, listing.LinkTexts, listing.About, forwards.Changes);
 
         public bool Same(CalendarFields other) =>
             ReferenceEquals(Title, other.Title) && ReferenceEquals(Location, other.Location) && ReferenceEquals(ListedOn, other.ListedOn)
-            && ReferenceEquals(Rating, other.Rating) && ReferenceEquals(LinkTexts, other.LinkTexts);
+            && ReferenceEquals(Rating, other.Rating) && ReferenceEquals(LinkTexts, other.LinkTexts) && Forwards == other.Forwards;
     }
 
     /// <param name="cache">The listings to list; marks matched to places are saved through <paramref name="saveCache"/>.</param>
@@ -843,7 +843,7 @@ public sealed class BrowserList
 
             case ListingSource.RpEventCalendar:
                 {
-                    var fields = CalendarFields.Of(listing);
+                    var fields = CalendarFields.Of(listing, cache.Forwards);
                     // Stryker disable once Boolean : a memo miss only shows the event again
                     if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields))
                     {
@@ -851,7 +851,7 @@ public sealed class BrowserList
                         // One event the parser fails on is listed as sent, its location as text, as one in the open world
                         try
                         {
-                            shown = ShowEvent(listing, parser);
+                            shown = ShowEvent(listing, parser, cache.Forwards);
                         }
                         catch (Exception e)
                         {

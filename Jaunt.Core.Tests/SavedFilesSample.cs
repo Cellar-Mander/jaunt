@@ -82,6 +82,7 @@ internal static class SavedFilesSample
         DateFormat = DateFormat.Iso,
         CalendarFormat = CalendarFormat.Outlook,
         AutoMarkVisited = false,
+        ResolveForwarders = true,
         SelectedSource = ListingSource.Partake,
         SelectedId = "p-1",
         Filters = new BrowserFilters
@@ -111,8 +112,10 @@ internal static class SavedFilesSample
             "p-1", "Sample Night", Now.AddHours(1), Now.AddHours(4), "Siren", "Aether", "Mist W3 P12", ["https://example.com/night"], "MATURE", ["live-music"],
             new("A made-up night.", true, ["SampleInvite"]), ["sample.webp"], ["https://example.com/poster.png"])], Now.AddHours(-3));
         RpEventCalendar.Record(cache, [new(
-            "r-1", "Sample Market", "Siren", "Ul'dah", "Teen", ["https://example.com/market"], [new(Now.AddDays(1), Now.AddDays(1).AddHours(2))], true,
+            "r-1", "Sample Market", "Siren", "Ul'dah", "Teen", ["https://xiv.fyi/Smpl"], [new(Now.AddDays(1), Now.AddDays(1).AddHours(2))], true,
             new DateOnly(2026, 11, 1), new("A made-up market.", true, ["SampleInvite"]))], Now.AddHours(-4));
+        cache.Forwards.TakeDue(cache.Listings, Now.AddHours(-4));
+        cache.Forwards.Record([("Smpl", new Uri("https://example.com/market"))]);
         cache.SeenAd(ListingSource.Shout, Shouter, ShoutText, "Siren", Now.AddMinutes(-20), poster: Poster).Visited = true;
         cache.Find(ListingSource.FfxivVenues, "v-1")!.Favourite = true;
         cache.Find(ListingSource.Partake, "p-1")!.Visited = true;

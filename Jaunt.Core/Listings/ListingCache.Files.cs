@@ -27,6 +27,9 @@ public sealed partial class ListingCache
 
     public const string FetchTimesFile = "fetch-state.json";
 
+    /// <summary>Where the RP calendar's forwarder links lead (<see cref="Forwarders"/>).</summary>
+    public const string ForwardsFile = "cache/forwarders.json";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -50,6 +53,13 @@ public sealed partial class ListingCache
         {
             var times = lastFetched.ToDictionary(pair => FetchTimeKey(pair.Key.Source, pair.Key.DataCentre), pair => pair.Value);
             files.Add(new ListingFile(FetchTimesFile, null, () => Serialise(new SavedFetchTimes { LastFetched = times })));
+        }
+
+        if (forwardsChanged)
+        {
+            var forwards = Forwards.All.ToDictionary(
+                pair => pair.Key, pair => (SavedForward?)new SavedForward { Target = pair.Value.Target?.OriginalString, Tried = pair.Value.Tried });
+            files.Add(new ListingFile(ForwardsFile, null, () => Serialise(new SavedForwards { Forwards = forwards })));
         }
 
         if (marksChanged)
@@ -78,6 +88,7 @@ public sealed partial class ListingCache
         changedSources.Clear();
         fetchTimesChanged = false;
         marksChanged = false;
+        forwardsChanged = false;
         return files;
     }
 
@@ -87,6 +98,7 @@ public sealed partial class ListingCache
         changedSources.UnionWith(Enum.GetValues<ListingSource>());
         fetchTimesChanged = true;
         marksChanged = true;
+        forwardsChanged = true;
     }
 
     private ListingFile SourceSnapshot(ListingSource source) => source switch
@@ -124,12 +136,14 @@ public sealed partial class ListingCache
         foreach (var source in Enum.GetValues<ListingSource>())
             TryRead(read, SourceFile(source), unreadable, json => cache.LoadSource(source, json));
         TryRead(read, FetchTimesFile, unreadable, cache.LoadFetchTimes);
+        TryRead(read, ForwardsFile, unreadable, cache.LoadForwards);
         if (!TryRead(read, MarksFile, unreadable, cache.LoadMarks))
             TryRead(read, MarksBackupFile, unreadable, cache.LoadMarks);
 
         cache.changedSources.Clear();
         cache.fetchTimesChanged = false;
         cache.marksChanged = false;
+        cache.forwardsChanged = false;
         return cache;
     }
 
@@ -254,6 +268,18 @@ public sealed partial class ListingCache
         }
     }
 
+    // A target that isn't an absolute address is dropped, so its code counts as tried and led nowhere
+    private void LoadForwards(string json)
+    {
+        foreach (var (code, saved) in Deserialise<SavedForwards>(json)?.Forwards ?? [])
+        {
+            if (saved is null)
+                continue;
+            Uri.TryCreate(saved.Target, UriKind.Absolute, out var target);
+            Forwards.Load(code, target, saved.Tried);
+        }
+    }
+
     /// <summary>A fetch time's key in the file: the source's name, then <c>/</c> and the data centre for a source fetched by data centre.</summary>
     private static string FetchTimeKey(ListingSource source, string dataCentre) =>
         dataCentre.Length == 0 ? source.ToString() : $"{source}/{dataCentre}";
@@ -340,6 +366,18 @@ public sealed partial class ListingCache
     private sealed class SavedFetchTimes : SavedFile
     {
         public Dictionary<string, DateTimeOffset>? LastFetched { get; set; }
+    }
+
+    private sealed class SavedForwards : SavedFile
+    {
+        public Dictionary<string, SavedForward?>? Forwards { get; set; }
+    }
+
+    private sealed class SavedForward
+    {
+        public string? Target { get; set; }
+
+        public DateTimeOffset Tried { get; set; }
     }
 
     private sealed class SavedMarks : SavedFile

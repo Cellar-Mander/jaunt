@@ -137,7 +137,8 @@ public static class RpEventCalendar
 
     /// <summary>What the list shows for a cached calendar event, derived from its raw fields.</summary>
     /// <param name="parser">Reads the housing address from the location.</param>
-    public static Shown Show(CachedListing listing, AddressParser parser)
+    /// <param name="forwards">Where forwarder links lead; a link looked up shows as where it leads. Null shows them as sent.</param>
+    public static Shown Show(CachedListing listing, AddressParser parser, Forwarders? forwards = null)
     {
         var (name, taggedRating) = WithoutRatingTag(listing.Title);
         var location = listing.Location?.Trim() ?? "";
@@ -148,8 +149,11 @@ public static class RpEventCalendar
             address,
             address is null && location.Length > 0 ? location : null,
             string.IsNullOrWhiteSpace(listing.Rating) ? taggedRating : listing.Rating.Trim(),
-            FfxivVenues.Links([.. listing.LinkTexts, .. listing.About?.Invites ?? []]));
+            Forwarded(FfxivVenues.Links([.. listing.LinkTexts, .. listing.About?.Invites ?? []]), forwards));
     }
+
+    private static IReadOnlyList<Uri> Forwarded(IReadOnlyList<Uri> links, Forwarders? forwards) =>
+        forwards is null ? links : [.. links.Select(forwards.Resolve).Distinct()];
 
     /// <summary>
     /// What the list shows for an event <see cref="Show"/> fails on: its fields as sent, read by no parser,

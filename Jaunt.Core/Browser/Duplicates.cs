@@ -174,7 +174,7 @@ public static class Duplicates
 
     /// <summary>
     /// A merged entry's links: each member's in turn, the same URI once. The FFXIV RP Event Calendar's
-    /// forwarder links (<see cref="RpEventCalendar.IsForwarder"/>) are left out when another member gives
+    /// forwarder links not looked up (<see cref="RpEventCalendar.IsForwarder"/>, <see cref="Forwarders"/>) are left out when another member gives
     /// a page, as they forward to the venue's page, which would then show again under Location.
     /// </summary>
     /// <param name="byMember">Each member's links, in the order the entry's title ranks them.</param>

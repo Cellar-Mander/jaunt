@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
+using Jaunt.Core;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
 
@@ -39,6 +40,8 @@ internal sealed class FetchedListings : IDisposable
     private readonly IPluginLog log;
     private readonly Action save;
     private readonly HttpClient http;
+    // For follow-up lookups (Recording.Then), which must not follow redirects; null for a source with none
+    private readonly HttpClient? lookups;
     private readonly TimeProvider time;
     private readonly CancellationTokenSource stopping = new();
     private Task fetching = Task.CompletedTask;
@@ -46,8 +49,18 @@ internal sealed class FetchedListings : IDisposable
     private bool busy;
     private bool again;
 
-    /// <summary>A parsed response: how many listings it holds, and how to record them in the cache at a time.</summary>
-    internal sealed record Recording(int Count, Action<ListingCache, DateTimeOffset> Record);
+    /// <summary>
+    /// A parsed response: how many listings it holds, how to record them in the cache at a time, and
+    /// what to look up once they are recorded, if anything.
+    /// </summary>
+    internal sealed record Recording(int Count, Action<ListingCache, DateTimeOffset> Record, FollowUp? Then = null);
+
+    /// <summary>
+    /// Takes what to look up after recording, on the game thread, or null for nothing; the lookup runs
+    /// off it with <see cref="lookups"/>, and gives how to record what it found, on the game thread, and what to log.
+    /// </summary>
+    internal delegate Func<HttpClient, CancellationToken, Task<(Action<ListingCache> Record, string Log)>>? FollowUp(
+        ListingCache cache, DateTimeOffset now);
 
     /// <summary>
     /// Requests and parses a source's listings at a time; throws <see cref="JsonException"/>
@@ -65,7 +78,7 @@ internal sealed class FetchedListings : IDisposable
     private FetchedListings(
         ListingSource source, string sourceName, string itemName, Download download, Func<TravelRegion?> region,
         ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
-        HttpMessageHandler handler, TimeProvider time)
+        HttpMessageHandler handler, TimeProvider time, HttpMessageHandler? lookupHandler = null)
     {
         this.source = source;
         this.sourceName = sourceName;
@@ -80,6 +93,11 @@ internal sealed class FetchedListings : IDisposable
         this.time = time;
         http = new HttpClient(handler) { Timeout = Timeout };
         http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        if (lookupHandler is not null)
+        {
+            lookups = new HttpClient(lookupHandler) { Timeout = Timeout };
+            lookups.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+        }
     }
 
     /// <summary>The User-Agent Jaunt's requests send: its version and repository, nothing about the player.</summary>
@@ -148,19 +166,37 @@ internal sealed class FetchedListings : IDisposable
             },
             region, cache, configuration, framework, log, save, handler ?? NewHandler(), time ?? TimeProvider.System);
 
-    /// <summary>The next few weeks' events from the FFXIV RP Event Calendar.</summary>
+    /// <summary>
+    /// The next few weeks' events from the FFXIV RP Event Calendar; then, with
+    /// <see cref="ConfigurationBase.ResolveForwarders"/> on, where the <c>xiv.fyi</c> links due a lookup lead (<see cref="Forwarders"/>).
+    /// </summary>
+    /// <param name="lookupHandler">A stand-in for the network the lookups use, in the self-tests.</param>
     public static FetchedListings RpEventCalendar(
         Func<TravelRegion?> region, Gazetteer gazetteer, ListingCache cache, Configuration configuration, IFramework framework, IPluginLog log, Action save,
-        HttpMessageHandler? handler = null, TimeProvider? time = null) =>
+        HttpMessageHandler? handler = null, TimeProvider? time = null, HttpMessageHandler? lookupHandler = null) =>
         new(
             ListingSource.RpEventCalendar, "the FFXIV RP Event Calendar", "events",
             async (http, _, _, token) =>
             {
                 var json = await http.GetStringAsync(Core.Listings.RpEventCalendar.Url, token).ConfigureAwait(false);
                 var events = Core.Listings.RpEventCalendar.Parse(json);
-                return new Recording(events.Count, (c, now) => Core.Listings.RpEventCalendar.Record(c, events, now, gazetteer));
+                return new Recording(
+                    events.Count, (c, now) => Core.Listings.RpEventCalendar.Record(c, events, now, gazetteer), (c, now) => LookUpForwards(configuration, c, now));
             },
-            region, cache, configuration, framework, log, save, handler ?? NewHandler(), time ?? TimeProvider.System);
+            region, cache, configuration, framework, log, save, handler ?? NewHandler(), time ?? TimeProvider.System,
+            lookupHandler ?? Forwarders.Handler());
+
+    private static Func<HttpClient, CancellationToken, Task<(Action<ListingCache> Record, string Log)>>? LookUpForwards(
+        Configuration configuration, ListingCache cache, DateTimeOffset now)
+    {
+        if (!configuration.ResolveForwarders || cache.Forwards.TakeDue(cache.Listings, now) is not { Count: > 0 } due)
+            return null;
+        return async (lookups, token) =>
+        {
+            var found = await Forwarders.LookUpAsync(lookups, due, Forwarders.Timeout, token).ConfigureAwait(false);
+            return (c => c.Forwards.Record(found), $"Looked up {due.Count} xiv.fyi links; {found.Count(f => f.Target is not null)} lead to a site");
+        };
+    }
 
     private static HttpClientHandler NewHandler() => new() { AutomaticDecompression = DecompressionMethods.All };
 
@@ -245,14 +281,30 @@ internal sealed class FetchedListings : IDisposable
         try
         {
             var recording = await download(http, time.GetUtcNow(), dataCentres, token).ConfigureAwait(false);
+            Func<HttpClient, CancellationToken, Task<(Action<ListingCache> Record, string Log)>>? lookUp = null;
             await framework.RunOnFrameworkThread(() =>
             {
                 if (token.IsCancellationRequested)
                     return;
-                recording.Record(cache, time.GetUtcNow());
+                var now = time.GetUtcNow();
+                recording.Record(cache, now);
+                lookUp = lookups is null ? null : recording.Then?.Invoke(cache, now);
                 save();
             }).ConfigureAwait(false);
             log.Information($"Fetched {recording.Count} {itemName} from {sourceName}");
+
+            if (lookUp is not null)
+            {
+                var (record, message) = await lookUp(lookups!, token).ConfigureAwait(false);
+                await framework.RunOnFrameworkThread(() =>
+                {
+                    if (token.IsCancellationRequested)
+                        return;
+                    record(cache);
+                    save();
+                }).ConfigureAwait(false);
+                log.Information(message);
+            }
         }
         catch (Exception) when (token.IsCancellationRequested)
         {
@@ -275,6 +327,7 @@ internal sealed class FetchedListings : IDisposable
         fetching.Wait(TimeSpan.FromSeconds(2));
 #pragma warning restore VSTHRD002
         http.Dispose();
+        lookups?.Dispose();
         stopping.Dispose();
     }
 }
