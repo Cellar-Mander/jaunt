@@ -40,6 +40,12 @@ public sealed partial class ListingCache
     /// </summary>
     public AddressParser? Parser { get; set; }
 
+    /// <summary>Told why an ad couldn't be titled, once per text, as it is then titled by its first line.</summary>
+    public Action<Exception>? TitleFailed { get; set; }
+
+    /// <summary>Titles an ad (<see cref="ListingDetails.Title(NormalisedText, AddressParser?, string?, DateOnly)"/>); tests swap it for one that throws.</summary>
+    internal Func<NormalisedText, AddressParser?, string?, DateOnly, string> TitleAd { get; init; } = ListingDetails.Title;
+
     public int Count => listings.Values.Sum(bySource => bySource.Count);
 
     public IEnumerable<CachedListing> Listings => listings.Values.SelectMany(bySource => bySource.Values);

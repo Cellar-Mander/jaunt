@@ -136,8 +136,8 @@ public static class RpEventCalendar
     }
 
     /// <summary>What the list shows for a cached calendar event, derived from its raw fields.</summary>
-    /// <param name="parser">Reads the housing address from the location.</param>
-    public static Shown Show(CachedListing listing, AddressParser parser)
+    /// <param name="parser">Reads the housing address from the location, or null to leave it unread, shown as text.</param>
+    public static Shown Show(CachedListing listing, AddressParser? parser)
     {
         var (name, taggedRating) = WithoutRatingTag(listing.Title);
         var location = listing.Location?.Trim() ?? "";
@@ -203,12 +203,12 @@ public static class RpEventCalendar
     /// The first housing address in the location. A location that names no world is on the event's
     /// server, which the calendar gives as data, so that world counts as written.
     /// </summary>
-    internal static HousingAddress? Address(string location, string? server, AddressParser parser)
+    internal static HousingAddress? Address(string location, string? server, AddressParser? parser)
     {
         if (location.Length == 0)
             return null;
 
-        var address = parser.Parse(location, server) is [var first, ..] ? first : null;
+        var address = parser?.Parse(location, server) is [var first, ..] ? first : null;
         return address is { WorldFrom: WorldSource.Listing, World: not null } ? address with { WorldFrom = WorldSource.Text } : address;
     }
 
