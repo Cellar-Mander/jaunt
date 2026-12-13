@@ -66,7 +66,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
     private const string RpCalendarJson = """
         [{"uId":"st-a@google.com","eventName":"[M] Self-test Tavern","server":"Balmung","location":"Mists Ward 6, Plot 29","eventURL":"https://example.com/tavern","contacts":"Selftest#0001","description":"Contacts: Selftest#0001","startTimeUTC":"2026-11-15T01:00:00Z","endTimeUTC":"2026-11-15T04:00:00Z","isRecurring":true,"lastValidated":"2026-08-30T00:00:00"},
          {"uId":"st-a@google.com","eventName":"[M] Self-test Tavern","server":"Balmung","location":"Mists Ward 6, Plot 29","eventURL":"https://example.com/tavern","contacts":"Selftest#0001","description":"Contacts: Selftest#0001","startTimeUTC":"2026-11-22T01:00:00Z","endTimeUTC":"2026-11-22T04:00:00Z","isRecurring":true,"lastValidated":"2026-08-30T00:00:00"},
-         {"uId":"st-b@google.com","eventName":"Self-test Market","server":"Mateus","location":"North Shroud, Hyrstmill","eventURL":"https://example.com/market","contacts":"Selftest#0002","description":"Contacts: Selftest#0002","startTimeUTC":"2026-11-16T01:00:00Z","endTimeUTC":"2026-11-16T03:00:00Z","isRecurring":false,"lastValidated":null}]
+         {"uId":"st-b@google.com","eventName":"Self-test Market","server":"Mateus","location":"North Shroud, Hyrstmill","eventURL":"https://xiv.fyi/stMk","contacts":"Selftest#0002","description":"Contacts: Selftest#0002","startTimeUTC":"2026-11-16T01:00:00Z","endTimeUTC":"2026-11-16T03:00:00Z","isRecurring":false,"lastValidated":null}]
         """;
 
 
@@ -125,6 +125,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         new Step("xivpf: first fetch records None ads beside the game's", XivpfFirstFetch),
         new Step("Partake: first fetch records upcoming events, then waits 8 h", PartakeFirstFetch),
         new Step("RP Event Calendar: first fetch records events, then waits 8 h", RpCalendarFirstFetch),
+        new Step("RP Event Calendar: an xiv.fyi link looked up shows the site it leads to", RpCalendarForwarders),
         new Step("The open listing browser and Settings draw without allocating", DrawsWithoutAllocating),
         new Step("Places outside housing are read from the game's data in English", PlacesFromGameData),
         new Step("Worlds' data centres, and ads' names leaving them and addresses out", AdNamesFromGameData),
@@ -549,6 +550,54 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         time.Now += RefreshPolicy.Minimum(ListingSource.RpEventCalendar)!.Value - TimeSpan.FromMinutes(1);
         listings.FetchIfDue();
         Check(cache.LastFetched(ListingSource.RpEventCalendar) == start, "fetched again inside the 8 h minimum, with a 10 min setting");
+    }
+
+    private IEnumerable<object?> RpCalendarForwarders()
+    {
+        var parser = new AddressParser(gazetteer);
+        var cache = new ListingCache();
+        using var listings = FetchedListings.RpEventCalendar(
+            () => gazetteer.TravelRegion("Balmung"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => { },
+            new FakeSource(RpCalendarJson), new ManualTime());
+        listings.FetchIfDue();
+        foreach (var wait in WaitFor(listings.Fetching, "the fetch"))
+            yield return wait;
+
+        var market = cache.Find(ListingSource.RpEventCalendar, "st-b@google.com");
+        var codes = market is null ? [] : RpEventCalendar.Show(market, parser, cache.Forwards).ForwarderCodes;
+        Check(codes.SequenceEqual(["stMk"]), $"the market's codes to look up are {string.Join(", ", codes)}, not its one xiv.fyi link");
+
+        using var forwarder = new FakeForwarder();
+        using var lookups = new ForwarderLookups(forwarder, FetchedListings.UserAgent);
+        Check(cache.Forwards.Want("stMk", DateTimeOffset.UtcNow), "the market's code wasn't due a lookup");
+        foreach (var wait in WaitFor(lookups.Start("stMk", DateTimeOffset.UtcNow), "the lookup"))
+            yield return wait;
+
+        Check(lookups.Apply(cache.Forwards, DateTimeOffset.UtcNow + ForwarderLookups.Quiet), "the lookup's result wasn't applied");
+        Check(forwarder.Requests == 1 && forwarder.LastUri == new Uri("https://xiv.fyi/stMk"), $"asked xiv.fyi {forwarder.Requests} times, last for {forwarder.LastUri}");
+        var links = RpEventCalendar.Show(market!, parser, cache.Forwards).Links;
+        Check(links.SequenceEqual([FakeForwarder.Site]), $"the market shows {string.Join(", ", links)}, not the site its link leads to");
+    }
+
+    /// <summary>xiv.fyi as a stand-in: every code redirects to one site.</summary>
+    private sealed class FakeForwarder : HttpMessageHandler
+    {
+        public static readonly Uri Site = new("https://example.com/market");
+
+        private int requests;
+
+        public int Requests => Volatile.Read(ref requests);
+
+        public Uri? LastUri { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastUri = request.RequestUri;
+            Interlocked.Increment(ref requests);
+            var response = new HttpResponseMessage(HttpStatusCode.Found);
+            response.Headers.Location = Site;
+            return Task.FromResult(response);
+        }
     }
 
     private sealed class ManualTime : TimeProvider

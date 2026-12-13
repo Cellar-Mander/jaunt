@@ -27,6 +27,12 @@ public abstract class ConfigurationBase
     /// <summary>Settings → Data: the shortest time between fetches of any source (<see cref="RefreshPolicy"/>).</summary>
     public int RefreshCooldownMinutes { get; set; } = RefreshPolicy.DefaultCooldownMinutes;
 
+    /// <summary>
+    /// Settings → Data: look up where the <c>xiv.fyi</c> links of RP calendar events in view lead
+    /// (<see cref="Forwarders"/>). Off until the player turns it on, as it contacts a host the sources don't.
+    /// </summary>
+    public bool ResolveForwarders { get; set; }
+
     /// <summary>Settings → Display.</summary>
     public TimeFormat TimeFormat { get; set; } = TimeFormat.System;
 

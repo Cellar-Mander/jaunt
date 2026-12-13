@@ -49,6 +49,12 @@ public sealed class ConfigWindow : Window, IDisposable
         "Calendar app opens a .ics file with your system's calendar app. If none opens it, Jaunt opens Google Calendar instead.\n" +
         "The event is the listing's next opening with a stated start; with no closing time it is a moment at the start.");
 
+    private static readonly Utf8Text ForwardersHelp = new(
+        "Most FFXIV RP Event Calendar events link to an xiv.fyi short link. With this on, as events come into view in the list, " +
+        "Jaunt asks xiv.fyi, the calendar's link forwarder, where their links lead (one a second at most), without visiting the sites, " +
+        "so events show, copy and match the organiser's own website.\n" +
+        "While it is off, Jaunt never contacts xiv.fyi; links looked up before keep showing their site.");
+
     private static readonly Utf8Text AutoVisitedHelp = new(
         "Marks a venue or event visited when you are on its plot, inside its house or in its apartment while it is open.\n" +
         "Addresses naming only the ward, and places outside housing, don't count.");
@@ -157,6 +163,15 @@ public sealed class ConfigWindow : Window, IDisposable
             ImGui.SameLine();
             ImGui.TextDisabled(clearResult);
         }
+
+        var resolveForwarders = configuration.ResolveForwarders;
+        if (ImGui.Checkbox("Look up where RP calendar links lead", ref resolveForwarders))
+        {
+            configuration.ResolveForwarders = resolveForwarders;
+            configuration.Save();
+        }
+
+        HelpMarker(ForwardersHelp);
 
         ImGui.Spacing();
         DrawSources();

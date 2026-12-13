@@ -25,6 +25,20 @@ public sealed partial class ListingCache
     private readonly Dictionary<AddressKey, PlaceMark> places = [];
     private bool marksChanged;
     private bool fetchTimesChanged;
+    private bool forwardsChanged;
+
+    public ListingCache()
+    {
+        Forwards = new Forwarders(shown =>
+        {
+            forwardsChanged = true;
+            if (shown)
+                Changes++;
+        });
+    }
+
+    /// <summary>Where the RP calendar's forwarder links lead, as looked up; saved with the cache.</summary>
+    public Forwarders Forwards { get; }
 
     /// <summary>
     /// Counts changes to the listings and marks (not fetch times), only ever up, so a reader can tell
@@ -257,6 +271,8 @@ public sealed partial class ListingCache
             removed += doomed.Count;
         }
 
+        // Also drops codes left by links a fetch changed while lookups were off; this runs only at load and on Clear
+        Forwards.Prune(Listings);
         return removed;
     }
 

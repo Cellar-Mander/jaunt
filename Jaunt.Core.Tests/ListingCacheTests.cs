@@ -496,7 +496,7 @@ public class ListingCacheTests
         string[] expected =
         [
             "cache/FfxivVenues.json", "cache/InGamePartyFinder.json", "cache/Partake.json", "cache/RpEventCalendar.json", "cache/Shout.json",
-            "cache/Xivpf.json", ListingCache.FetchTimesFile, ListingCache.MarksFile,
+            "cache/Xivpf.json", "cache/forwarders.json", ListingCache.FetchTimesFile, ListingCache.MarksFile,
         ];
         Assert.Equal(expected, files.Keys.Order(StringComparer.Ordinal));
         Assert.All(files.Values, json => Assert.Equal(1, JsonDocument.Parse(json).RootElement.GetProperty("version").GetInt32()));

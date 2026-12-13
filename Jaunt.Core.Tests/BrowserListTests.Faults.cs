@@ -93,8 +93,8 @@ public partial class BrowserListTests
         Assert.Equal(2, timesParsed["Broken"]);
         Assert.Equal(1, parseFailures);
     }
-    private static RpEventCalendar.Shown EventFailingOnBroken(CachedListing listing, AddressParser parser) =>
-        listing.Id == "broken" ? throw new InvalidOperationException("planted") : RpEventCalendar.Show(listing, parser);
+    private static RpEventCalendar.Shown EventFailingOnBroken(CachedListing listing, AddressParser parser, Forwarders? forwards) =>
+        listing.Id == "broken" ? throw new InvalidOperationException("planted") : RpEventCalendar.Show(listing, parser, forwards);
 
     private static FfxivVenues.Shown VenueFailingOnBroken(CachedListing listing, Gazetteer gazetteer) =>
         listing.Id == "broken" ? throw new InvalidOperationException("planted") : FfxivVenues.Show(listing, gazetteer);

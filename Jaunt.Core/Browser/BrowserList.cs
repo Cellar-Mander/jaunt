@@ -106,8 +106,8 @@ public sealed class BrowserList
     /// <summary>Reads an ad's addresses and links (<see cref="ListingDetails.Parse(AddressParser, NormalisedText, string?)"/>); tests swap it for one that throws.</summary>
     internal Func<AddressParser, NormalisedText, string?, ListingDetails> ParseDetails { get; init; } = ListingDetails.Parse;
 
-    /// <summary>Reads what the list shows for a calendar event, its location included (<see cref="RpEventCalendar.Show(CachedListing, AddressParser)"/>); tests swap it for one that throws.</summary>
-    internal Func<CachedListing, AddressParser, RpEventCalendar.Shown> ShowEvent { get; init; } = RpEventCalendar.Show;
+    /// <summary>Reads what the list shows for a calendar event, its location included (<see cref="RpEventCalendar.Show(CachedListing, AddressParser, Forwarders?)"/>); tests swap it for one that throws.</summary>
+    internal Func<CachedListing, AddressParser, Forwarders?, RpEventCalendar.Shown> ShowEvent { get; init; } = RpEventCalendar.Show;
 
     /// <summary>Reads what the list shows for a venue, its address included (<see cref="FfxivVenues.Show(CachedListing, Gazetteer)"/>); tests swap it for one that throws.</summary>
     internal Func<CachedListing, Gazetteer, FfxivVenues.Shown> ShowVenue { get; init; } = FfxivVenues.Show;
@@ -205,7 +205,9 @@ public sealed class BrowserList
 
     /// <summary>
     /// A calendar event's fields that <see cref="RpEventCalendar.Show"/> reads. Recording a fetch assigns
-    /// new objects, so a reference check finds every change.
+    /// new objects, so a reference check finds every change. Where its forwarder links lead is checked
+    /// apart, by its own codes (<see cref="Forwarders.LeadSomewhere"/>), so a site found for one event
+    /// doesn't show every other again.
     /// </summary>
     private readonly record struct CalendarFields(
         string Title, string? Location, string? ListedOn, string? Rating, IReadOnlyList<string> LinkTexts, ListingAbout? About)
@@ -845,13 +847,14 @@ public sealed class BrowserList
                 {
                     var fields = CalendarFields.Of(listing);
                     // Stryker disable once Boolean : a memo miss only shows the event again
-                    if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields))
+                    if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields)
+                        || cache.Forwards.LeadSomewhere(calendar.Shown.ForwarderCodes))
                     {
                         RpEventCalendar.Shown shown;
                         // One event the parser fails on is listed as sent, its location as text, as one in the open world
                         try
                         {
-                            shown = ShowEvent(listing, parser);
+                            shown = ShowEvent(listing, parser, cache.Forwards);
                         }
                         catch (Exception e)
                         {

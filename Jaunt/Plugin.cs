@@ -53,6 +53,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly HeldFont titleFont;
     private readonly HeldFont iconFont;
     private readonly ImageStore imageStore;
+    private readonly ForwarderLookups forwarderLookups;
     private readonly PlayerAddress playerAddress;
     private readonly AutoVisits autoVisits = new();
     private DateTimeOffset nextAddressCheck;
@@ -99,9 +100,10 @@ public sealed class Plugin : IDalamudPlugin
         imageStore = new ImageStore(
             Path.Combine(PluginInterface.ConfigDirectory.FullName, "images"), PublicNetwork.Handler(), FetchedListings.UserAgent,
             (message, e) => Log.Warning(e, message));
+        forwarderLookups = new ForwarderLookups(Forwarders.Handler(), FetchedListings.UserAgent);
         ListingsWindow = new ListingsWindow(
             ListingCache, gazetteer, GamePlacesLoader.Load(DataManager), new Lifestream(PluginInterface, Log), new GamePartyFinder(PlayerState, gazetteer), HousingMap.Load(DataManager, GameGui), NotificationManager, Configuration, FetchSources, SaveListingCache, regions, blacklist.Get, () => ConfigWindow.IsOpen = true,
-            titleFont, iconFont, imageStore, TextureProvider, PlaceholderArt.Backdrops(DataManager),
+            titleFont, iconFont, imageStore, forwarderLookups, TextureProvider, PlaceholderArt.Backdrops(DataManager),
             new CalendarOpener(Path.Combine(PluginInterface.ConfigDirectory.FullName, "calendar"), NotificationManager, Log));
         WindowSystem.AddWindow(ListingsWindow);
         playerAddress = new PlayerAddress(PlayerState, ClientState, Log);
@@ -141,6 +143,10 @@ public sealed class Plugin : IDalamudPlugin
         iconFont.Dispose();
         titleFontHandle.Dispose();
         imageStore.Dispose();
+        // Sites found but still held for the list are saved, else their codes would wait a day as tried
+        if (forwarderLookups.Flush(ListingCache.Forwards))
+            SaveListingCache();
+        forwarderLookups.Dispose();
         listingCacheStore.Dispose();
     }
 

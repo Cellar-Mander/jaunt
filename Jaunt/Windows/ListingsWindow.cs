@@ -60,6 +60,7 @@ internal sealed class ListingsWindow : Window
     private readonly HeldFont titleFont;
     private readonly HeldFont iconFont;
     private readonly ImageStore images;
+    private readonly ForwarderLookups forwarderLookups;
     private readonly ITextureProvider textures;
 
     // Each icon's drawn shape (top left and bottom right) in the icon font at a size, or null if it lacks the icon,
@@ -105,6 +106,8 @@ internal sealed class ListingsWindow : Window
     // Each row's icon and splash image slots, worked out on its first draw after the list is, as
     // finding their sources allocates; and each kept image's texture, found once per file
     private readonly Dictionary<BrowserRow, (ImageSlot Icon, ImageSlot Splash, string? Backdrop)> imageSlots = new(ReferenceEqualityComparer.Instance);
+    // Each entry's xiv.fyi codes not yet looked up, from its calendar members, worked out on its first draw after the list is
+    private readonly Dictionary<BrowserRow, IReadOnlyList<string>> forwarderCodes = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<string, KeptTexture> imageTextures = new(StringComparer.Ordinal);
 
     // The game art standing in for missing splash images, and each loading screen's texture once first drawn, by its path
@@ -151,12 +154,13 @@ internal sealed class ListingsWindow : Window
     /// <param name="titleFont">The larger font listing titles are drawn in; owned by the caller.</param>
     /// <param name="iconFont">Dalamud's icon font, for the marks; owned by the caller.</param>
     /// <param name="images">Fetches and keeps icons and splash images; owned by the caller.</param>
+    /// <param name="forwarderLookups">Looks up where calendar events' xiv.fyi links lead as they come into view; owned by the caller.</param>
     /// <param name="textures">Loads the kept images and the district art for drawing.</param>
     /// <param name="backdrops">The loading screens standing in for missing splash images (<see cref="PlaceholderArt.Backdrops"/>).</param>
     /// <param name="calendar">Adds an opening to the user's calendar, from the detail pane's calendar button.</param>
     public ListingsWindow(
         ListingCache cache, Gazetteer gazetteer, GamePlaces places, Lifestream lifestream, GamePartyFinder partyFinder, HousingMap housingMap, INotificationManager notifications, Configuration configuration, Action fetchSources,
-        Action saveCache, RegionFilter regions, Func<IReadOnlySet<string>> blacklist, Action openSettings, HeldFont titleFont, HeldFont iconFont, ImageStore images, ITextureProvider textures,
+        Action saveCache, RegionFilter regions, Func<IReadOnlySet<string>> blacklist, Action openSettings, HeldFont titleFont, HeldFont iconFont, ImageStore images, ForwarderLookups forwarderLookups, ITextureProvider textures,
         Backdrops backdrops, CalendarOpener calendar)
         : base("Jaunt###JauntListings")
     {
@@ -164,6 +168,7 @@ internal sealed class ListingsWindow : Window
         this.titleFont = titleFont;
         this.iconFont = iconFont;
         this.images = images;
+        this.forwarderLookups = forwarderLookups;
         this.textures = textures;
         this.backdrops = backdrops;
         this.fetchSources = fetchSources;
@@ -223,6 +228,13 @@ internal sealed class ListingsWindow : Window
         titleFont.BeginFrame();
         iconFont.BeginFrame();
         var now = DateTimeOffset.UtcNow;
+        // What lookups found is recorded before the list is worked out, so it shows their sites this frame
+        if (forwarderLookups.Apply(cache.Forwards, now))
+        {
+            // Recording a site and saving allocate, as a fetch's recording does
+            AllocationWatch.Filled();
+            saveCache();
+        }
         // A region just picked keeps the last one's list up for the few frames it takes to warm
         if (Warm(now))
         {
@@ -590,6 +602,7 @@ internal sealed class ListingsWindow : Window
         // A rounded square level with the status line; a pictogram of its leading interest until the icon is fetched, or if there is none
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var iconSize = Math.Min(rowHeight, 32 * ImGuiHelpers.GlobalScale);
+        WantForwards(row);
         if (!DrawImage(SlotsOf(row).Icon, start, start + new Vector2(iconSize), 6 * ImGuiHelpers.GlobalScale))
         {
             var icon = PlaceholderArt.Icon(Placeholders.IconInterest(row.Tagging));
@@ -676,6 +689,34 @@ internal sealed class ListingsWindow : Window
         }
 
         return slots;
+    }
+
+    /// <summary>
+    /// Asks for the entry's xiv.fyi codes to be looked up, as it is in view, with the setting on; the store
+    /// paces them (<see cref="Forwarders.Want"/>).
+    /// </summary>
+    private void WantForwards(BrowserRow row)
+    {
+        if (!configuration.ResolveForwarders)
+            return;
+        if (!forwarderCodes.TryGetValue(row, out var codes))
+        {
+            AllocationWatch.Filled();
+            codes = [.. row.Members.SelectMany(m => m.CalendarEvent?.ForwarderCodes ?? []).Distinct()];
+            forwarderCodes[row] = codes;
+        }
+
+        if (codes.Count == 0)
+            return;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var code in codes)
+        {
+            if (!cache.Forwards.Want(code, now))
+                continue;
+            // Starting a lookup allocates its task
+            AllocationWatch.Filled();
+            _ = forwarderLookups.Start(code, now);
+        }
     }
 
     /// <summary>
@@ -1363,6 +1404,7 @@ internal sealed class ListingsWindow : Window
         // Another region's listings are another list, so it starts at its top
         scrollListToTop |= browserList.ListedAnotherRegion;
         imageSlots.Clear();
+        forwarderCodes.Clear();
         if (browserList.LoggedOut)
             return;
 

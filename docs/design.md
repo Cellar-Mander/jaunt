@@ -218,6 +218,10 @@ expanded until collapsed; which are expanded is saved too. Each change saves at 
   source fetched by data centre) was last requested,
   whether or not the request succeeded, and saves it with the listings. It is used only for the
   cooldown, never shown, and survives Clear cached listings, expiry and reloads.
+- **Look up where RP calendar links lead**: off by default. When on, the browser looks up where the
+  `xiv.fyi` links of calendar events in view lead, one a second at most (see "Forwarder links"); while off,
+  `xiv.fyi` is never contacted.
+  Its help says so.
 - **Time format**: System, 12-hour (`8:05 PM`) or 24-hour (`20:05`). System is 12-hour when the
   locale's short time pattern has AM/PM.
 - **Date format**: System, `Sat 14 Nov`, `Sat Nov 14` or `2026-11-14`, with English names. System
@@ -253,6 +257,10 @@ as separate files, each with a `version` (1); sources are named, not numbered:
   last-seen time. Shouts (`cache/Shout.json`) are kept in an ad's shape: their text and the world
   they were heard on. An ad or shout is saved with its poster's key, a hash of their name and home
   world (see "Blacklist").
+- `cache/forwarders.json`: where the RP calendar's `xiv.fyi` codes lead (`forwards`, by code: the
+  `target`, or none, and when it was last `tried`). See "Forwarder links". On load, a code that isn't
+  one, or past the first 1,000, is dropped, and a target that isn't an absolute http(s) address
+  counts as none.
 
 Nothing derived is saved: titles shown, an ad's title, addresses, opening times, 24/7 and
 whether a listing is marked are worked out again from what the source sent. An ad's title is
@@ -452,7 +460,8 @@ again. The list derives them once per change to those fields, not every frame.
   as the places outside housing it names (see "Places outside housing" under "Listing browser"), else
   as text, trimmed; an empty one is neither.
 - **Links**: `eventURL`, stored as sent; shown only if http or https, read like FFXIV Venues' links;
-  then the Discord invites the short description links to.
+  then the Discord invites the short description links to. A forwarder link looked up shows as where
+  it leads (see "Forwarder links"), and two leading to the same address show once.
 - **Description**: `shortDescription`, the organiser's own text, which every event had in November
   2026. It is cleaned with Discord handles removed, so a contact named in it is never stored.
 - **Openings**: each occurrence's `startTimeUTC` and `endTimeUTC`, earliest first, the same one
@@ -468,6 +477,45 @@ again. The list derives them once per change to those fields, not every frame.
 - **Credit**: the calendar's listings are CC BY-SA 4.0, so each of its events' detail footers shows
   "FFXIV RP Event Calendar", opening `https://ffxiv-rp.org/`, and "CC BY-SA 4.0", opening the
   licence. Settings → Data credits it the same way (see "Settings").
+
+#### Forwarder links
+
+Most calendar events' `eventURL` is an `xiv.fyi` short link (242 of 254 cached events, 212 codes, on
+2026-12-14). `xiv.fyi` is the calendar's own forwarder: a code answers GET with a `302` to the
+organiser's page; an unknown code, and the bare host, `302` to `https://ffxiv-rp.org/`; HEAD gives
+404. With **Look up where RP calendar links lead** on (Settings → Data, off by default), `Forwarders`
+looks codes up so events show, copy and match the organiser's own site:
+
+- **Code**: a link on `xiv.fyi` (with or without "www.", http or https) whose path is one segment of
+  1 to 32 letters, digits, `-` or `_`, kept in its case. Any other link is never looked up.
+- **When**: only while an entry linking to the code is in view in the browser's list, never with
+  the setting off. Each calendar event's codes not yet looked up to a site are worked out when it is
+  shown, once per change; a drawn entry asks for its calendar members' codes every frame, which
+  costs no allocation until one starts. A code is due if never tried, or if it led nowhere and was
+  last tried at least a day ago (or after now, the clock having moved back); a code that led
+  somewhere is never looked up again. One lookup starts at most every second, and at most 2 run at
+  once, so a screenful of entries resolves within seconds and scrolling past many doesn't send a
+  burst; the list's own order (open now first, the region listed) decides which go first. Each is
+  recorded as tried before it is sent, so a lookup cut short by unloading counts. Codes no cached
+  event links to are dropped after each calendar fetch, and when listings are cleared or expire, so
+  the file holds at most the cached events' codes; a new code isn't looked up once 1,000 are kept,
+  while known ones are still retried. Recording that codes were tried saves the file but doesn't
+  rework the list. What lookups find is recorded on the game thread together, once none has
+  started for 2 seconds or at most every 5 seconds while they go on, as recording a site reworks
+  the whole list (about 20 ms with a full cache in December 2026); only the events whose own codes
+  now lead somewhere are shown again. Unloading records and saves what is still held; a lookup it cuts
+  short leaves its code as tried.
+- **Lookup**: one GET to `https://xiv.fyi/<code>`, off the game thread, reading only the response
+  headers, never following the redirect, with the User-Agent the sources get, through the
+  public-address-only handler (see "Icons and splash images"), given 5 seconds. Nothing about the
+  player is sent; the organiser's site is never contacted.
+- **Target**: the `Location` of a `301`, `302`, `303`, `307` or `308`, when it is an absolute http or
+  https address of at most 2,048 characters, with no user name or password, not on `xiv.fyi`, and not
+  the calendar's home page (`https://ffxiv-rp.org/` with no path or query, where unknown codes go).
+  Anything else, a failed request, any other fault of one lookup or a timeout leads nowhere, and the event keeps its forwarder link.
+- **Shown**: the event's link is the target in its detail, Open page and Copy link, and in merging
+  (see "Duplicates" under "Listing browser") and place marks' website matching (see "Marks"), in place of the
+  forwarder. Targets found before the setting was turned off keep showing.
 
 ### Partake
 
@@ -752,8 +800,8 @@ right, under a line of search and filters.
     Its addresses and world are those of a member naming a plot or apartment rather than only the
     ward: a Party Finder ad's or shout's, as an ad can name the room, else FFXIV Venues', else the calendar's, else
     Partake's. Its links are every member's, the title's source first, each once; so different pages
-    at one address become links of one entry. The RP calendar's `xiv.fyi` forwarder links are left
-    out when another member gives a page that isn't a Discord invite, as they forward to the venue's
+    at one address become links of one entry. The RP calendar's `xiv.fyi` forwarder links not looked
+    up (see "Forwarder links") are left out when another member gives a page that isn't a Discord invite, as they forward to the venue's
     page. About is a shout's text, as a shout is usually longer than a Party Finder ad and about the
     opening at hand; failing that, the text of the ad or event that stops being
     listed soonest (for an ad or shout, last seen plus 1 hour, plus the cooldown for xivpf), as it is about the

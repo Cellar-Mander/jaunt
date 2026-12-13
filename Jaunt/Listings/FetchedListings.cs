@@ -158,7 +158,11 @@ internal sealed class FetchedListings : IDisposable
             {
                 var json = await http.GetStringAsync(Core.Listings.RpEventCalendar.Url, token).ConfigureAwait(false);
                 var events = Core.Listings.RpEventCalendar.Parse(json);
-                return new Recording(events.Count, (c, now) => Core.Listings.RpEventCalendar.Record(c, events, now, gazetteer));
+                return new Recording(events.Count, (c, now) =>
+                {
+                    Core.Listings.RpEventCalendar.Record(c, events, now, gazetteer);
+                    c.Forwards.Prune(c.Listings);
+                });
             },
             region, cache, configuration, framework, log, save, handler ?? NewHandler(), time ?? TimeProvider.System);
 

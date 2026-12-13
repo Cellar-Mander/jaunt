@@ -61,7 +61,11 @@ public static class RpEventCalendar
     /// <param name="Location">The location, trimmed, when it has no housing address (an open-world spot); otherwise null.</param>
     /// <param name="Rating">Its content rating ("Teen", "Mature", "Adults Only"), or null if it gives none.</param>
     /// <param name="Links">Its page, then the Discord invites its description links to, http or https only.</param>
-    public sealed record Shown(string Title, HousingAddress? Address, string? Location, string? Rating, IReadOnlyList<Uri> Links);
+    public sealed record Shown(string Title, HousingAddress? Address, string? Location, string? Rating, IReadOnlyList<Uri> Links)
+    {
+        /// <summary>The forwarder codes of its links not yet looked up to a site (<see cref="Forwarders.Want"/>).</summary>
+        public IReadOnlyList<string> ForwarderCodes { get; init; } = [];
+    }
 
     /// <summary>Reads the API's response.</summary>
     /// <exception cref="JsonException">The text is not a JSON array.</exception>
@@ -137,18 +141,26 @@ public static class RpEventCalendar
 
     /// <summary>What the list shows for a cached calendar event, derived from its raw fields.</summary>
     /// <param name="parser">Reads the housing address from the location.</param>
-    public static Shown Show(CachedListing listing, AddressParser parser)
+    /// <param name="forwards">Where forwarder links lead; a link looked up shows as where it leads. Null shows them as sent.</param>
+    public static Shown Show(CachedListing listing, AddressParser parser, Forwarders? forwards = null)
     {
         var (name, taggedRating) = WithoutRatingTag(listing.Title);
         var location = listing.Location?.Trim() ?? "";
         var world = string.IsNullOrWhiteSpace(listing.ListedOn) ? null : listing.ListedOn.Trim();
         var address = Address(location, world, parser);
+        var links = FfxivVenues.Links([.. listing.LinkTexts, .. listing.About?.Invites ?? []]);
+        var shown = forwards is null ? links : [.. links.Select(forwards.Resolve).Distinct()];
+        // A link still shown as sent is one not looked up to a site
+        string[] codes = [.. shown.Select(Forwarders.CodeOf).OfType<string>().Distinct()];
         return new Shown(
             FfxivVenues.Title(name),
             address,
             address is null && location.Length > 0 ? location : null,
             string.IsNullOrWhiteSpace(listing.Rating) ? taggedRating : listing.Rating.Trim(),
-            FfxivVenues.Links([.. listing.LinkTexts, .. listing.About?.Invites ?? []]));
+            shown)
+        {
+            ForwarderCodes = codes,
+        };
     }
 
     /// <summary>
