@@ -29,10 +29,11 @@ public sealed partial class ListingCache
 
     public ListingCache()
     {
-        Forwards = new Forwarders(() =>
+        Forwards = new Forwarders(shown =>
         {
             forwardsChanged = true;
-            Changes++;
+            if (shown)
+                Changes++;
         });
     }
 
@@ -270,6 +271,8 @@ public sealed partial class ListingCache
             removed += doomed.Count;
         }
 
+        if (removed > 0)
+            Forwards.Prune(Listings);
         return removed;
     }
 

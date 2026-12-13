@@ -492,8 +492,9 @@ looks codes up so events show, copy and match the organiser's own site:
   nowhere and were last tried at least a day ago (or after now, the clock having moved back); a
   code that led somewhere is never looked up again. At most 50 a fetch, in the order the cache holds
   the events; the rest wait for the next fetch. Each is recorded as tried before it is sent, so a
-  lookup cut short by unloading counts. Codes no cached event links to are dropped then, so the file
-  holds at most the calendar's codes, and never more than 1,000.
+  lookup cut short by unloading counts. Codes no cached event links to are dropped then, and when
+  listings are cleared or expire, so the file holds at most the cached events' codes, and never more
+  than 1,000. Recording that codes were tried saves the file but doesn't rework the list.
 - **Lookup**: one GET to `https://xiv.fyi/<code>`, reading only the response headers, never
   following the redirect, with the User-Agent the sources get, through the public-address-only
   handler (see "Icons and splash images"). Four at a time, each given 5 seconds. Nothing about the
@@ -501,7 +502,7 @@ looks codes up so events show, copy and match the organiser's own site:
 - **Target**: the `Location` of a `301`, `302`, `303`, `307` or `308`, when it is an absolute http or
   https address of at most 2,048 characters, with no user name or password, not on `xiv.fyi`, and not
   the calendar's home page (`https://ffxiv-rp.org/` with no path or query, where unknown codes go).
-  Anything else, a failed request or a timeout leads nowhere, and the event keeps its forwarder link.
+  Anything else, a failed request, any other fault of one lookup or a timeout leads nowhere, and the event keeps its forwarder link.
 - **Shown**: the event's link is the target in its detail, Open page and Copy link, and in merging
   (see "Duplicates" under "Listing browser") and place marks' website matching (see "Marks"), in place of the
   forwarder. Targets found before the setting was turned off keep showing.

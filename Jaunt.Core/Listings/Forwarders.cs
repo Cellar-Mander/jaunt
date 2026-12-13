@@ -43,18 +43,24 @@ public sealed class Forwarders
     private static readonly Uri Base = new("https://xiv.fyi/");
 
     private readonly Dictionary<string, Forward> forwards = new(StringComparer.Ordinal);
-    private readonly Action changed;
+    private readonly Action<bool> changed;
 
     /// <summary>One code's lookup: where it leads, or null while it has led nowhere, and when it was last tried.</summary>
     public sealed record Forward(Uri? Target, DateTimeOffset Tried);
 
-    /// <param name="changed">Told after every change, so the cache saves and redraws.</param>
-    internal Forwarders(Action changed)
+    /// <param name="changed">
+    /// Told after every change, so the cache saves: true when where a link leads changed too, so the list
+    /// shows it, false when only when codes were tried did.
+    /// </param>
+    internal Forwarders(Action<bool> changed)
     {
         this.changed = changed;
     }
 
-    /// <summary>Counts changes, only ever up, so a reader can tell whether what it derived from them is current.</summary>
+    /// <summary>
+    /// Counts changes to where links lead, only ever up, so a reader can tell whether what it derived
+    /// from them is current. Recording that codes were tried doesn't count.
+    /// </summary>
     public int Changes { get; private set; }
 
     /// <summary>The codes kept and their lookups.</summary>
@@ -108,10 +114,7 @@ public sealed class Forwarders
     public IReadOnlyList<string> TakeDue(IEnumerable<CachedListing> listings, DateTimeOffset now)
     {
         var linked = Linked(listings);
-        var linkedSet = new HashSet<string>(linked, StringComparer.Ordinal);
-        var dropped = forwards.Keys.Where(code => !linkedSet.Contains(code)).ToList();
-        foreach (var code in dropped)
-            forwards.Remove(code);
+        var dropped = Drop(linked);
 
         var due = new List<string>();
         foreach (var code in linked)
@@ -125,9 +128,26 @@ public sealed class Forwarders
             due.Add(code);
         }
 
-        if (dropped.Count > 0 || due.Count > 0)
-            Changed();
+        if (dropped.Any || due.Count > 0)
+            Changed(dropped.Shown);
         return due;
+    }
+
+    /// <summary>Drops the codes no cached calendar event links to any more, as after listings are cleared or expire.</summary>
+    internal void Prune(IEnumerable<CachedListing> listings)
+    {
+        if (forwards.Count > 0 && Drop(Linked(listings)) is { Any: true } dropped)
+            Changed(dropped.Shown);
+    }
+
+    // Whether any code was dropped, and whether one that led somewhere was
+    private (bool Any, bool Shown) Drop(List<string> linked)
+    {
+        var kept = new HashSet<string>(linked, StringComparer.Ordinal);
+        var dropped = forwards.Where(pair => !kept.Contains(pair.Key)).ToList();
+        foreach (var (code, _) in dropped)
+            forwards.Remove(code);
+        return (dropped.Count > 0, dropped.Exists(pair => pair.Value.Target is not null));
     }
 
     /// <summary>Records what lookups found; a code with no target stays as tried, and one dropped meanwhile isn't added back.</summary>
@@ -143,7 +163,7 @@ public sealed class Forwarders
         }
 
         if (any)
-            Changed();
+            Changed(true);
     }
 
     /// <summary>
@@ -174,7 +194,8 @@ public sealed class Forwarders
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             return Target(response.StatusCode, response.Headers.Location);
         }
-        catch (Exception e) when (!token.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
+        // Any failure of one lookup, the network's or the handler's, finds nothing; only unloading stops the others
+        catch (Exception) when (!token.IsCancellationRequested)
         {
             return null;
         }
@@ -216,9 +237,10 @@ public sealed class Forwarders
         return codes;
     }
 
-    private void Changed()
+    private void Changed(bool shown)
     {
-        Changes++;
-        changed();
+        if (shown)
+            Changes++;
+        changed(shown);
     }
 }

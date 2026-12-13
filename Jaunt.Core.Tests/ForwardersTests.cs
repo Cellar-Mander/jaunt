@@ -217,6 +217,49 @@ public class ForwardersTests
     }
 
     [Fact]
+    public void CodesTriedAreSavedWithoutRedrawingTheList()
+    {
+        CalendarEvent("a", "https://xiv.fyi/gbL8");
+        cache.TakeChanges();
+        var changes = (cache.Changes, Forwards.Changes);
+
+        Forwards.TakeDue(cache.Listings, Now);
+        Forwards.Record([("gbL8", null)]);
+
+        Assert.Equal(changes, (cache.Changes, Forwards.Changes));
+        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
+    }
+
+    [Fact]
+    public void DroppingACodeThatLedSomewhereRedrawsTheList()
+    {
+        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8");
+        Forwards.TakeDue(cache.Listings, Now);
+        Forwards.Record([("gbL8", Site)]);
+        var changes = Forwards.Changes;
+        listing.LinkTexts = [];
+
+        Forwards.TakeDue(cache.Listings, Now);
+
+        Assert.True(Forwards.Changes > changes);
+    }
+
+    [Fact]
+    public void ClearingCachedListingsDropsTheirCodes()
+    {
+        CalendarEvent("a", "https://xiv.fyi/gbL8");
+        CalendarEvent("b", "https://xiv.fyi/k1yK").Favourite = true;
+        Forwards.TakeDue(cache.Listings, Now);
+        Forwards.Record([("gbL8", Site)]);
+        cache.TakeChanges();
+
+        cache.ClearUnmarked();
+
+        Assert.Equal(["k1yK"], Forwards.All.Keys);
+        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
+    }
+
+    [Fact]
     public void ALookupOfACodeDroppedMeanwhileIsNotRecorded()
     {
         var listing = CalendarEvent("a", "https://xiv.fyi/gbL8");
@@ -344,6 +387,7 @@ public class ForwardersTests
         using var network = new FakeForwarder(code => code switch
         {
             "fail" => throw new HttpRequestException("no network"),
+            "odd" => throw new InvalidOperationException("handler fault"),
             "slow" => null,
             "missing" => new HttpResponseMessage(HttpStatusCode.NotFound),
             "script" => Redirect(new Uri("javascript:alert(1)")),
@@ -351,9 +395,9 @@ public class ForwardersTests
         });
         using var http = new HttpClient(network);
 
-        var found = await Forwarders.LookUpAsync(http, ["fail", "slow", "missing", "script", "ok"], TimeSpan.FromMilliseconds(200), CancellationToken.None);
+        var found = await Forwarders.LookUpAsync(http, ["fail", "odd", "slow", "missing", "script", "ok"], TimeSpan.FromMilliseconds(200), CancellationToken.None);
 
-        Assert.Equal([("fail", null), ("slow", null), ("missing", null), ("script", null), ("ok", Site)], found);
+        Assert.Equal([("fail", null), ("odd", null), ("slow", null), ("missing", null), ("script", null), ("ok", Site)], found);
     }
 
     [Fact]
