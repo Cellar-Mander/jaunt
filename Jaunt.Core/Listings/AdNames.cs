@@ -158,8 +158,8 @@ public static class AdNames
         var end = 0;
         while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])))
             end++;
-        // "The DRUNKEN BARD Bards Choice Night": the run in capitals may follow "The"
-        var lead = end > 1 && IsThe(words[0]) && IsCapitals(words[1]) ? 1 : 0;
+        // "The DRUNKEN BARD Bards Choice Night", "A DEMON'S DEN Live DJs": the run in capitals may follow "The" or "A"
+        var lead = end > 1 && (IsThe(words[0]) || words[0] == "A") && IsCapitals(words[1]) ? 1 : 0;
         if (end - lead > 2 && IsCapitals(words[lead]))
         {
             var caps = lead + 1;

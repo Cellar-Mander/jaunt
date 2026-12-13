@@ -34,7 +34,11 @@ public class AdNamesTests
     [InlineData("18+ DEMON'S DEN | 6PM 9PM EST | 3 Floors themed Bars", "DEMON'S DEN")]
     [InlineData("18+ CLUB SKYFALL OPEN NOW DJ x BINGO", "CLUB SKYFALL")]
     [InlineData("Bar A DEMON'S DEN | Mist", "Bar A DEMON'S DEN")]
+    [InlineData("18+ BAR A DEMON'S DEN Live DJs tonight", "A DEMON'S DEN")]
+    // Only a venue type is passed over, and only before a name in capitals; these titles are poor, but not this rule's to fix
     [InlineData("RECRUIT A FRIEND! Help me out!", "RECRUIT")]
+    [InlineData("BAR A drink and a dance | Mist", "BAR")]
+    [InlineData("BAR A | Mist", "BAR A")]
     // A run in capitals ends where the ad goes on in lower case
     [InlineData("VALKYRIE Primal Ultros LB W19 P58 Cute glams", "VALKYRIE")]
     [InlineData("THE RED MONKEY Bar & Lounge Cozy vibes LEVI/SHIRO/W13/P47", "THE RED MONKEY")]
