@@ -37,8 +37,34 @@ public class AdNamesTests
     [InlineData("18+ BAR A DEMON'S DEN Live DJs tonight", "A DEMON'S DEN")]
     // Only a venue type is passed over, and only before a name in capitals; these titles are poor, but not this rule's to fix
     [InlineData("RECRUIT A FRIEND! Help me out!", "RECRUIT")]
-    [InlineData("BAR A drink and a dance | Mist", "BAR")]
+    [InlineData("BAR A drink and a dance | Mist", null)]
     [InlineData("BAR A | Mist", "BAR A")]
+    // A lone venue type is no name: a later bracket holds it, past tags and other types, or the ad gives none
+    [InlineData("[18+ | AFK | Lala-friendly] Bathhouse Open 24/7 | [The Dead Of Night] | Bathhouse/Lounge/Club | Aether- Fae - Gob - W12, P38", "The Dead Of Night")]
+    [InlineData("[18+ | Lala-friendly] Nightclub | Bathhouse 24/7 | [The Dead Of Night] | Club 8:30pm - 11pm EST", "The Dead Of Night")]
+    [InlineData("18+ Bathhouse | [18+] [Lounge] [The Dead Of Night]", "The Dead Of Night")]
+    [InlineData("BATHHOUSE / RESTAURANT REVERY | 18+ | OPEN NOW", null)]
+    [InlineData("VENUE is OPEN NOW!!! Don't miss the DJs", null)]
+    [InlineData("AFK CLUB. Epic designs. Visitors welcome.", null)]
+    // Nor is a lone tag
+    [InlineData("[ BAR ] Come on in AFK and Relax", null)]
+    // A bracket of venue types and tags labels the ad, as one of tags does
+    [InlineData("[ BAR ] SAKURA CIRCUIT - OPEN NOW", "SAKURA CIRCUIT")]
+    [InlineData("[ SPA ] SAPPHIC FOXHOLE - W18P34 OPEN NOW", "SAPPHIC FOXHOLE")]
+    [InlineData("[Bathhouse] || SNOW DRIFT || Snow Theme Sauna", "SNOW DRIFT")]
+    [InlineData("[Café/AFK] Witch Hat Lo-fi is OPEN! | Whimsy vibes", "Witch Hat Lo-fi")]
+    [InlineData("(Cafe/AFK) Tinctures and Teapots opens its doors once again", "Tinctures and Teapots")]
+    [InlineData("(18+ RP Venue!) Dawnstar sports bar is open!", "Dawnstar sports bar")]
+    // A number before a venue type is part of the name; an age is not
+    [InlineData("[RP] 404 Bar | 9pm ET TONIGHT | Underground Bar Bard Band", "404 Bar")]
+    [InlineData("226 CLUB 11-2AM est GAMES, MUSIC & MORE!", "226 CLUB")]
+    [InlineData("18+ Bathhouse | [The Dead Of Night]", "The Dead Of Night")]
+    // A name that is or starts with a venue type is still a name
+    [InlineData("[Cafe724] Mist 16-55", "Cafe724")]
+    [InlineData("「Cafe724」anima.mist.16-55 開放中", "Cafe724")]
+    [InlineData("プレオープン中 [Bar][La Foresta d'Oor] 2階がBarとなっております", "La Foresta d'Oor")]
+    [InlineData("The Lounge | Open now", "The Lounge")]
+    [InlineData("Bar Tender | Open now", "Bar Tender")]
     // A run in capitals ends where the ad goes on in lower case
     [InlineData("VALKYRIE Primal Ultros LB W19 P58 Cute glams", "VALKYRIE")]
     [InlineData("THE RED MONKEY Bar & Lounge Cozy vibes LEVI/SHIRO/W13/P47", "THE RED MONKEY")]
