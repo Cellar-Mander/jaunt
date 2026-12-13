@@ -57,6 +57,9 @@ public class AdNamesTests
     [InlineData("[Café/AFK] Witch Hat Lo-fi is OPEN! | Whimsy vibes", "Witch Hat Lo-fi")]
     [InlineData("(Cafe/AFK) Tinctures and Teapots opens its doors once again", "Tinctures and Teapots")]
     [InlineData("(18+ RP Venue!) Dawnstar sports bar is open!", "Dawnstar sports bar")]
+    [InlineData("[Bathhouse/Lounge] SNOW DRIFT", "SNOW DRIFT")]
+    [InlineData("【Bar 21+】雑談【Moon】", "Moon")]
+    [InlineData("【Club B2】雑談【Moon】", "Club B2")]
     // A number before a venue type is part of the name; an age is not
     [InlineData("[RP] 404 Bar | 9pm ET TONIGHT | Underground Bar Bard Band", "404 Bar")]
     [InlineData("226 CLUB 11-2AM est GAMES, MUSIC & MORE!", "226 CLUB")]
