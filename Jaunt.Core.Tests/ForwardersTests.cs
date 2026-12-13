@@ -503,16 +503,62 @@ public class ForwardersTests
     {
         using var network = new FakeForwarder(_ => Redirect(Site));
         using var lookups = new ForwarderLookups(network, "Jaunt/test");
-        Assert.False(lookups.Apply(Forwards));
+        Assert.False(lookups.Apply(Forwards, Now));
         Assert.True(Forwards.Want("gbL8", Now));
 
-        await lookups.Start("gbL8");
+        await lookups.Start("gbL8", Now);
 
         Assert.Null(Forwards.All["gbL8"].Target);
-        Assert.True(lookups.Apply(Forwards));
+        Assert.True(lookups.Apply(Forwards, Now));
         Assert.Equal(Site, Forwards.All["gbL8"].Target);
-        Assert.False(lookups.Apply(Forwards));
+        Assert.False(lookups.Apply(Forwards, Now));
         Assert.Equal(["Jaunt/test"], network.UserAgents);
+    }
+
+    [Fact]
+    public async Task WhatLookupsFindIsHeldWhileTheyGoOnAndRecordedTogether()
+    {
+        using var network = new FakeForwarder(c => Redirect(new Uri($"https://{c}.example/")));
+        using var lookups = new ForwarderLookups(network, "Jaunt/test");
+        await lookups.Start("a", Now);
+        Assert.True(lookups.Apply(Forwards, Now));
+
+        Assert.True(Forwards.Want("b", Now.AddSeconds(1)));
+        await lookups.Start("b", Now.AddSeconds(1));
+        Assert.True(Forwards.Want("c", Now.AddSeconds(2)));
+        await lookups.Start("c", Now.AddSeconds(2));
+
+        Assert.False(lookups.Apply(Forwards, Now.AddSeconds(2) + ForwarderLookups.Quiet - TimeSpan.FromMilliseconds(1)));
+        Assert.True(lookups.Apply(Forwards, Now.AddSeconds(2) + ForwarderLookups.Quiet));
+        Assert.Equal(new Uri("https://b.example/"), Forwards.All["b"].Target);
+        Assert.Equal(new Uri("https://c.example/"), Forwards.All["c"].Target);
+    }
+
+    [Fact]
+    public async Task WhatLookupsFindIsRecordedAtLeastEveryFewSecondsWhileTheyGoOn()
+    {
+        using var network = new FakeForwarder(_ => Redirect(Site));
+        using var lookups = new ForwarderLookups(network, "Jaunt/test");
+        await lookups.Start("a", Now);
+        Assert.True(lookups.Apply(Forwards, Now));
+        await lookups.Start("b", Now.AddSeconds(1));
+
+        await lookups.Start("c", Now + ForwarderLookups.MostHeld - TimeSpan.FromMilliseconds(1));
+        Assert.False(lookups.Apply(Forwards, Now + ForwarderLookups.MostHeld - TimeSpan.FromMilliseconds(1)));
+        await lookups.Start("d", Now + ForwarderLookups.MostHeld);
+        Assert.True(lookups.Apply(Forwards, Now + ForwarderLookups.MostHeld));
+    }
+
+    [Fact]
+    public async Task WhatLookupsFindIsRecordedAtOnceWhenTheClockMovesBack()
+    {
+        using var network = new FakeForwarder(_ => Redirect(Site));
+        using var lookups = new ForwarderLookups(network, "Jaunt/test");
+        await lookups.Start("a", Now);
+        Assert.True(lookups.Apply(Forwards, Now));
+        await lookups.Start("b", Now.AddSeconds(1));
+
+        Assert.True(lookups.Apply(Forwards, Now.AddHours(-1)));
     }
 
     [Fact]
@@ -522,7 +568,7 @@ public class ForwardersTests
         Task running;
         using (var lookups = new ForwarderLookups(network, "Jaunt/test"))
         {
-            running = lookups.Start("gbL8");
+            running = lookups.Start("gbL8", Now);
             await network.Started.Task;
         }
 

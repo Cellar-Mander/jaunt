@@ -77,4 +77,29 @@ public partial class BrowserListTests
 
         Assert.True(Assert.Single(Rows(list)).Place?.Favourite);
     }
+
+    [Fact]
+    public void ASiteFoundShowsOnlyTheEventsLinkingToItAgain()
+    {
+        ForwardedEvent();
+        var other = Event(ListingSource.RpEventCalendar, "f", "Ball", "Siren Empyreum W16 P22");
+        other.LinkTexts = ["https://xiv.fyi/k1yK"];
+        var shown = new List<string>();
+        var list = Refreshed(new BrowserList(
+            cache, TestGazetteer.Instance, TestGamePlaces.Create(), configuration, regions,
+            () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => parseFailures++, TimeZoneInfo.Utc)
+        {
+            ShowEvent = (listing, parser, forwards) =>
+            {
+                shown.Add(listing.Id);
+                return RpEventCalendar.Show(listing, parser, forwards);
+            },
+        });
+        shown.Clear();
+
+        LookUp(ForwardedSite);
+        list.Refresh(Now);
+
+        Assert.Equal(["e"], shown);
+    }
 }

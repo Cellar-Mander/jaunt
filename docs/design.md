@@ -500,7 +500,10 @@ looks codes up so events show, copy and match the organiser's own site:
   event links to are dropped after each calendar fetch, and when listings are cleared or expire, so
   the file holds at most the cached events' codes; a new code isn't looked up once 1,000 are kept,
   while known ones are still retried. Recording that codes were tried saves the file but doesn't
-  rework the list; what a lookup found is recorded on the game thread at the next frame.
+  rework the list. What lookups find is recorded on the game thread together, once none has
+  started for 2 seconds or at most every 5 seconds while they go on, as recording a site reworks
+  the whole list (about 20 ms with a full cache in December 2026); only the events whose own codes
+  now lead somewhere are shown again.
 - **Lookup**: one GET to `https://xiv.fyi/<code>`, off the game thread, reading only the response
   headers, never following the redirect, with the User-Agent the sources get, through the
   public-address-only handler (see "Icons and splash images"), given 5 seconds. Nothing about the

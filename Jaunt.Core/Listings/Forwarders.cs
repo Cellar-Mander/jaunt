@@ -104,6 +104,18 @@ public sealed class Forwarders
         return home ? null : location;
     }
 
+    /// <summary>Whether any of these codes has been looked up to a site; no allocation, for the list's memo.</summary>
+    public bool LeadSomewhere(IReadOnlyList<string> codes)
+    {
+        for (var i = 0; i < codes.Count; i++)
+        {
+            if (forwards.TryGetValue(codes[i], out var forward) && forward.Target is not null)
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Where a link leads: the target its code was looked up to, else the link itself.</summary>
     public Uri Resolve(Uri link) =>
         CodeOf(link) is { } code && forwards.TryGetValue(code, out var forward) && forward.Target is { } target ? target : link;

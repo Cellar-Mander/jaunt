@@ -570,10 +570,10 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         using var forwarder = new FakeForwarder();
         using var lookups = new ForwarderLookups(forwarder, FetchedListings.UserAgent);
         Check(cache.Forwards.Want("stMk", DateTimeOffset.UtcNow), "the market's code wasn't due a lookup");
-        foreach (var wait in WaitFor(lookups.Start("stMk"), "the lookup"))
+        foreach (var wait in WaitFor(lookups.Start("stMk", DateTimeOffset.UtcNow), "the lookup"))
             yield return wait;
 
-        Check(lookups.Apply(cache.Forwards), "the lookup's result wasn't applied");
+        Check(lookups.Apply(cache.Forwards, DateTimeOffset.UtcNow + ForwarderLookups.Quiet), "the lookup's result wasn't applied");
         Check(forwarder.Requests == 1 && forwarder.LastUri == new Uri("https://xiv.fyi/stMk"), $"asked xiv.fyi {forwarder.Requests} times, last for {forwarder.LastUri}");
         var links = RpEventCalendar.Show(market!, parser, cache.Forwards).Links;
         Check(links.SequenceEqual([FakeForwarder.Site]), $"the market shows {string.Join(", ", links)}, not the site its link leads to");

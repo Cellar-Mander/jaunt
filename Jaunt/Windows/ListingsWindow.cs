@@ -228,8 +228,8 @@ internal sealed class ListingsWindow : Window
         titleFont.BeginFrame();
         iconFont.BeginFrame();
         var now = DateTimeOffset.UtcNow;
-        // Lookups that ended are recorded before the list is worked out, so it shows their sites this frame
-        if (forwarderLookups.Apply(cache.Forwards))
+        // What lookups found is recorded before the list is worked out, so it shows their sites this frame
+        if (forwarderLookups.Apply(cache.Forwards, now))
             saveCache();
         // A region just picked keeps the last one's list up for the few frames it takes to warm
         if (Warm(now))
@@ -711,7 +711,7 @@ internal sealed class ListingsWindow : Window
                 continue;
             // Starting a lookup allocates its task
             AllocationWatch.Filled();
-            _ = forwarderLookups.Start(code);
+            _ = forwarderLookups.Start(code, now);
         }
     }
 

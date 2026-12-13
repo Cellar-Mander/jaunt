@@ -204,18 +204,20 @@ public sealed class BrowserList
     }
 
     /// <summary>
-    /// A calendar event's fields that <see cref="RpEventCalendar.Show"/> reads, and the forwarders'
-    /// change count. Recording a fetch assigns new objects, so a reference check finds every change.
+    /// A calendar event's fields that <see cref="RpEventCalendar.Show"/> reads. Recording a fetch assigns
+    /// new objects, so a reference check finds every change. Where its forwarder links lead is checked
+    /// apart, by its own codes (<see cref="Forwarders.LeadSomewhere"/>), so a site found for one event
+    /// doesn't show every other again.
     /// </summary>
     private readonly record struct CalendarFields(
-        string Title, string? Location, string? ListedOn, string? Rating, IReadOnlyList<string> LinkTexts, ListingAbout? About, int Forwards)
+        string Title, string? Location, string? ListedOn, string? Rating, IReadOnlyList<string> LinkTexts, ListingAbout? About)
     {
-        public static CalendarFields Of(CachedListing listing, Forwarders forwards) =>
-            new(listing.Title, listing.Location, listing.ListedOn, listing.Rating, listing.LinkTexts, listing.About, forwards.Changes);
+        public static CalendarFields Of(CachedListing listing) =>
+            new(listing.Title, listing.Location, listing.ListedOn, listing.Rating, listing.LinkTexts, listing.About);
 
         public bool Same(CalendarFields other) =>
             ReferenceEquals(Title, other.Title) && ReferenceEquals(Location, other.Location) && ReferenceEquals(ListedOn, other.ListedOn)
-            && ReferenceEquals(Rating, other.Rating) && ReferenceEquals(LinkTexts, other.LinkTexts) && Forwards == other.Forwards;
+            && ReferenceEquals(Rating, other.Rating) && ReferenceEquals(LinkTexts, other.LinkTexts);
     }
 
     /// <param name="cache">The listings to list; marks matched to places are saved through <paramref name="saveCache"/>.</param>
@@ -843,9 +845,10 @@ public sealed class BrowserList
 
             case ListingSource.RpEventCalendar:
                 {
-                    var fields = CalendarFields.Of(listing, cache.Forwards);
+                    var fields = CalendarFields.Of(listing);
                     // Stryker disable once Boolean : a memo miss only shows the event again
-                    if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields))
+                    if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields)
+                        || cache.Forwards.LeadSomewhere(calendar.Shown.ForwarderCodes))
                     {
                         RpEventCalendar.Shown shown;
                         // One event the parser fails on is listed as sent, its location as text, as one in the open world
