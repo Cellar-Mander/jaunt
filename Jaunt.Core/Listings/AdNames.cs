@@ -65,15 +65,21 @@ public static class AdNames
     /// Where in the ad's normalised text the parsers read an address, a time or a date, which can't be
     /// part of a name: each is read as a separator.
     /// </param>
-    public static string? Find(string line, IReadOnlyList<Range>? parsed = null)
+    /// <param name="namesOnlyWorlds">
+    /// Whether a bracket's text names only worlds or data centres, as "[Cuchulainn]": one leading the
+    /// line labels where the ad is listed rather than naming it. Null to read such a bracket as any other.
+    /// </param>
+    public static string? Find(string line, IReadOnlyList<Range>? parsed = null, Func<string, bool>? namesOnlyWorlds = null)
     {
         if (parsed is not null)
             line = Masked(line, parsed);
+        var worlds = namesOnlyWorlds ?? (_ => false);
 
         if (HasJapanese(line))
-            return Bracketed(line);
+            return Bracketed(line[PastWorlds(line, worlds)..]);
 
         var at = 0;
+        var pastWorld = false;
         while (true)
         {
             at = SkipDecoration(line, at);
@@ -83,12 +89,20 @@ public static class AdNames
             if (close == -1)
                 break;
             var inner = line[(at + 1)..close];
+            if (worlds(inner))
+            {
+                pastWorld = true;
+                at = close + 1;
+                continue;
+            }
             // A bracket with a rating, age or time in it labels the ad, as in [Cafe RP] or [9PM ST],
-            // unless only tags follow a separator in it: {Name - Open Tonight}. One in ( or < is an aside.
+            // unless only tags follow a separator in it: {Name - Open Tonight}. One in ( or < is an aside,
+            // but one in < in capitals after the world names the ad, as [Cuchulainn] <BLACK IVY>;
+            // without the world it is as often a free company's tag, as <UMBRA> Order Obscura.
             // One with only a venue type in it labels the ad too, as [ BAR ] or (Cafe/AFK).
-            if (!HasTag(inner) && !IsLabel(inner) && NameOpeners.Contains(line[at], StringComparison.Ordinal))
+            if (!HasTag(inner) && !IsLabel(inner) && (NameOpeners.Contains(line[at], StringComparison.Ordinal) || pastWorld && line[at] == '<' && !inner.Any(char.IsLower)))
                 return Fit(inner);
-            if (Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsLabel(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
+            if (Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsLabel(lead) && !worlds(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
                 return named;
             at = close + 1;
         }
@@ -300,6 +314,16 @@ public static class AdNames
                 start = -1;
             }
         }
+    }
+
+    /// <summary>Where the line goes on after the brackets leading it that name only worlds, as "【Typhon】".</summary>
+    private static int PastWorlds(string line, Func<string, bool> worlds)
+    {
+        var at = SkipDecoration(line, 0);
+        while (at < line.Length && Openers.IndexOf(line[at], StringComparison.Ordinal) is var kind and >= 0
+            && line.IndexOf(Closers[kind], at + 1) is var close and > 0 && worlds(line[(at + 1)..close]))
+            at = SkipDecoration(line, close + 1);
+        return at;
     }
 
     private static int SkipDecoration(string line, int at)

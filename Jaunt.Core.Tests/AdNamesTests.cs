@@ -183,6 +183,43 @@ public class AdNamesTests
         Assert.Equal(expected ?? ListingDetails.Shorten(ListingDetails.FirstLine(normalised)), title);
     }
 
+    [Theory]
+    // A leading bracket that names only worlds or data centres says where the ad is listed, not what it is called
+    [InlineData("[Cuchulainn] <BLACK IVY>Lounge and Host Club | Bath House | Join us tonight 6:30-9:30 pm EST | LB W13 P27!", "BLACK IVY")]
+    [InlineData("[Balmung] <BLACK IVY> lounge and host club Forbidden Forest!Join us tonight from 6-9 pm EDT at Shiro W21P13!", "BLACK IVY")]
+    [InlineData("[RP][COEURL] | KYOUKAI BATHHOUSE! Mortals & Otherworldly Welcome| OPEN NOW! | Mists W9 P59", "KYOUKAI BATHHOUSE")]
+    [InlineData("[Crystal - Balmung] The Den | Open tonight 9pm EST | Mist W1 P1", "The Den")]
+    [InlineData("「Typhon」フリーカンパニー「Encounter Unit」メンバー募集 初心者さん", "Encounter Unit")]
+    // An aside in < after the world is still passed over, as one in lower case or not leading the line
+    [InlineData("[Ultros] Odds & Ends <Misc.> is recruiting pals of all playstyles to join us!", "Odds & Ends")]
+    [InlineData("[Balmung] <come on in> The Den | Mist W1 P1", "The Den")]
+    public void PassesOverABracketNamingOnlyTheWorld(string ad, string expected)
+    {
+        var normalised = Text.PartyFinderText.Normalise(ad);
+        Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
+    }
+
+    [Theory]
+    // A name with a world's or data centre's word in it, and a world-named venue past the line's start, are names
+    [InlineData("[PRIMAL ART CLUB] is in session at Maker Space! Come hang out", "PRIMAL ART CLUB")]
+    [InlineData("【Snow light】メンバー募集!雑談、ミラプリ", "Snow light")]
+    [InlineData("深夜のBAR【GUNGNIR】のんびりゆったり話をしませう", "GUNGNIR")]
+    // Without the world before it, a name in < in capitals is as often a free company's tag
+    [InlineData("<UMBRA> Order Obscura | 21+ RP", "Order Obscura")]
+    public void KeepsANameThatIsNotOnlyTheWorld(string ad, string expected)
+    {
+        // revert-check: not revert-sensitive ('guards: these read the same before the world bracket was passed over')
+        var normalised = Text.PartyFinderText.Normalise(ad);
+        Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
+    }
+
+    [Fact]
+    public void WithoutTheWorldsABracketNamingOneIsTheName()
+    {
+        // revert-check: not revert-sensitive ('pins Find without the world check, as before')
+        Assert.Equal("Cuchulainn", AdNames.Find("[Cuchulainn] <BLACK IVY> Lounge"));
+    }
+
     [Fact]
     public void ANameOfExactlyTheLimitIsKept()
     {
