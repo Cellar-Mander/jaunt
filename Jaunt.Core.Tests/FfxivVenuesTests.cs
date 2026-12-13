@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Jaunt.Core.Browser;
 using Jaunt.Core.Listings;
 using Jaunt.Core.Text;
 
@@ -41,6 +42,9 @@ public class FfxivVenuesTests
 
     private static FfxivVenues.Shown Show(CachedListing listing) => FfxivVenues.Show(listing, TestGazetteer.Instance);
 
+    /// <summary>Whether the list shows the cached venue as open around the clock.</summary>
+    private static bool AlwaysOpen(CachedListing listing) => Schedules.ForVenue(listing.Venue, Now).AlwaysOpen;
+
     private static string Opening(int day, string start, string end, int type = 0, int argument = 1, bool nextDay = false) =>
         $$"""
         {"day":{{day}},"start":{"hour":{{int.Parse(start[..2])}},"minute":{{int.Parse(start[3..])}},"timeZone":"UTC","nextDay":false},
@@ -53,12 +57,13 @@ public class FfxivVenuesTests
     [Fact]
     public void ReadsAVenuesNameAddressAndLinks()
     {
-        var venue = Single(VenueJson());
+        var listing = Cached(VenueJson());
+        var venue = Show(listing);
 
         Assert.Equal("The Test Lounge", venue.Title);
         Assert.Equal(new HousingAddress("Cuchulainn", WorldSource.Text, District.Mist, 14, 33, Subdivision: true), venue.Address);
         Assert.Equal([new Uri("https://lounge.carrd.co/"), new Uri("https://discord.gg/lounge")], venue.Links);
-        Assert.False(venue.AlwaysOpen);
+        Assert.False(AlwaysOpen(listing));
     }
 
     [Fact]
@@ -247,9 +252,9 @@ public class FfxivVenuesTests
     [InlineData("20:00", "19:59", true)]
     public void AVenueOpenAWholeDayEveryDayIsAlwaysOpen(string start, string end, bool nextDay)
     {
-        var venue = Single(VenueJson(schedule: Week(day => Opening(day, start, end, nextDay: nextDay))));
+        var listing = Cached(VenueJson(schedule: Week(day => Opening(day, start, end, nextDay: nextDay))));
 
-        Assert.True(venue.AlwaysOpen);
+        Assert.True(AlwaysOpen(listing));
     }
 
     [Theory]
@@ -259,17 +264,17 @@ public class FfxivVenuesTests
     [InlineData("12:00", "11:58", true)]
     public void AShorterOpeningIsNotAlwaysOpen(string start, string end, bool nextDay)
     {
-        var venue = Single(VenueJson(schedule: Week(day => Opening(day, start, end, nextDay: nextDay))));
+        var listing = Cached(VenueJson(schedule: Week(day => Opening(day, start, end, nextDay: nextDay))));
 
-        Assert.False(venue.AlwaysOpen);
+        Assert.False(AlwaysOpen(listing));
     }
 
     [Fact]
     public void OneShortDayMeansNotAlwaysOpen()
     {
-        var venue = Single(VenueJson(schedule: Week(day => Opening(day, "00:00", day == 3 ? "22:00" : "23:59"))));
+        var listing = Cached(VenueJson(schedule: Week(day => Opening(day, "00:00", day == 3 ? "22:00" : "23:59"))));
 
-        Assert.False(venue.AlwaysOpen);
+        Assert.False(AlwaysOpen(listing));
     }
 
     [Fact]
@@ -277,9 +282,9 @@ public class FfxivVenuesTests
     {
         var days = Enumerable.Range(0, 6).Select(day => Opening(day, "00:00", "23:59")).Append(Opening(5, "00:00", "23:59"));
 
-        var venue = Single(VenueJson(schedule: "[" + string.Join(",", days) + "]"));
+        var listing = Cached(VenueJson(schedule: "[" + string.Join(",", days) + "]"));
 
-        Assert.False(venue.AlwaysOpen);
+        Assert.False(AlwaysOpen(listing));
     }
 
     [Theory]
@@ -288,9 +293,9 @@ public class FfxivVenuesTests
     [InlineData(1, -1)] // the last week of each month
     public void WholeDaysThatDontRepeatEveryWeekAreNotAlwaysOpen(int type, int argument)
     {
-        var venue = Single(VenueJson(schedule: Week(day => Opening(day, "00:00", "23:59", type, argument))));
+        var listing = Cached(VenueJson(schedule: Week(day => Opening(day, "00:00", "23:59", type, argument))));
 
-        Assert.False(venue.AlwaysOpen);
+        Assert.False(AlwaysOpen(listing));
     }
 
     [Fact]
@@ -298,9 +303,9 @@ public class FfxivVenuesTests
     {
         var days = Enumerable.Range(1, 7).Select(day => Opening(day, "00:00", "23:59"));
 
-        var venue = Single(VenueJson(schedule: "[" + string.Join(",", days) + "]"));
+        var listing = Cached(VenueJson(schedule: "[" + string.Join(",", days) + "]"));
 
-        Assert.False(venue.AlwaysOpen);
+        Assert.False(AlwaysOpen(listing));
     }
 
     [Fact]
@@ -310,18 +315,18 @@ public class FfxivVenuesTests
             {"day":{{day}},"start":{"hour":0,"minute":0,"nextDay":false},"end":null,"interval":{"intervalType":0,"intervalArgument":1} }
             """);
 
-        var venue = Single(VenueJson(schedule: schedule));
+        var listing = Cached(VenueJson(schedule: schedule));
 
-        Assert.False(venue.AlwaysOpen);
+        Assert.False(AlwaysOpen(listing));
     }
 
     [Fact]
     public void AVenueWithNoScheduleIsReadAndNotAlwaysOpen()
     {
-        var venue = Single(VenueJson(schedule: "null"));
+        var listing = Cached(VenueJson(schedule: "null"));
 
-        Assert.False(venue.AlwaysOpen);
-        Assert.NotNull(venue.Address);
+        Assert.False(AlwaysOpen(listing));
+        Assert.NotNull(Show(listing).Address);
     }
 
     [Fact]
@@ -440,8 +445,9 @@ public class FfxivVenuesTests
 
         FfxivVenues.Record(cache, [new FfxivVenues.Venue("a", null, new FfxivVenues.Fields(null, null, null, null))], Now);
 
-        var shown = Show(Assert.Single(cache.Listings));
-        Assert.Equal(("", null, 0, false), (shown.Title, shown.Address, shown.Links.Count, shown.AlwaysOpen));
+        var listing = Assert.Single(cache.Listings);
+        var shown = Show(listing);
+        Assert.Equal(("", null, 0, false), (shown.Title, shown.Address, shown.Links.Count, AlwaysOpen(listing)));
     }
 
     [Fact]
@@ -457,7 +463,7 @@ public class FfxivVenuesTests
         Assert.Equal("Lounge", shown.Title);
         Assert.Equal(new HousingAddress("Cuchulainn", WorldSource.Text, District.Mist, 14, 33, Subdivision: true), shown.Address);
         Assert.Equal([new Uri("https://lounge.carrd.co/"), new Uri("https://discord.gg/lounge")], shown.Links);
-        Assert.True(shown.AlwaysOpen);
+        Assert.True(AlwaysOpen(back));
     }
 
     [Fact]
@@ -493,7 +499,7 @@ public class FfxivVenuesTests
         var listing = FromVenuesFile($$"""{"listings": [{"lastSeen": "2026-11-14T20:00:00+00:00", "sent": {{sent}}}]}""");
 
         var shown = Show(listing);
-        Assert.Equal(("Bar", null, 0, false), (shown.Title, shown.Address, shown.Links.Count, shown.AlwaysOpen));
+        Assert.Equal(("Bar", null, 0, false), (shown.Title, shown.Address, shown.Links.Count, AlwaysOpen(listing)));
     }
 
     [Fact]

@@ -72,7 +72,7 @@ public static class FfxivVenues
     /// <summary>What the list shows for a venue, derived from its cached fields.</summary>
     /// <param name="Address">Null when the venue gives no housing address (a free-text location, or none).</param>
     /// <param name="Links">Its website and Discord, then the Discord invites its description links to, http or https only.</param>
-    public sealed record Shown(string Title, HousingAddress? Address, IReadOnlyList<Uri> Links, bool AlwaysOpen);
+    public sealed record Shown(string Title, HousingAddress? Address, IReadOnlyList<Uri> Links);
 
     /// <summary>Reads the API's response.</summary>
     /// <exception cref="JsonException">The text is not a JSON array.</exception>
@@ -115,8 +115,7 @@ public static class FfxivVenues
         return new Shown(
             Title(listing.Title),
             Address(fields?.Location, gazetteer),
-            Links([fields?.Website, fields?.Discord, .. listing.About?.Invites ?? []]),
-            AlwaysOpen(fields?.Schedule));
+            Links([fields?.Website, fields?.Discord, .. listing.About?.Invites ?? []]));
     }
 
     private static Venue? Read(JsonElement element)

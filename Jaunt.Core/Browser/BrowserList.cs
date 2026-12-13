@@ -873,8 +873,7 @@ public sealed class BrowserList
             }
             catch (Exception e)
             {
-                // Stryker disable once Boolean : with no address the venue is never listed, and the list never reads a shown venue's AlwaysOpen
-                shown = new FfxivVenues.Shown(listing.ShownTitle, null, [], false);
+                shown = new FfxivVenues.Shown(listing.ShownTitle, null, []);
                 parseFailed(e);
             }
 
