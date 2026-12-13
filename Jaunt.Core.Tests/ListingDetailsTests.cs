@@ -99,6 +99,15 @@ public class ListingDetailsTests
     }
 
     [Fact]
+    public void AnAdKnownOnlyFromItsMarkPassesOverTheWorldItIsListedOn()
+    {
+        var cache = new ListingCache { Parser = TestGazetteer.Parser };
+        var ad = new CachedListing { Source = ListingSource.Xivpf, Id = "1", Title = "[Cuchulainn] <BLACK IVY>Lounge and Host Club | Bath House", Owner = cache };
+
+        Assert.Equal("BLACK IVY", ad.Title);
+    }
+
+    [Fact]
     public void AListingThatIsNotAnAdIsTitledAsSent()
     {
         var venue = new CachedListing { Source = ListingSource.FfxivVenues, Id = "1", Title = "[SFW RP] Tipsy Whispers | Hali", Description = "Ruby Hearts" };

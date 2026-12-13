@@ -39,7 +39,7 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
     {
         var line = FirstLine(normalised);
         IReadOnlyList<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, seen), .. parser?.Ranges(normalised, listedOn) ?? []];
-        return AdNames.Find(line, parsed) ?? Shorten(line);
+        return AdNames.Find(line, parsed, parser is null ? null : parser.NamesOnlyWorlds) ?? Shorten(line);
     }
 
     /// <summary>The first line of the ad's normalised text, which its title is taken from, whole.</summary>

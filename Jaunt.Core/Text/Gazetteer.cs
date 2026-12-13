@@ -109,6 +109,31 @@ public sealed class Gazetteer
 
     internal Entry? Find(string key) => entries.GetValueOrDefault(key);
 
+    /// <summary>
+    /// Whether the text has words and each names a world or a data centre, as "Cuchulainn" or
+    /// "Balmung / Crystal": an ad's label for where it is listed, not a name.
+    /// </summary>
+    internal bool NamesOnlyWorlds(string text)
+    {
+        var tokens = AddressTokenizer.Tokenize(text, CjkWords, MaxCjkWordLength);
+        var words = tokens.Count - 1; // the last is the End token
+        if (words == 0)
+            return false;
+        // The longest name at each place, as "Cu Chu" is one world
+        for (var k = 0; k < words;)
+        {
+            // Stryker disable once Linq,Arithmetic : a longer length reads the same key, as Take stops at the last word, and its overshoot past the last word ends the loop as reaching it does
+            var length = Math.Min(MaxNameTokens, words - k);
+            while (length > 0 && Find(Key(tokens.Skip(k).Take(length).Select(t => t.Text))) is not ({ Worlds.Count: > 0 } or { DataCenter: true }))
+                length--;
+            if (length == 0)
+                return false;
+            k += length;
+        }
+
+        return true;
+    }
+
     /// <summary>Every region with a public world, always the same objects, so they compare by reference.</summary>
     public IReadOnlyList<TravelRegion> Regions { get; }
 

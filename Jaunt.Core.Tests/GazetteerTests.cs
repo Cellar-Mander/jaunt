@@ -78,6 +78,21 @@ public class GazetteerTests
     public void DataCenters(string key) => Assert.True(G.Find(key)?.DataCenter);
 
     [Theory]
+    [InlineData("Cuchulainn", true)]
+    [InlineData("COEURL", true)]
+    [InlineData("Cu Chu", true)] // a world's name of two words
+    [InlineData("Crystal - Balmung", true)] // a data centre and a world
+    [InlineData("ラムウ", true)]
+    [InlineData("Balmung Balmung", true)] // the next name starts where the last ends
+    [InlineData("BLACK IVY", false)]
+    [InlineData("PRIMAL ART CLUB", false)] // a name with a data centre's word in it
+    [InlineData("Balmung 13", false)]
+    [InlineData("Goblet", false)] // a district is no world
+    [InlineData("", false)]
+    [InlineData(" - ", false)]
+    public void NamesOnlyWorlds(string text, bool expected) => Assert.Equal(expected, G.NamesOnlyWorlds(text));
+
+    [Theory]
     [InlineData("krak", "NA", "Kraken")]
     [InlineData("KRAK", "NA", "Kraken")]
     [InlineData("ult", "NA", "Ultros")] // unique in the region

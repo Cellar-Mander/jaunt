@@ -49,7 +49,7 @@ public sealed class CachedListing
         {
             // A saved title is already a first line, normalised, perhaps cut or only the name
             var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
-            var name = Description.Length > 0 ? AdName(line, parser) : AdNames.Find(line) ?? line;
+            var name = Description.Length > 0 ? AdName(line, parser) : AdNames.Find(line, null, parser is null ? null : parser.NamesOnlyWorlds) ?? line;
             titled = new AdTitle(from, parser, ListedOn, name, line);
             adTitle = titled;
         }

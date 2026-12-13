@@ -58,6 +58,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
         return new Run(gazetteer, tokens, listedOn).Parse();
     }
 
+    /// <summary>Whether the text has words and each names a world or a data centre, as "Cuchulainn" or "Balmung / Crystal".</summary>
+    public bool NamesOnlyWorlds(string text) => gazetteer.NamesOnlyWorlds(text);
+
     /// <summary>
     /// Where in the normalised text each address <see cref="Parse(NormalisedText, string?)"/> reads is
     /// written, with the world and district words it took from around it, in order; for text that
