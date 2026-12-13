@@ -118,6 +118,12 @@ public sealed class BrowserList
     /// <summary>Reads a listing's interests and NSFW (<see cref="ListingTags.Of(CachedListing)"/>); tests swap it for one that throws.</summary>
     internal Func<CachedListing, Tagging> TagListing { get; init; } = ListingTags.Of;
 
+    /// <summary>Reads the zone an ad's unzoned times are in at a venue's or event's address (<see cref="Duplicates.UnstatedZone"/>); tests swap it for one that throws.</summary>
+    internal Func<IReadOnlyList<OpeningTime>, DateTimeOffset, TimeZoneInfo?, IReadOnlyCollection<DateTimeOffset>, TimeZoneInfo?> UnstatedZone { get; init; } = Duplicates.UnstatedZone;
+
+    /// <summary>Reads the places outside housing an ad names (<see cref="GamePlaces.InAd"/>); tests swap it for one that throws.</summary>
+    internal Func<GamePlaces, string, string?, IReadOnlyList<GamePlace>> PlacesInAd { get; init; } = static (places, text, listedOn) => places.InAd(text, listedOn);
+
     // Parsed once per ad text or event location and world, and derived once per venue's fields, so
     // drawing doesn't re-parse every frame
     private readonly Dictionary<(ListingSource, string), (string Text, string? ListedOn, ListingDetails Details)> parsed = [];
@@ -173,6 +179,11 @@ public sealed class BrowserList
         public IReadOnlySet<string>? Blacklist { get; set; }
 
         public (int CooldownMinutes, TimeFormat Time, DateFormat Date) Settings { get; set; }
+
+        /// <summary>The listings left out of this build for a throw, and of the one before, so a listing failing build after build is told of once.</summary>
+        public HashSet<(ListingSource, string)> Failing { get; set; } = [];
+
+        public HashSet<(ListingSource, string)> FailedBefore { get; set; } = [];
     }
 
     /// <summary>
@@ -365,6 +376,8 @@ public sealed class BrowserList
     private void Build(RegionEntries entries, TravelRegion? travel, DateTimeOffset now)
     {
         entries.Rows.Clear();
+        (entries.FailedBefore, entries.Failing) = (entries.Failing, entries.FailedBefore);
+        entries.Failing.Clear();
         entries.Region = travel;
         var blacklisted = blacklist();
         entries.Blacklist = blacklisted;
@@ -395,20 +408,50 @@ public sealed class BrowserList
             if (listing.Poster is { } poster && blacklisted.Contains(poster))
                 continue;
 
-            if (RowFor(listing, travel, adRegion, now) is { } row)
-                rows.Add((row, row.Details.Addresses.Count > 0 ? AddressKey.Of(row.Details.Addresses[0]) : null));
+            // A backstop behind the finer guards in the reads: a listing whose row throws is left out rather than stopping the list
+            try
+            {
+                if (RowFor(listing, travel, adRegion, now) is { } row)
+                    rows.Add((row, row.Details.Addresses.Count > 0 ? AddressKey.Of(row.Details.Addresses[0]) : null));
+            }
+            catch (Exception e)
+            {
+                Failed(entries, listing, e);
+            }
         }
 
         var candidates = new List<MergeCandidate<BrowserRow>>(rows.Count);
-        foreach (var (row, address) in WithAddressZones(rows, adRegion, now))
+        var (venueZones, starts) = AddressZones(rows);
+        foreach (var (unzoned, address) in rows)
         {
-            ChangesAt(ListChanges.Next(row.Schedule, now), now);
-            var listed = Schedules.Listed(row.Schedule, now);
-            if (listed.Count > 0)
-                candidates.Add(new MergeCandidate<BrowserRow>(row, address, row.Schedule, listed, row.Listing.Source.IsAd() ? row.Listing.Description : null));
+            try
+            {
+                var row = WithAddressZone(unzoned, address, venueZones, starts, adRegion, now);
+                ChangesAt(ListChanges.Next(row.Schedule, now), now);
+                var listed = Schedules.Listed(row.Schedule, now);
+                if (listed.Count > 0)
+                    candidates.Add(new MergeCandidate<BrowserRow>(row, address, row.Schedule, listed, row.Listing.Source.IsAd() ? row.Listing.Description : null));
+            }
+            catch (Exception e)
+            {
+                Failed(entries, unzoned.Listing, e);
+            }
         }
 
-        var merged = Duplicates.Merge(candidates, now).Select(Entry).ToList();
+        var merged = new List<BrowserRow>(candidates.Count);
+        foreach (var group in Duplicates.Merge(candidates, now))
+        {
+            // An entry whose filters' or marks' fields throw is left out, as one listing's row would be
+            try
+            {
+                merged.Add(Entry(group));
+            }
+            catch (Exception e)
+            {
+                Failed(entries, group.Members[0].Listing, e);
+            }
+        }
+
         var matched = PlaceMarks.Match(cache, [.. merged.Select(m => m.Marks)], travel);
         if (cache.MarksUnsaved)
             saveCache();
@@ -422,6 +465,14 @@ public sealed class BrowserList
         entries.NextRebuild = nextChange;
         // Counted last, so marks matched above don't make the list out of date
         entries.Changes = cache.Changes;
+    }
+
+    /// <summary>Tells of a listing left out of the build for a throw, unless it was left out of the build before too, or already is of this one.</summary>
+    private void Failed(RegionEntries entries, CachedListing listing, Exception e)
+    {
+        var key = (listing.Source, listing.Id);
+        if (entries.Failing.Add(key) && !entries.FailedBefore.Contains(key))
+            parseFailed(e);
     }
 
     /// <summary>The region whose default zone reads the times of ads seen from <paramref name="travel"/>.</summary>
@@ -485,9 +536,16 @@ public sealed class BrowserList
         while (warmingAt < warming.Count && Stopwatch.GetTimestamp() < stop)
         {
             var listing = warming[warmingAt++];
-            // Stryker disable once Logical,Boolean,Equality,Statement : rows here only warm memos; the list works each out again
-            if ((listing.Source == ListingSource.FfxivVenues || travel.Includes(listing)) && RowFor(listing, travel, adRegion, now) is not null)
-                TaggingOf(listing);
+            // Stryker disable once Logical,Boolean,Equality,Statement,Block : rows here only warm memos; the list works each out again, and tells of a throw
+            try
+            {
+                if ((listing.Source == ListingSource.FfxivVenues || travel.Includes(listing)) && RowFor(listing, travel, adRegion, now) is not null)
+                    TaggingOf(listing);
+            }
+            catch (Exception)
+            {
+                // The list tells of it when it leaves the listing out
+            }
         }
 
         if (warmingAt < warming.Count)
@@ -610,11 +668,9 @@ public sealed class BrowserList
         return true;
     }
 
-    /// <summary>
-    /// The rows, with each ad's times that state no zone read in the zone of a venue or event at its
-    /// address (<see cref="Duplicates.UnstatedZone"/>) rather than the region default.
-    /// </summary>
-    private IEnumerable<(BrowserRow Row, AddressKey? Address)> WithAddressZones(List<(BrowserRow Row, AddressKey? Address)> rows, PartyFinderRegion adRegion, DateTimeOffset now)
+    /// <summary>The zone of the venue at each address, and the starts venues and events list there, for <see cref="WithAddressZone"/>.</summary>
+    private static (Dictionary<AddressKey, TimeZoneInfo> VenueZones, Dictionary<AddressKey, HashSet<DateTimeOffset>> Starts) AddressZones(
+        List<(BrowserRow Row, AddressKey? Address)> rows)
     {
         var venueZones = new Dictionary<AddressKey, TimeZoneInfo>();
         var starts = new Dictionary<AddressKey, HashSet<DateTimeOffset>>();
@@ -633,26 +689,27 @@ public sealed class BrowserList
             }
         }
 
-        foreach (var (row, address) in rows)
-        {
-            if (address is not { } key || !starts.TryGetValue(key, out var there)
-                || !row.Listing.Source.IsAd())
-            {
-                yield return (row, address);
-                continue;
-            }
+        return (venueZones, starts);
+    }
 
-            var listing = row.Listing;
-            var times = AdTimes(listing);
-            if (Duplicates.UnstatedZone(times, listing.LastSeen, venueZones.GetValueOrDefault(key), there) is not { } unstated)
-            {
-                yield return (row, address);
-                continue;
-            }
+    /// <summary>
+    /// The row, with an ad's times that state no zone read in the zone of a venue or event at its
+    /// address (<see cref="Duplicates.UnstatedZone"/>) rather than the region default.
+    /// </summary>
+    private BrowserRow WithAddressZone(
+        BrowserRow row, AddressKey? address, Dictionary<AddressKey, TimeZoneInfo> venueZones, Dictionary<AddressKey, HashSet<DateTimeOffset>> starts,
+        PartyFinderRegion adRegion, DateTimeOffset now)
+    {
+        if (address is not { } key || !starts.TryGetValue(key, out var there) || !row.Listing.Source.IsAd())
+            return row;
 
-            var stillListed = Schedules.StillListed(listing.Source, listing.LastSeen, now, configuration.RefreshCooldownMinutes);
-            yield return (row with { Schedule = AdSchedule(listing, ref times, adRegion, stillListed, now, unstated) }, address);
-        }
+        var listing = row.Listing;
+        var times = AdTimes(listing);
+        if (UnstatedZone(times, listing.LastSeen, venueZones.GetValueOrDefault(key), there) is not { } unstated)
+            return row;
+
+        var stillListed = Schedules.StillListed(listing.Source, listing.LastSeen, now, configuration.RefreshCooldownMinutes);
+        return row with { Schedule = AdSchedule(listing, ref times, adRegion, stillListed, now, unstated) };
     }
 
     /// <summary>
@@ -1075,14 +1132,23 @@ public sealed class BrowserList
         foreach (var member in row.Members.Count > 0 ? row.Members : [row])
         {
             IReadOnlyList<GamePlace> named;
-            if (member.CalendarEvent is { } calendarEvent)
-                named = places.InLocation(calendarEvent.Location, member.World);
-            else if (member.Event is { } item)
-                named = places.InLocation(item.Location, item.World);
-            else if (member.Listing.Source.IsAd())
-                named = places.InAd(member.Listing.Normalised.Text, member.Listing.ListedOn);
-            else
+            // One member whose places throw names none rather than stopping the detail pane
+            try
+            {
+                if (member.CalendarEvent is { } calendarEvent)
+                    named = places.InLocation(calendarEvent.Location, member.World);
+                else if (member.Event is { } item)
+                    named = places.InLocation(item.Location, item.World);
+                else if (member.Listing.Source.IsAd())
+                    named = PlacesInAd(places, member.Listing.Normalised.Text, member.Listing.ListedOn);
+                else
+                    continue;
+            }
+            catch (Exception e)
+            {
+                parseFailed(e);
                 continue;
+            }
 
             if (named.Count > 0 && freeText is not null && ReferenceEquals(freeText, member.CalendarEvent?.Location ?? member.Event?.Location))
                 locationPlaced = true;
