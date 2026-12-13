@@ -219,7 +219,7 @@ expanded until collapsed; which are expanded is saved too. Each change saves at 
   whether or not the request succeeded, and saves it with the listings. It is used only for the
   cooldown, never shown, and survives Clear cached listings, expiry and reloads.
 - **Look up where RP calendar links lead**: off by default. When on, the browser looks up where the
-  `xiv.fyi` links of calendar events in view lead, a few a second (see "Forwarder links"); while off,
+  `xiv.fyi` links of calendar events in view lead, one a second at most (see "Forwarder links"); while off,
   `xiv.fyi` is never contacted.
   Its help says so.
 - **Time format**: System, 12-hour (`8:05 PM`) or 24-hour (`20:05`). System is 12-hour when the
@@ -503,7 +503,8 @@ looks codes up so events show, copy and match the organiser's own site:
   rework the list. What lookups find is recorded on the game thread together, once none has
   started for 2 seconds or at most every 5 seconds while they go on, as recording a site reworks
   the whole list (about 20 ms with a full cache in December 2026); only the events whose own codes
-  now lead somewhere are shown again.
+  now lead somewhere are shown again. Unloading records and saves what is still held; a lookup it cuts
+  short leaves its code as tried.
 - **Lookup**: one GET to `https://xiv.fyi/<code>`, off the game thread, reading only the response
   headers, never following the redirect, with the User-Agent the sources get, through the
   public-address-only handler (see "Icons and splash images"), given 5 seconds. Nothing about the

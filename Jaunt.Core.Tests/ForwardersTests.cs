@@ -587,6 +587,39 @@ public class ForwardersTests
     }
 
     [Fact]
+    public async Task FlushingRecordsWhatIsHeld()
+    {
+        using var network = new FakeForwarder(_ => Redirect(Site));
+        using var lookups = new ForwarderLookups(network, "Jaunt/test");
+        Assert.False(lookups.Flush(Forwards));
+        await lookups.Start("a", Now);
+        Assert.True(lookups.Apply(Forwards, Now));
+        Assert.True(Forwards.Want("b", Now.AddSeconds(1)));
+        await lookups.Start("b", Now.AddSeconds(1));
+        Assert.False(lookups.Apply(Forwards, Now.AddSeconds(1)));
+
+        Assert.True(lookups.Flush(Forwards));
+
+        Assert.Equal(Site, Forwards.All["b"].Target);
+        Assert.False(lookups.Flush(Forwards));
+    }
+
+    [Fact]
+    public async Task ALookupCutOffByDisposingTheClientEndsQuietly()
+    {
+        using var network = new FakeForwarder(_ => null, disposedOnCancel: true);
+        Task running;
+        using (var lookups = new ForwarderLookups(network, "Jaunt/test"))
+        {
+            running = lookups.Start("gbL8", Now);
+            await network.Started.Task;
+        }
+
+        await running;
+        Assert.True(running.IsCompletedSuccessfully);
+    }
+
+    [Fact]
     public async Task DisposingTheLookupsStopsThoseUnderWayQuietly()
     {
         using var network = new FakeForwarder(_ => null);
@@ -627,7 +660,8 @@ public class ForwardersTests
     }
 
     /// <summary>xiv.fyi as a stand-in: answers each code as told, or never (null) until cancelled.</summary>
-    private sealed class FakeForwarder(Func<string, HttpResponseMessage?> answer, TimeSpan delay = default) : HttpMessageHandler
+    /// <param name="disposedOnCancel">A lookup left waiting throws as a disposed client does, not as a cancelled one.</param>
+    private sealed class FakeForwarder(Func<string, HttpResponseMessage?> answer, TimeSpan delay = default, bool disposedOnCancel = false) : HttpMessageHandler
     {
         private int atOnce;
         private int mostAtOnce;
@@ -673,7 +707,15 @@ public class ForwardersTests
                     await Task.Delay(delay, cancellationToken);
                 if (answer(request.RequestUri!.AbsolutePath[1..]) is { } response)
                     return response;
-                await Task.Delay(Timeout.Infinite, cancellationToken);
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+                catch (OperationCanceledException) when (disposedOnCancel)
+                {
+                    throw new ObjectDisposedException(nameof(HttpClient));
+                }
+
                 throw new InvalidOperationException("unreachable");
             }
             finally

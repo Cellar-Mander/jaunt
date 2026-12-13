@@ -230,7 +230,11 @@ internal sealed class ListingsWindow : Window
         var now = DateTimeOffset.UtcNow;
         // What lookups found is recorded before the list is worked out, so it shows their sites this frame
         if (forwarderLookups.Apply(cache.Forwards, now))
+        {
+            // Recording a site and saving allocate, as a fetch's recording does
+            AllocationWatch.Filled();
             saveCache();
+        }
         // A region just picked keeps the last one's list up for the few frames it takes to warm
         if (Warm(now))
         {

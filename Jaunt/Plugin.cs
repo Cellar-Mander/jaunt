@@ -143,6 +143,9 @@ public sealed class Plugin : IDalamudPlugin
         iconFont.Dispose();
         titleFontHandle.Dispose();
         imageStore.Dispose();
+        // Sites found but still held for the list are saved, else their codes would wait a day as tried
+        if (forwarderLookups.Flush(ListingCache.Forwards))
+            SaveListingCache();
         forwarderLookups.Dispose();
         listingCacheStore.Dispose();
     }

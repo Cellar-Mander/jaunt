@@ -51,9 +51,9 @@ public sealed class ForwarderLookups : IDisposable
         {
             found.Enqueue((code, await Forwarders.LookUpAsync(http, code, Forwarders.Timeout, stopping.Token).ConfigureAwait(false)));
         }
-        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        // Unloading: a lookup cancelled or cut off by the client's disposal finds nothing to record
+        catch (Exception) when (stopping.IsCancellationRequested)
         {
-            // Unloading
         }
     }
 
@@ -72,10 +72,24 @@ public sealed class ForwarderLookups : IDisposable
             return false;
 
         lastApply = now;
-        // Only this thread takes from the queue, so it holds at least the one IsEmpty saw
+        Record(forwards);
+        return true;
+    }
+
+    /// <summary>Records what the lookups that ended found, held or not, as before unloading; whether there was any. Call on the game thread.</summary>
+    public bool Flush(Forwarders forwards)
+    {
+        if (found.IsEmpty)
+            return false;
+        Record(forwards);
+        return true;
+    }
+
+    // Only the game thread takes from the queue, so it holds at least the one IsEmpty saw
+    private void Record(Forwarders forwards)
+    {
         while (found.TryDequeue(out var lookup))
             forwards.Found(lookup.Code, lookup.Target);
-        return true;
     }
 
     public void Dispose()
