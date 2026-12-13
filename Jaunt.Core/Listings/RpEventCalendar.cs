@@ -150,7 +150,7 @@ public static class RpEventCalendar
         var address = Address(location, world, parser);
         var links = FfxivVenues.Links([.. listing.LinkTexts, .. listing.About?.Invites ?? []]);
         var shown = forwards is null ? links : [.. links.Select(forwards.Resolve).Distinct()];
-        // A link still shown as sent is one not looked up to a site; most events have none left, which share one empty list
+        // A link still shown as sent is one not looked up to a site
         string[] codes = [.. shown.Select(Forwarders.CodeOf).OfType<string>().Distinct()];
         return new Shown(
             FfxivVenues.Title(name),
@@ -159,7 +159,7 @@ public static class RpEventCalendar
             string.IsNullOrWhiteSpace(listing.Rating) ? taggedRating : listing.Rating.Trim(),
             shown)
         {
-            ForwarderCodes = codes.Length == 0 ? [] : codes,
+            ForwarderCodes = codes,
         };
     }
 

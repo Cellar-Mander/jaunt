@@ -151,6 +151,7 @@ public class ForwardersTests
         Assert.True(Forwards.Want("a", Now));
         Forwards.Found("a", null);
 
+        Assert.False(Forwards.Want("b", Now));
         Assert.False(Forwards.Want("b", Now + Forwarders.Interval - TimeSpan.FromMilliseconds(1)));
         Assert.True(Forwards.Want("b", Now + Forwarders.Interval));
     }
@@ -205,6 +206,28 @@ public class ForwardersTests
         LookUp("gbL8", null);
 
         Assert.True(Forwards.Want("gbL8", Now.AddDays(-1)));
+    }
+
+    [Fact]
+    public void ACodeTriedJustNowIsntDueAgain()
+    {
+        var json = "{\"version\":1,\"forwards\":{\"gbL8\":{\"tried\":\"" + Now.ToString("O") + "\"}}}";
+        var loaded = ListingCache.Load(path => path == ListingCache.ForwardsFile ? json : null, (_, e) => throw e);
+
+        Assert.False(loaded.Forwards.Want("gbL8", Now));
+    }
+
+    [Fact]
+    public void CodesLeadSomewhereOnlyWhenOneWasLookedUpToASite()
+    {
+        LookUp("k1yK", null);
+        Assert.False(Forwards.LeadSomewhere([]));
+        Assert.False(Forwards.LeadSomewhere(["unknown"]));
+        Assert.False(Forwards.LeadSomewhere(["k1yK"]));
+
+        LookUp("gbL8", Site);
+
+        Assert.True(Forwards.LeadSomewhere(["unknown", "k1yK", "gbL8"]));
     }
 
     [Fact]
@@ -522,6 +545,8 @@ public class ForwardersTests
         using var lookups = new ForwarderLookups(network, "Jaunt/test");
         await lookups.Start("a", Now);
         Assert.True(lookups.Apply(Forwards, Now));
+        await lookups.Start("z", Now);
+        Assert.False(lookups.Apply(Forwards, Now));
 
         Assert.True(Forwards.Want("b", Now.AddSeconds(1)));
         await lookups.Start("b", Now.AddSeconds(1));
@@ -574,6 +599,24 @@ public class ForwardersTests
 
         await running;
         Assert.True(running.IsCompletedSuccessfully);
+        Assert.True(network.Disposed);
+    }
+
+    [Fact]
+    public async Task ALookupStoppedByDisposingFindsNothingToApply()
+    {
+        using var network = new FakeForwarder(_ => null);
+        var lookups = new ForwarderLookups(network, "Jaunt/test");
+        var running = lookups.Start("gbL8", Now);
+        await network.Started.Task;
+
+        // Disposed by hand to call Apply after: the queue is all it touches, and disposing leaves it
+#pragma warning disable IDISP016, IDISP017
+        lookups.Dispose();
+        await running;
+
+        Assert.False(lookups.Apply(Forwards, Now + ForwarderLookups.MostHeld));
+#pragma warning restore IDISP016, IDISP017
     }
 
     private static HttpResponseMessage Redirect(Uri to)
@@ -596,6 +639,14 @@ public class ForwardersTests
         public List<string> UserAgents { get; } = [];
 
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool Disposed { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            Disposed = true;
+            base.Dispose(disposing);
+        }
 
         public int MostAtOnce => Volatile.Read(ref mostAtOnce);
 

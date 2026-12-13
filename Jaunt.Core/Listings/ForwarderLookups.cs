@@ -72,20 +72,17 @@ public sealed class ForwarderLookups : IDisposable
             return false;
 
         lastApply = now;
-        var any = false;
+        // Only this thread takes from the queue, so it holds at least the one IsEmpty saw
         while (found.TryDequeue(out var lookup))
-        {
             forwards.Found(lookup.Code, lookup.Target);
-            any = true;
-        }
-
-        return any;
+        return true;
     }
 
     public void Dispose()
     {
         stopping.Cancel();
         http.Dispose();
+        // Stryker disable once Statement : a CancellationTokenSource with no timer holds nothing disposing frees
         stopping.Dispose();
     }
 }
