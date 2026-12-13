@@ -66,7 +66,7 @@ public sealed class CachedListing
         }
         catch (Exception e)
         {
-            Owner?.TitleFailed?.Invoke(e);
+            Owner?.TextFailed?.Invoke(e);
             return ListingDetails.Shorten(line);
         }
     }
@@ -98,11 +98,25 @@ public sealed class CachedListing
             var memo = normalised;
             if (memo is null || !ReferenceEquals(memo.From, description))
             {
-                memo = new Normalisation(description, Text.PartyFinderText.Normalise(description));
+                memo = new Normalisation(description, Normalise(description));
                 normalised = memo;
             }
 
             return memo.Text;
+        }
+    }
+
+    // One text the normaliser fails on is read as sent, with nothing boxed, rather than stopping every reader of it
+    private Text.NormalisedText Normalise(string description)
+    {
+        try
+        {
+            return (Owner?.NormaliseAd ?? Text.PartyFinderText.Normalise)(description);
+        }
+        catch (Exception e)
+        {
+            Owner?.TextFailed?.Invoke(e);
+            return new Text.NormalisedText(description, []);
         }
     }
 

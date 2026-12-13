@@ -560,4 +560,23 @@ public class ListingTagsTests
 
         Assert.Equal(new Tagging(Interests.Spa, Nsfw: true), ListingTags.Of(ad));
     }
+
+    public static TheoryData<CachedListing, Tagging> SourceRatings => new()
+    {
+        { Ad("18+ NSFW bathhouse"), new(Interests.None, false) },
+        { Venue(sfw: false, "Bathhouse"), new(Interests.None, true) },
+        { Venue(sfw: true), new(Interests.None, false) },
+        { Venue(sfw: null), new(Interests.None, false) },
+        { PartakeEvent("Bathhouse", " adult "), new(Interests.None, true) },
+        { PartakeEvent("Bathhouse", "Mature"), new(Interests.None, false) },
+        // Every calendar event is roleplay, which needs nothing read
+        { CalendarEvent("[A] Bathhouse", " adults only "), new(Interests.Roleplay, true) },
+        { CalendarEvent("[A] Bathhouse", null), new(Interests.Roleplay, false) },
+    };
+
+    // A listing whose tags fail is NSFW only as its source rates it, its text, tags and rating tag left unread
+    [Theory]
+    [MemberData(nameof(SourceRatings))]
+    public void AsSentTakesNsfwFromTheSourcesRatingAlone(CachedListing listing, Tagging tagging) =>
+        Assert.Equal(tagging, ListingTags.AsSent(listing));
 }

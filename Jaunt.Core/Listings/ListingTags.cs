@@ -270,6 +270,20 @@ public static class ListingTags
     }
 
     /// <summary>
+    /// The tagging of a listing <see cref="Of"/> fails on, from its source's fields alone: no interests but a
+    /// calendar event's roleplay, and NSFW only as the source sends it (a venue not SFW, a Partake event rated
+    /// ADULT, a calendar event rated Adults Only); an ad, whose source sends none, as SFW.
+    /// </summary>
+    internal static Tagging AsSent(CachedListing listing) => new(
+        listing.Source == ListingSource.RpEventCalendar ? Interests.Roleplay : Interests.None, listing.Source switch
+        {
+            ListingSource.FfxivVenues => listing.Venue?.Sfw == false,
+            ListingSource.Partake => string.Equals(listing.Rating?.Trim(), "ADULT", StringComparison.OrdinalIgnoreCase),
+            ListingSource.RpEventCalendar => string.Equals(listing.Rating?.Trim(), "Adults Only", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        });
+
+    /// <summary>
     /// The age or content rating a listing gives, for the detail pane: the rating its source sent
     /// (Partake's "Mature", the RP calendar's "Teen"), else an age restriction in its text ("18+");
     /// null when it gives none. FFXIV Venues has no rating field.
