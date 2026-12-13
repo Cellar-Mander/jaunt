@@ -271,8 +271,8 @@ public sealed partial class ListingCache
             removed += doomed.Count;
         }
 
-        if (removed > 0)
-            Forwards.Prune(Listings);
+        // Also drops codes left by links a fetch changed while lookups were off; this runs only at load and on Clear
+        Forwards.Prune(Listings);
         return removed;
     }
 

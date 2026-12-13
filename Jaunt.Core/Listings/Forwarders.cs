@@ -119,8 +119,11 @@ public sealed class Forwarders
         var due = new List<string>();
         foreach (var code in linked)
         {
-            if (due.Count == MaxPerFetch || forwards.Count >= MaxKept && !forwards.ContainsKey(code))
+            if (due.Count == MaxPerFetch)
                 break;
+            // Once full, a new code waits for room; known ones are still retried
+            if (forwards.Count >= MaxKept && !forwards.ContainsKey(code))
+                continue;
             if (forwards.TryGetValue(code, out var forward)
                 && (forward.Target is not null || now - forward.Tried < RetryAfter && forward.Tried <= now))
                 continue;
@@ -136,7 +139,7 @@ public sealed class Forwarders
     /// <summary>Drops the codes no cached calendar event links to any more, as after listings are cleared or expire.</summary>
     internal void Prune(IEnumerable<CachedListing> listings)
     {
-        if (forwards.Count > 0 && Drop(Linked(listings)) is { Any: true } dropped)
+        if (Drop(Linked(listings)) is { Any: true } dropped)
             Changed(dropped.Shown);
     }
 
@@ -195,6 +198,7 @@ public sealed class Forwarders
             return Target(response.StatusCode, response.Headers.Location);
         }
         // Any failure of one lookup, the network's or the handler's, finds nothing; only unloading stops the others
+        // Stryker disable once Block : with the block removed the method returns default, which is null too
         catch (Exception) when (!token.IsCancellationRequested)
         {
             return null;

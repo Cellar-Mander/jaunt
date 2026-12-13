@@ -131,6 +131,7 @@ public class ForwardersTests
         Assert.Equal(Now, Forwards.All["gbL8"].Tried);
         Assert.Null(Forwards.All["gbL8"].Target);
         Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
+        Assert.Empty(Forwards.TakeDue(cache.Listings, Now));
         Assert.Empty(Forwards.TakeDue(cache.Listings, Now.AddMinutes(1)));
     }
 
@@ -350,6 +351,7 @@ public class ForwardersTests
               "gbL8":{"target":"javascript:alert(1)","tried":"{{{Now:O}}}"},
               "k1yK":{"target":"https://caelumacademy.com/","tried":"{{{Now:O}}}"},
               "../x":{"target":"https://example.com/","tried":"{{{Now:O}}}"},
+              "":{"target":"https://example.com/","tried":"{{{Now:O}}}"},
               "ZE2J":null}}
             """;
 
@@ -358,6 +360,44 @@ public class ForwardersTests
         Assert.Equal(["gbL8", "k1yK"], loaded.Forwards.All.Keys.Order(StringComparer.Ordinal));
         Assert.Null(loaded.Forwards.All["gbL8"].Target);
         Assert.Equal(Site, loaded.Forwards.All["k1yK"].Target);
+    }
+
+    [Theory]
+    [InlineData("{\"version\":1}")]
+    [InlineData("null")]
+    public void AForwardsFileWithoutForwardsLoadsNone(string json)
+    {
+        var loaded = ListingCache.Load(path => path == ListingCache.ForwardsFile ? json : null, (_, e) => throw e);
+
+        Assert.Empty(loaded.Forwards.All);
+    }
+
+    [Fact]
+    public void AtMost1000CodesAreKeptAndOnceFullOnlyKnownOnesAreRetried()
+    {
+        var known = Enumerable.Range(0, Forwarders.MaxKept + 1).Select(i => $"k{i}").ToList();
+        var json = "{\"version\":1,\"forwards\":{"
+            + string.Join(",", known.Select(c => $"\"{c}\":{{\"tried\":\"{Now.AddDays(-2):O}\"}}")) + "}}";
+        var loaded = ListingCache.Load(path => path == ListingCache.ForwardsFile ? json : null, (_, e) => throw e);
+        Assert.Equal(Forwarders.MaxKept, loaded.Forwards.All.Count);
+
+        var listing = loaded.Seen(ListingSource.RpEventCalendar, "a", "Social", Now);
+        listing.LinkTexts = ["https://xiv.fyi/new", .. known.Take(Forwarders.MaxKept).Select(c => $"https://xiv.fyi/{c}")];
+
+        Assert.Equal(known.Take(Forwarders.MaxPerFetch), loaded.Forwards.TakeDue(loaded.Listings, Now));
+        Assert.False(loaded.Forwards.All.ContainsKey("new"));
+    }
+
+    [Fact]
+    public void RemovingExpiredListingsDropsCodesNoEventLinksToEvenWhenNoneExpired()
+    {
+        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8");
+        Forwards.TakeDue(cache.Listings, Now);
+        listing.LinkTexts = ["https://xiv.fyi/k1yK"];
+
+        Assert.Equal(0, cache.RemoveExpired(Now));
+
+        Assert.Empty(Forwards.All);
     }
 
     private static ListingCache Reload(ListingCache saved)
