@@ -27,6 +27,14 @@ public class AdNamesTests
     [InlineData("OPEN NOW! The Rainbow Rose cabaret, LGBTQ+ friendly", "The Rainbow Rose cabaret")]
     [InlineData("18+ | Aurora Borealis Club | Open 8pm-1am CST | Ada Shiro w11p19", "Aurora Borealis Club")]
     [InlineData("NOW MOONFLOWER | Bass Without Borders | Alpha-Mist-W6-P2", "MOONFLOWER")]
+    // A venue type in capitals before an article labels the name that follows; without one it is the name's own word
+    [InlineData("18+ BAR A DEMON'S DEN | 6PM 9PM EST | 3 Floors themed Bars - LGBTQ+ Friendly", "A DEMON'S DEN")]
+    [InlineData("·18+ ·BAR A DEMON'S DEN | 3 Floors themed Bars", "A DEMON'S DEN")]
+    [InlineData("BAR THE NIGHTBLOOM | 18+ bathhouse", "THE NIGHTBLOOM")]
+    [InlineData("18+ DEMON'S DEN | 6PM 9PM EST | 3 Floors themed Bars", "DEMON'S DEN")]
+    [InlineData("18+ CLUB SKYFALL OPEN NOW DJ x BINGO", "CLUB SKYFALL")]
+    [InlineData("Bar A DEMON'S DEN | Mist", "Bar A DEMON'S DEN")]
+    [InlineData("RECRUIT A FRIEND! Help me out!", "RECRUIT")]
     // A run in capitals ends where the ad goes on in lower case
     [InlineData("VALKYRIE Primal Ultros LB W19 P58 Cute glams", "VALKYRIE")]
     [InlineData("THE RED MONKEY Bar & Lounge Cozy vibes LEVI/SHIRO/W13/P47", "THE RED MONKEY")]
@@ -108,6 +116,7 @@ public class AdNamesTests
     [InlineData("The DRUNKEN BARD Bards Choice Night is from 6-10pm CST IN PRIMEL EXO GOB W10 P12", "The DRUNKEN BARD")]
     [InlineData("Come see us @ primal famfrit Shirogane W13P48 until 00h", null)]
     [InlineData("Cozy Corner 21/11/26 7PM ST | Mist W10 P36", "Cozy Corner")]
+    [InlineData("18+ BAR A DEMON'S DEN | 6PM 9PM EST | Halicarnassus Mist W 21 P 1 | 3 Floors themed Bars - LGBTQ+ Friendly", "A DEMON'S DEN")]
     public void LeavesOutWhatTheParsersRead(string ad, string? expected)
     {
         var normalised = Text.PartyFinderText.Normalise(ad);
