@@ -159,15 +159,15 @@ public class AdNamesWordTests
     // A name with a possessive that runs to the end, too long to be one
     [InlineData("Abcdefghij Klmnopqrst Uvwxyzabcd Efghijkl's", null)]
     // Characters at the ends of the Japanese ranges; fullwidth punctuation is past them
-    [InlineData("Velvet Room 一【Bar】", "Bar")]
-    [InlineData("Velvet Room ヿ【Bar】", "Bar")]
-    [InlineData("Velvet Room ぀【Bar】", "Bar")]
-    [InlineData("Velvet Room 鿿【Bar】", "Bar")]
+    [InlineData("Velvet Room 一【Moon】", "Moon")]
+    [InlineData("Velvet Room ヿ【Moon】", "Moon")]
+    [InlineData("Velvet Room ぀【Moon】", "Moon")]
+    [InlineData("Velvet Room 鿿【Moon】", "Moon")]
     [InlineData("Velvet Room｜Mist W1 P2", "Velvet Room")]
     // An unclosed bracket in a Japanese ad gives no name
     [InlineData("雑談【Bar Mist", null)]
     // A bracket of only marks gives no name, and the next one is read
-    [InlineData("【★】雑談【Bar】", "Bar")]
+    [InlineData("【★】雑談【Moon】", "Moon")]
     // Marks around a bracketed name; what can end a name stays
     [InlineData("[»Velvet Room«] Bar", "Velvet Room")]
     [InlineData("['Til Dawn] Bar", "'Til Dawn")]

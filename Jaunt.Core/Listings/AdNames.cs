@@ -85,9 +85,10 @@ public static class AdNames
             var inner = line[(at + 1)..close];
             // A bracket with a rating, age or time in it labels the ad, as in [Cafe RP] or [9PM ST],
             // unless only tags follow a separator in it: {Name - Open Tonight}. One in ( or < is an aside.
-            if (!HasTag(inner) && NameOpeners.Contains(line[at], StringComparison.Ordinal))
+            // One with only a venue type in it labels the ad too, as [ BAR ] or (Cafe/AFK).
+            if (!HasTag(inner) && !IsLabel(inner) && NameOpeners.Contains(line[at], StringComparison.Ordinal))
                 return Fit(inner);
-            if (Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsTags(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
+            if (Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsLabel(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
                 return named;
             at = close + 1;
         }
@@ -102,7 +103,10 @@ public static class AdNames
         {
             // A segment of only tags names nothing, as Named passes over tags
             if (Named(segment) is { Length: > 0 } named)
-                return Fit(named);
+            {
+                // A lone venue type or tag is no name: "Bathhouse Open 24/7 | [The Dead Of Night]" is named in its brackets
+                return VenueTypes.Contains(named) || IsTags(named) ? Bracketed(text, untagged: true) : Fit(named);
+            }
             // An invitation that names nothing is prose; what follows it is no name either
             if (segment.Split(' ', StringSplitOptions.RemoveEmptyEntries).SkipWhile(IsTags).FirstOrDefault() is { } first && Invitations.Contains(first))
                 return null;
@@ -128,6 +132,9 @@ public static class AdNames
                 name++;
             skip = name;
         }
+        // A number before a venue type is the name's own: "404 Bar", "226 CLUB". One or two digits are an age or an hour.
+        else if (skip > 0 && skip < words.Length && VenueTypes.Contains(words[skip].Trim(Decoration)) && words[skip - 1] is { Length: > 2 } number && number.All(char.IsAsciiDigit))
+            skip--;
 
         for (var i = skip; i < words.Length; i++)
         {
@@ -254,6 +261,18 @@ public static class AdNames
         return true;
     }
 
+    /// <summary>
+    /// Whether the text only labels the ad: tags, ages and venue types, as "Cafe/AFK". Text with no word
+    /// in it labels nothing but names nothing either, so it counts too, as HasTag counts it a tag.
+    /// A longer number with a venue type is a name, as "Club 1999".
+    /// </summary>
+    private static bool IsLabel(string text)
+    {
+        // Split only where letters and digits end, so "Cafe724" is a name, not a venue type and a number
+        var words = new string([.. text.Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.All(w => VenueTypes.Contains(w) || TagWords.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
+    }
+
     /// <summary>Whether any word of the text is a tag, an age or a time, or the text has no words.</summary>
     private static bool HasTag(string text) =>
         !Words(text).Any() || Words(text).Any(w => TagWords.Contains(w) || w.Length <= 2 && char.IsAsciiDigit(w[0]) || IsTime([w], 0));
@@ -302,7 +321,8 @@ public static class AdNames
     private static bool IsCapitals(string word) => word.Count(char.IsLetter) >= 2 && !word.Any(char.IsLower);
 
     /// <summary>The first bracketed text that fits as a name and isn't only tags, as Japanese ads put a name in 【】 or 「」.</summary>
-    private static string? Bracketed(string line)
+    /// <param name="untagged">Pass over a bracket with any tag, age or time in it, as [18+ Lala-friendly] or [9PM ST].</param>
+    private static string? Bracketed(string line, bool untagged = false)
     {
         for (var at = 0; at < line.Length; at++)
         {
@@ -312,7 +332,7 @@ public static class AdNames
             var close = line.IndexOf(Closers[kind], at + 1);
             if (close == -1)
                 return null;
-            if (Fit(line[(at + 1)..close]) is { } name && !IsTags(name))
+            if (Fit(line[(at + 1)..close]) is { } name && !IsTags(name) && !IsLabel(name) && !(untagged && HasTag(name)))
                 return name;
             at = close;
         }
