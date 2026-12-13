@@ -43,6 +43,8 @@ public class AdNamesTests
     [InlineData("[18+ | AFK | Lala-friendly] Bathhouse Open 24/7 | [The Dead Of Night] | Bathhouse/Lounge/Club | Aether- Fae - Gob - W12, P38", "The Dead Of Night")]
     [InlineData("[18+ | Lala-friendly] Nightclub | Bathhouse 24/7 | [The Dead Of Night] | Club 8:30pm - 11pm EST", "The Dead Of Night")]
     [InlineData("18+ Bathhouse | [18+] [Lounge] [The Dead Of Night]", "The Dead Of Night")]
+    [InlineData("Bathhouse Open | [18+ Lala-friendly] | [The Dead Of Night]", "The Dead Of Night")]
+    [InlineData("Bathhouse Open | [9PM ST] | Mist", null)]
     [InlineData("BATHHOUSE / RESTAURANT REVERY | 18+ | OPEN NOW", null)]
     [InlineData("VENUE is OPEN NOW!!! Don't miss the DJs", null)]
     [InlineData("AFK CLUB. Epic designs. Visitors welcome.", null)]
@@ -59,6 +61,7 @@ public class AdNamesTests
     [InlineData("[RP] 404 Bar | 9pm ET TONIGHT | Underground Bar Bard Band", "404 Bar")]
     [InlineData("226 CLUB 11-2AM est GAMES, MUSIC & MORE!", "226 CLUB")]
     [InlineData("18+ Bathhouse | [The Dead Of Night]", "The Dead Of Night")]
+    [InlineData("Open from 9 Bar & Grill tonight", "Bar & Grill")]
     // A name that is or starts with a venue type is still a name
     [InlineData("[Cafe724] Mist 16-55", "Cafe724")]
     [InlineData("「Cafe724」anima.mist.16-55 開放中", "Cafe724")]
