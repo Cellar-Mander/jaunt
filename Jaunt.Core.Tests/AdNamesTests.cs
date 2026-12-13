@@ -113,6 +113,29 @@ public class AdNamesTests
     public void ReadsTheNameTheAdLeadsWith(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
 
     [Theory]
+    // Each kind of venue an ad may put before an article and its name, as "BAR A DEMON'S DEN"
+    [InlineData("BAR")]
+    [InlineData("CLUB")]
+    [InlineData("NIGHTCLUB")]
+    [InlineData("CAFE")]
+    [InlineData("CAFÉ")]
+    [InlineData("TAVERN")]
+    [InlineData("PUB")]
+    [InlineData("INN")]
+    [InlineData("LOUNGE")]
+    [InlineData("BATHHOUSE")]
+    [InlineData("SPA")]
+    [InlineData("TEAHOUSE")]
+    [InlineData("RESTAURANT")]
+    [InlineData("CASINO")]
+    [InlineData("VENUE")]
+    public void PassesOverAVenueTypeBeforeAnArticle(string type)
+    {
+        Assert.Equal("A MIDNIGHT ROSE", AdNames.Find($"{type} A MIDNIGHT ROSE | Mist W1 P1"));
+        Assert.Equal("AN EVENING GLOW", AdNames.Find($"{type} AN EVENING GLOW | Mist W1 P1"));
+    }
+
+    [Theory]
     // Times, dates and addresses the parsers read are never part of the name
     [InlineData("SHADOWSONG OPEN@12amET 666M DRT-Raffle-Gamba Dyna-Kraken-Mist-W2 P45", "SHADOWSONG")]
     [InlineData("Lucid Dream's sushi and bathhouse, your favorite venue is now open. Come see us @ primal famfrit Shirogane W13P48 until 00h", "Lucid Dream's sushi and bathhouse")]
