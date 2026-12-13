@@ -316,12 +316,12 @@ public static class AdNames
         }
     }
 
-    /// <summary>Where the line goes on after the brackets leading it that name only worlds, as "【Typhon】".</summary>
+    /// <summary>Where the line goes on after the brackets leading it that name only worlds or label it, as "【RP】【Typhon】".</summary>
     private static int PastWorlds(string line, Func<string, bool> worlds)
     {
         var at = SkipDecoration(line, 0);
         while (at < line.Length && Openers.IndexOf(line[at], StringComparison.Ordinal) is var kind and >= 0
-            && line.IndexOf(Closers[kind], at + 1) is var close and > 0 && worlds(line[(at + 1)..close]))
+            && line.IndexOf(Closers[kind], at + 1) is var close and > 0 && (worlds(line[(at + 1)..close]) || IsLabel(line[(at + 1)..close])))
             at = SkipDecoration(line, close + 1);
         return at;
     }

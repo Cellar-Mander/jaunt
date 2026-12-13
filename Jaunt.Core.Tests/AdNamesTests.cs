@@ -190,6 +190,7 @@ public class AdNamesTests
     [InlineData("[RP][COEURL] | KYOUKAI BATHHOUSE! Mortals & Otherworldly Welcome| OPEN NOW! | Mists W9 P59", "KYOUKAI BATHHOUSE")]
     [InlineData("[Crystal - Balmung] The Den | Open tonight 9pm EST | Mist W1 P1", "The Den")]
     [InlineData("「Typhon」フリーカンパニー「Encounter Unit」メンバー募集 初心者さん", "Encounter Unit")]
+    [InlineData("【RP】【Typhon】フリーカンパニー「Encounter Unit」募集", "Encounter Unit")]
     // An aside in < after the world is still passed over, as one in lower case or not leading the line
     [InlineData("[Ultros] Odds & Ends <Misc.> is recruiting pals of all playstyles to join us!", "Odds & Ends")]
     [InlineData("[Balmung] <come on in> The Den | Mist W1 P1", "The Den")]
