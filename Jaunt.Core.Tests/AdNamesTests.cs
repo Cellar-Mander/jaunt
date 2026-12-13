@@ -200,6 +200,20 @@ public class AdNamesTests
         Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
     }
 
+    [Fact]
+    public void TheWorldIsNoNameRightBeforeAnotherBracket()
+    {
+        const string ad = "[Mateus][RP-FC] https://thecrystalhussars.carrd.co/ is recruiting";
+        Assert.Equal(ListingDetails.Shorten(ad), ListingDetails.Title(Text.PartyFinderText.Normalise(ad), TestGazetteer.Parser, "Mateus", new DateOnly(2026, 12, 13)));
+    }
+
+    [Fact]
+    public void AJapaneseAdOfOnlyItsWorldHasNoName()
+    {
+        var normalised = Text.PartyFinderText.Normalise("【ティアマット】");
+        Assert.Equal("【ティアマット】", ListingDetails.Title(normalised, TestGazetteer.Parser, "Tiamat", new DateOnly(2026, 12, 13)));
+    }
+
     [Theory]
     // A name with a world's or data centre's word in it, and a world-named venue past the line's start, are names
     [InlineData("[PRIMAL ART CLUB] is in session at Maker Space! Come hang out", "PRIMAL ART CLUB")]

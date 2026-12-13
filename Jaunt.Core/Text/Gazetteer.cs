@@ -122,6 +122,7 @@ public sealed class Gazetteer
         // The longest name at each place, as "Cu Chu" is one world
         for (var k = 0; k < words;)
         {
+            // Stryker disable once Linq,Arithmetic : a longer length reads the same key, as Take stops at the last word, and its overshoot past the last word ends the loop as reaching it does
             var length = Math.Min(MaxNameTokens, words - k);
             while (length > 0 && Find(Key(tokens.Skip(k).Take(length).Select(t => t.Text))) is not ({ Worlds.Count: > 0 } or { DataCenter: true }))
                 length--;
