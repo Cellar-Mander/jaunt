@@ -21,6 +21,9 @@ public class AdNamesTests
     [InlineData("<RP Venue> Ivywild Alehouse - Enjoy a drink beneath the Shroud!", "Ivywild Alehouse")]
     // A bracket with tags that goes on past a separator gives the name before it
     [InlineData("[RP-18+] {Midnight Echoes - Open Tonight} Live Music", "Midnight Echoes")]
+    // A slash joins the text before it to the tags after as one more tag, as Relax/AFK, so the name is past the bracket
+    [InlineData("[Relax/AFK] 『 Senpan Tea House 』is Open! Peace, quiet, & a good cup of tea.", "Senpan Tea House")]
+    [InlineData("{Immerive RP/SFW} The Cozy Treehouse is open 8-11CST for books, warm drinks", "The Cozy Treehouse")]
     // A name doesn't start in lower case, as the middle of a sentence does
     [InlineData("(Cozy Corner) Open late | Drinks", null)]
     // Segments of only tags are passed over
@@ -167,11 +170,20 @@ public class AdNamesTests
         Assert.Equal("AN EVENING GLOW", AdNames.Find($"{type} AN EVENING GLOW | Mist W1 P1"));
     }
 
+    [Fact]
+    public void ReadsTheLeadOfABracketThatEndsInPunctuation()
+    {
+        // revert-check: not revert-sensitive (pins that only a slash, not every separator, makes a bracket's lead a tag)
+        Assert.Equal("Ahoy", AdNames.Find("<Ahoy!> is recruiting! Looking for a social, active, casual FC"));
+        Assert.Equal("Art Commissions", AdNames.Find("[Art Commissions Open!] https://vgen.co/itjustani"));
+    }
+
     [Theory]
     // Times, dates and addresses the parsers read are never part of the name
     [InlineData("SHADOWSONG OPEN@12amET 666M DRT-Raffle-Gamba Dyna-Kraken-Mist-W2 P45", "SHADOWSONG")]
     [InlineData("Lucid Dream's sushi and bathhouse, your favorite venue is now open. Come see us @ primal famfrit Shirogane W13P48 until 00h", "Lucid Dream's sushi and bathhouse")]
     [InlineData("[RP-18+] {Midnight Echoes - Open Tonight} 8pm-12am [EST] Lav Beds W4 P6 Mateus | Live Music", "Midnight Echoes")]
+    [InlineData("[18+ LGBTQ+] [Relax/AFK] ★Real Emotion Celsius★ Ultros-Gob-W2P30 | realemotioncelsius.carrd.co | Come chill & vibe with us!", "Real Emotion Celsius")]
     [InlineData("The DRUNKEN BARD Bards Choice Night is from 6-10pm CST IN PRIMEL EXO GOB W10 P12", "The DRUNKEN BARD")]
     [InlineData("Come see us @ primal famfrit Shirogane W13P48 until 00h", null)]
     [InlineData("Cozy Corner 21/11/26 7PM ST | Mist W10 P36", "Cozy Corner")]
