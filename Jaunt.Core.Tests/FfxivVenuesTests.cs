@@ -57,6 +57,7 @@ public class FfxivVenuesTests
     [Fact]
     public void ReadsAVenuesNameAddressAndLinks()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var listing = Cached(VenueJson());
         var venue = Show(listing);
 
@@ -252,6 +253,7 @@ public class FfxivVenuesTests
     [InlineData("20:00", "19:59", true)]
     public void AVenueOpenAWholeDayEveryDayIsAlwaysOpen(string start, string end, bool nextDay)
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var listing = Cached(VenueJson(schedule: Week(day => Opening(day, start, end, nextDay: nextDay))));
 
         Assert.True(AlwaysOpen(listing));
@@ -264,6 +266,7 @@ public class FfxivVenuesTests
     [InlineData("12:00", "11:58", true)]
     public void AShorterOpeningIsNotAlwaysOpen(string start, string end, bool nextDay)
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var listing = Cached(VenueJson(schedule: Week(day => Opening(day, start, end, nextDay: nextDay))));
 
         Assert.False(AlwaysOpen(listing));
@@ -272,6 +275,7 @@ public class FfxivVenuesTests
     [Fact]
     public void OneShortDayMeansNotAlwaysOpen()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var listing = Cached(VenueJson(schedule: Week(day => Opening(day, "00:00", day == 3 ? "22:00" : "23:59"))));
 
         Assert.False(AlwaysOpen(listing));
@@ -280,6 +284,7 @@ public class FfxivVenuesTests
     [Fact]
     public void SixWholeDaysAreNotAlwaysOpenEvenIfOneIsListedTwice()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var days = Enumerable.Range(0, 6).Select(day => Opening(day, "00:00", "23:59")).Append(Opening(5, "00:00", "23:59"));
 
         var listing = Cached(VenueJson(schedule: "[" + string.Join(",", days) + "]"));
@@ -293,6 +298,7 @@ public class FfxivVenuesTests
     [InlineData(1, -1)] // the last week of each month
     public void WholeDaysThatDontRepeatEveryWeekAreNotAlwaysOpen(int type, int argument)
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var listing = Cached(VenueJson(schedule: Week(day => Opening(day, "00:00", "23:59", type, argument))));
 
         Assert.False(AlwaysOpen(listing));
@@ -301,6 +307,7 @@ public class FfxivVenuesTests
     [Fact]
     public void DaysOutsideTheWeekDontCount()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var days = Enumerable.Range(1, 7).Select(day => Opening(day, "00:00", "23:59"));
 
         var listing = Cached(VenueJson(schedule: "[" + string.Join(",", days) + "]"));
@@ -311,6 +318,7 @@ public class FfxivVenuesTests
     [Fact]
     public void AnOpeningWithNoEndIsNotAWholeDay()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var schedule = Week(day => $$"""
             {"day":{{day}},"start":{"hour":0,"minute":0,"nextDay":false},"end":null,"interval":{"intervalType":0,"intervalArgument":1} }
             """);
@@ -323,6 +331,7 @@ public class FfxivVenuesTests
     [Fact]
     public void AVenueWithNoScheduleIsReadAndNotAlwaysOpen()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var listing = Cached(VenueJson(schedule: "null"));
 
         Assert.False(AlwaysOpen(listing));
@@ -439,6 +448,7 @@ public class FfxivVenuesTests
     [Fact]
     public void AVenueThatLosesItsAddressAndLinksLosesThemInTheList()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var cache = new ListingCache();
         var fields = new FfxivVenues.Fields(new FfxivVenues.Location("Goblin", "Mist", 1, 2, 0, 0, false), "https://a.example.com", null, null);
         FfxivVenues.Record(cache, [new FfxivVenues.Venue("a", "A", fields)], Now.AddDays(-1));
@@ -453,6 +463,7 @@ public class FfxivVenuesTests
     [Fact]
     public void AVenueReloadedFromTheCacheShowsTheSame()
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var schedule = Week(day => Opening(day, "00:00", "23:59"));
         var cache = new ListingCache();
         FfxivVenues.Record(cache, FfxivVenues.Parse($"[{VenueJson(name: "Lounge\nBar", schedule: schedule)}]"), Now);
@@ -496,6 +507,7 @@ public class FfxivVenuesTests
     [InlineData("""{"id": "5", "name": "Bar", "address": {"world": "Goblin"}, "links": ["https://a.example.com/"], "alwaysOpen": true}""")]
     public void AVenueCachedWithoutItsFieldsShowsNoAddressUntilFetchedAgain(string sent)
     {
+        // revert-check: not revert-sensitive (reads around-the-clock from Schedules.ForVenue, as the list does, not from the dropped Shown.AlwaysOpen, which held the same value)
         var listing = FromVenuesFile($$"""{"listings": [{"lastSeen": "2026-11-14T20:00:00+00:00", "sent": {{sent}}}]}""");
 
         var shown = Show(listing);
