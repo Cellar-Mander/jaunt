@@ -39,6 +39,12 @@ public static class AdNames
         "to", "the", "by", "us", "our", "in", "into", "for", "a", "an", "and", "my", "over", "on", "down", "out",
     };
 
+    // Kinds of venue an ad may put before its name as a label: "BAR A DEMON'S DEN"
+    private static readonly HashSet<string> VenueTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bar", "club", "nightclub", "cafe", "café", "tavern", "pub", "inn", "lounge", "bathhouse", "spa", "teahouse", "restaurant", "casino", "venue",
+    };
+
     private static readonly HashSet<string> ClockSuffixes = new(StringComparer.OrdinalIgnoreCase)
     {
         "am", "pm", "a", "p", "st", "est", "cst", "pst", "et", "edt", "cdt", "pdt", "mst", "ct", "pt", "gmt", "bst", "cet", "aest", "aedt",
@@ -144,12 +150,16 @@ public static class AdNames
     /// <summary>The words up to the first that says the ad has moved on from the name, then the leading run in capitals.</summary>
     private static string Cut(string[] words)
     {
+        // A venue type before an article and a name in capitals labels it: "BAR A DEMON'S DEN" is A DEMON'S DEN.
+        // Without the article the type is the name's own word, as in "CLUB SKYFALL".
+        if (words.Length > 2 && VenueTypes.Contains(words[0].Trim(Decoration)) && IsCapitals(words[0]) && words[1] is "A" or "AN" or "THE" && IsCapitals(words[2]))
+            words = words[1..];
         // A rating or age after the name ends it, as in "Name 18+ NSFW"
         var end = 0;
         while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])))
             end++;
-        // "The DRUNKEN BARD Bards Choice Night": the run in capitals may follow "The"
-        var lead = end > 1 && IsThe(words[0]) && IsCapitals(words[1]) ? 1 : 0;
+        // "The DRUNKEN BARD Bards Choice Night", "A DEMON'S DEN Live DJs": the run in capitals may follow "The" or "A"
+        var lead = end > 1 && (IsThe(words[0]) || words[0] == "A") && IsCapitals(words[1]) ? 1 : 0;
         if (end - lead > 2 && IsCapitals(words[lead]))
         {
             var caps = lead + 1;

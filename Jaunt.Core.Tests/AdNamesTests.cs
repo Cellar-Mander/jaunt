@@ -27,6 +27,18 @@ public class AdNamesTests
     [InlineData("OPEN NOW! The Rainbow Rose cabaret, LGBTQ+ friendly", "The Rainbow Rose cabaret")]
     [InlineData("18+ | Aurora Borealis Club | Open 8pm-1am CST | Ada Shiro w11p19", "Aurora Borealis Club")]
     [InlineData("NOW MOONFLOWER | Bass Without Borders | Alpha-Mist-W6-P2", "MOONFLOWER")]
+    // A venue type in capitals before an article labels the name that follows; without one it is the name's own word
+    [InlineData("18+ BAR A DEMON'S DEN | 6PM 9PM EST | 3 Floors themed Bars - LGBTQ+ Friendly", "A DEMON'S DEN")]
+    [InlineData("·18+ ·BAR A DEMON'S DEN | 3 Floors themed Bars", "A DEMON'S DEN")]
+    [InlineData("BAR THE NIGHTBLOOM | 18+ bathhouse", "THE NIGHTBLOOM")]
+    [InlineData("18+ DEMON'S DEN | 6PM 9PM EST | 3 Floors themed Bars", "DEMON'S DEN")]
+    [InlineData("18+ CLUB SKYFALL OPEN NOW DJ x BINGO", "CLUB SKYFALL")]
+    [InlineData("Bar A DEMON'S DEN | Mist", "Bar A DEMON'S DEN")]
+    [InlineData("18+ BAR A DEMON'S DEN Live DJs tonight", "A DEMON'S DEN")]
+    // Only a venue type is passed over, and only before a name in capitals; these titles are poor, but not this rule's to fix
+    [InlineData("RECRUIT A FRIEND! Help me out!", "RECRUIT")]
+    [InlineData("BAR A drink and a dance | Mist", "BAR")]
+    [InlineData("BAR A | Mist", "BAR A")]
     // A run in capitals ends where the ad goes on in lower case
     [InlineData("VALKYRIE Primal Ultros LB W19 P58 Cute glams", "VALKYRIE")]
     [InlineData("THE RED MONKEY Bar & Lounge Cozy vibes LEVI/SHIRO/W13/P47", "THE RED MONKEY")]
@@ -101,6 +113,29 @@ public class AdNamesTests
     public void ReadsTheNameTheAdLeadsWith(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
 
     [Theory]
+    // Each kind of venue an ad may put before an article and its name, as "BAR A DEMON'S DEN"
+    [InlineData("BAR")]
+    [InlineData("CLUB")]
+    [InlineData("NIGHTCLUB")]
+    [InlineData("CAFE")]
+    [InlineData("CAFÉ")]
+    [InlineData("TAVERN")]
+    [InlineData("PUB")]
+    [InlineData("INN")]
+    [InlineData("LOUNGE")]
+    [InlineData("BATHHOUSE")]
+    [InlineData("SPA")]
+    [InlineData("TEAHOUSE")]
+    [InlineData("RESTAURANT")]
+    [InlineData("CASINO")]
+    [InlineData("VENUE")]
+    public void PassesOverAVenueTypeBeforeAnArticle(string type)
+    {
+        Assert.Equal("A MIDNIGHT ROSE", AdNames.Find($"{type} A MIDNIGHT ROSE | Mist W1 P1"));
+        Assert.Equal("AN EVENING GLOW", AdNames.Find($"{type} AN EVENING GLOW | Mist W1 P1"));
+    }
+
+    [Theory]
     // Times, dates and addresses the parsers read are never part of the name
     [InlineData("SHADOWSONG OPEN@12amET 666M DRT-Raffle-Gamba Dyna-Kraken-Mist-W2 P45", "SHADOWSONG")]
     [InlineData("Lucid Dream's sushi and bathhouse, your favorite venue is now open. Come see us @ primal famfrit Shirogane W13P48 until 00h", "Lucid Dream's sushi and bathhouse")]
@@ -108,6 +143,7 @@ public class AdNamesTests
     [InlineData("The DRUNKEN BARD Bards Choice Night is from 6-10pm CST IN PRIMEL EXO GOB W10 P12", "The DRUNKEN BARD")]
     [InlineData("Come see us @ primal famfrit Shirogane W13P48 until 00h", null)]
     [InlineData("Cozy Corner 21/11/26 7PM ST | Mist W10 P36", "Cozy Corner")]
+    [InlineData("18+ BAR A DEMON'S DEN | 6PM 9PM EST | Halicarnassus Mist W 21 P 1 | 3 Floors themed Bars - LGBTQ+ Friendly", "A DEMON'S DEN")]
     public void LeavesOutWhatTheParsersRead(string ad, string? expected)
     {
         var normalised = Text.PartyFinderText.Normalise(ad);
