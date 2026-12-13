@@ -79,7 +79,7 @@ public sealed class Plugin : IDalamudPlugin
         var gazetteer = GazetteerLoader.Load(DataManager);
         // Ads' titles leave their addresses out
         ListingCache.Parser = new Core.Text.AddressParser(gazetteer);
-        ListingCache.TitleFailed = e => Log.Warning(e, "Titling a cached ad failed; titling it by its first line");
+        ListingCache.TextFailed = e => Log.Warning(e, "Reading a cached ad's text failed; reading it as sent or titling it by its first line");
         regions = new RegionFilter(gazetteer, new CurrentRegion(PlayerState, gazetteer).Get);
         ClientState.Logout += OnLogout;
         var blacklist = new GameBlacklist(PlayerState, Log);

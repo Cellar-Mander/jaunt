@@ -106,11 +106,17 @@ public sealed class BrowserList
     /// <summary>Reads an ad's addresses and links (<see cref="ListingDetails.Parse(AddressParser, NormalisedText, string?)"/>); tests swap it for one that throws.</summary>
     internal Func<AddressParser, NormalisedText, string?, ListingDetails> ParseDetails { get; init; } = ListingDetails.Parse;
 
-    /// <summary>Reads what the list shows for a calendar event, its location included (<see cref="RpEventCalendar.Show(CachedListing, AddressParser?)"/>); tests swap it for one that throws.</summary>
+    /// <summary>Reads what the list shows for a calendar event, its location included (<see cref="RpEventCalendar.Show(CachedListing, AddressParser)"/>); tests swap it for one that throws.</summary>
     internal Func<CachedListing, AddressParser, RpEventCalendar.Shown> ShowEvent { get; init; } = RpEventCalendar.Show;
 
     /// <summary>Reads what the list shows for a venue, its address included (<see cref="FfxivVenues.Show(CachedListing, Gazetteer)"/>); tests swap it for one that throws.</summary>
     internal Func<CachedListing, Gazetteer, FfxivVenues.Shown> ShowVenue { get; init; } = FfxivVenues.Show;
+
+    /// <summary>Places an ad's times (<see cref="Schedules.ForAd(IReadOnlyList{OpeningTime}, DateTimeOffset, PartyFinderRegion, bool, DateTimeOffset, TimeZoneInfo?, DateTimeOffset?)"/>); tests swap it for one that throws.</summary>
+    internal Func<IReadOnlyList<OpeningTime>, DateTimeOffset, PartyFinderRegion, bool, DateTimeOffset, TimeZoneInfo?, DateTimeOffset?, ListingSchedule> ScheduleAd { get; init; } = Schedules.ForAd;
+
+    /// <summary>Reads a listing's interests and NSFW (<see cref="ListingTags.Of(CachedListing)"/>); tests swap it for one that throws.</summary>
+    internal Func<CachedListing, Tagging> TagListing { get; init; } = ListingTags.Of;
 
     // Parsed once per ad text or event location and world, and derived once per venue's fields, so
     // drawing doesn't re-parse every frame
@@ -215,8 +221,8 @@ public sealed class BrowserList
     /// <param name="fold">Third-party text as the font can draw it, for titles, About and search.</param>
     /// <param name="parseFailed">
     /// Told why the first list's ads couldn't be parsed ahead, as they then are as the list is worked out, or
-    /// why one listing's text, event location or venue address couldn't be parsed, once per text, as it is then listed
-    /// with no times or no addresses, an event with its location as text and a venue not at all.
+    /// why one listing's text, times, tags, event or venue address couldn't be read, once per text, as it is then listed
+    /// with no times or no addresses, tagged by its source's rating alone, an event as sent and a venue not at all.
     /// </param>
     /// <param name="zone">The zone days and day headings are in.</param>
     public BrowserList(
@@ -645,7 +651,7 @@ public sealed class BrowserList
             }
 
             var stillListed = Schedules.StillListed(listing.Source, listing.LastSeen, now, configuration.RefreshCooldownMinutes);
-            yield return (row with { Schedule = Schedules.ForAd(times, listing.LastSeen, adRegion, stillListed, now, unstated, listing.FirstSeen) }, address);
+            yield return (row with { Schedule = AdSchedule(listing, ref times, adRegion, stillListed, now, unstated) }, address);
         }
     }
 
@@ -716,7 +722,19 @@ public sealed class BrowserList
         // Stryker disable once Boolean : a memo miss only works the tagging out again
         if (!taggings.TryGetValue(key, out var entry) || !entry.Fields.Same(fields))
         {
-            entry = (fields, ListingTags.Of(listing));
+            Tagging tagging;
+            // One listing the tagger fails on is tagged by its source's rating fields alone rather than stopping the list
+            try
+            {
+                tagging = TagListing(listing);
+            }
+            catch (Exception e)
+            {
+                tagging = ListingTags.AsSent(listing);
+                parseFailed(e);
+            }
+
+            entry = (fields, tagging);
             taggings[key] = entry;
         }
 
@@ -773,14 +791,14 @@ public sealed class BrowserList
                     if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields))
                     {
                         RpEventCalendar.Shown shown;
-                        // One event the parser fails on is listed with its location as text, as one in the open world
+                        // One event the parser fails on is listed as sent, its location as text, as one in the open world
                         try
                         {
                             shown = ShowEvent(listing, parser);
                         }
                         catch (Exception e)
                         {
-                            shown = RpEventCalendar.Show(listing, null);
+                            shown = RpEventCalendar.AsSent(listing);
                             parseFailed(e);
                         }
 
@@ -810,7 +828,7 @@ public sealed class BrowserList
 
                     var times = AdTimes(listing);
                     var stillListed = Schedules.StillListed(listing.Source, listing.LastSeen, now, configuration.RefreshCooldownMinutes);
-                    var schedule = Schedules.ForAd(times, listing.LastSeen, adRegion, stillListed, now, firstSeen: listing.FirstSeen);
+                    var schedule = AdSchedule(listing, ref times, adRegion, stillListed, now, null);
                     // It changes when it stops counting as listed, and one listing nothing now may list a time once it comes within range
                     ChangesAt(Schedules.ListedUntil(listing.Source, listing.LastSeen, configuration.RefreshCooldownMinutes), now);
                     // Stryker disable once Statement : no input found where the ad is then dropped and this comes before the list's next change
@@ -956,6 +974,27 @@ public sealed class BrowserList
         }
 
         return entry.Times;
+    }
+
+    /// <summary>
+    /// An ad's schedule from its times. One whose times can't be placed is from then on taken as stating
+    /// none, open while it is listed, and told of once.
+    /// </summary>
+    private ListingSchedule AdSchedule(
+        CachedListing listing, ref IReadOnlyList<OpeningTime> times, PartyFinderRegion region, bool listed, DateTimeOffset now, TimeZoneInfo? unstated)
+    {
+        try
+        {
+            return ScheduleAd(times, listing.LastSeen, region, listed, now, unstated, listing.FirstSeen);
+        }
+        catch (Exception e)
+        {
+            parseFailed(e);
+            times = [];
+            var key = (listing.Source, listing.Id);
+            adTimes[key] = adTimes[key] with { Times = times };
+            return Schedules.ForAd(times, listing.LastSeen, region, listed, now);
+        }
     }
 
     /// <summary>A listing's title as the font can draw it, or "(untitled)".</summary>

@@ -40,8 +40,14 @@ public sealed partial class ListingCache
     /// </summary>
     public AddressParser? Parser { get; set; }
 
-    /// <summary>Told why an ad couldn't be titled, once per text, as it is then titled by its first line.</summary>
-    public Action<Exception>? TitleFailed { get; set; }
+    /// <summary>
+    /// Told why an ad's text couldn't be normalised or titled, once per text, as it is then read as sent or
+    /// titled by its first line.
+    /// </summary>
+    public Action<Exception>? TextFailed { get; set; }
+
+    /// <summary>Normalises an ad's text (<see cref="PartyFinderText.Normalise(string)"/>); tests swap it for one that throws.</summary>
+    internal Func<string, NormalisedText> NormaliseAd { get; init; } = PartyFinderText.Normalise;
 
     /// <summary>Titles an ad (<see cref="ListingDetails.Title(NormalisedText, AddressParser?, string?, DateOnly)"/>); tests swap it for one that throws.</summary>
     internal Func<NormalisedText, AddressParser?, string?, DateOnly, string> TitleAd { get; init; } = ListingDetails.Title;

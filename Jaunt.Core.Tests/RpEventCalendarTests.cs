@@ -440,4 +440,19 @@ public class RpEventCalendarTests
         Assert.Equal(Shown(RowJson()) with { Links = [] }, shown with { Links = [] });
         Assert.Equal(Shown(RowJson()).Links, shown.Links);
     }
+
+    [Fact]
+    public void AsSentCutsTheTitleAndLeavesABlankLocationAndRatingOut()
+    {
+        var listing = Recorded(RowJson());
+        listing.Title = " [M] " + new string('x', 70) + "\nSecond line";
+        listing.Location = "  ";
+        listing.Rating = " ";
+
+        var shown = RpEventCalendar.AsSent(listing);
+
+        // Its first line, cut as every title is, rating tag and all
+        Assert.Equal(("[M] " + new string('x', 55) + "…", null, null, null), (shown.Title, shown.Address, shown.Location, shown.Rating));
+        Assert.Empty(shown.Links);
+    }
 }
