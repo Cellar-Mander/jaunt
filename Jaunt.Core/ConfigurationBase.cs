@@ -28,7 +28,7 @@ public abstract class ConfigurationBase
     public int RefreshCooldownMinutes { get; set; } = RefreshPolicy.DefaultCooldownMinutes;
 
     /// <summary>
-    /// Settings → Data: after each RP calendar fetch, look up where its <c>xiv.fyi</c> links lead
+    /// Settings → Data: look up where the <c>xiv.fyi</c> links of RP calendar events in view lead
     /// (<see cref="Forwarders"/>). Off until the player turns it on, as it contacts a host the sources don't.
     /// </summary>
     public bool ResolveForwarders { get; set; }

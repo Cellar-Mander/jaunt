@@ -9,22 +9,19 @@ namespace Jaunt.Core.Listings;
 /// Where the FFXIV RP Event Calendar's <c>xiv.fyi</c> forwarder links lead, by forwarder code, so a
 /// calendar event shows, copies and matches on the organiser's own site. Each code is looked up with one
 /// GET that doesn't follow the redirect, keeping the redirect's <c>Location</c>; only when the player turns
-/// it on in Settings, and only after a calendar fetch. The rules are in <c>docs/design.md</c> under
-/// "Forwarder links".
+/// it on in Settings, and only as the event's entry comes into view in the browser's list, paced by
+/// <see cref="Want"/>. The rules are in <c>docs/design.md</c> under "Forwarder links".
 /// </summary>
 /// <remarks>
-/// A lookup is recorded as tried before it is sent (<see cref="TakeDue"/>), so a code that fails,
+/// A lookup is recorded as tried before it is sent (<see cref="Want"/>), so a code that fails,
 /// or whose lookup never finishes, is tried again no sooner than <see cref="RetryAfter"/>. Only codes a
-/// cached calendar event links to are kept, so the store is no larger than the calendar. Not
-/// thread-safe: use from the cache's thread; <see cref="LookUpAsync"/> touches no store.
+/// cached calendar event links to are kept (<see cref="Prune"/>), so the store is no larger than the
+/// calendar. Not thread-safe: use from the cache's thread; <see cref="LookUpAsync"/> touches no store.
 /// </remarks>
 public sealed class Forwarders
 {
-    /// <summary>The most codes one calendar fetch looks up; the rest wait for the next fetch.</summary>
-    public const int MaxPerFetch = 50;
-
     /// <summary>The most lookups under way at once.</summary>
-    public const int MaxConcurrent = 4;
+    public const int MaxConcurrent = 2;
 
     /// <summary>The longest a target address may be; a longer one counts as no target.</summary>
     public const int MaxTargetLength = 2048;
@@ -37,6 +34,9 @@ public sealed class Forwarders
     /// <summary>How long one lookup may take, connecting included.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>The shortest time between two lookups' starts.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
+
     /// <summary>How long a code whose lookup failed waits before it is tried again.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromDays(1);
 
@@ -44,6 +44,9 @@ public sealed class Forwarders
 
     private readonly Dictionary<string, Forward> forwards = new(StringComparer.Ordinal);
     private readonly Action<bool> changed;
+    // Pacing, for this session only: when the next lookup may start, and how many are under way
+    private DateTimeOffset nextStart = DateTimeOffset.MinValue;
+    private int running;
 
     /// <summary>One code's lookup: where it leads, or null while it has led nowhere, and when it was last tried.</summary>
     public sealed record Forward(Uri? Target, DateTimeOffset Tried);
@@ -106,88 +109,62 @@ public sealed class Forwarders
         CodeOf(link) is { } code && forwards.TryGetValue(code, out var forward) && forward.Target is { } target ? target : link;
 
     /// <summary>
-    /// The codes cached calendar events link to that are due a lookup, at most <see cref="MaxPerFetch"/>,
-    /// each recorded as tried now: those never tried, and those that led nowhere and were last tried at
-    /// least <see cref="RetryAfter"/> ago (or after now, the clock having moved back). Codes no event
-    /// links to any more are dropped.
+    /// Whether to look a code up now, as an entry linking to it is in view, recording it as tried now if so.
+    /// It is due if never tried, or if it led nowhere and was last tried at least <see cref="RetryAfter"/> ago
+    /// (or after now, the clock having moved back); and it starts only once <see cref="Interval"/> has passed
+    /// since the last start, with fewer than <see cref="MaxConcurrent"/> under way and, for a new code, fewer
+    /// than <see cref="MaxKept"/> kept. Cheap enough to call every frame: allocates only when it starts one.
+    /// Tell <see cref="Found"/> how each lookup it starts ends.
     /// </summary>
-    public IReadOnlyList<string> TakeDue(IEnumerable<CachedListing> listings, DateTimeOffset now)
+    public bool Want(string code, DateTimeOffset now)
     {
-        var linked = Linked(listings);
-        var dropped = Drop(linked);
+        var known = forwards.TryGetValue(code, out var forward);
+        if (known && (forward!.Target is not null || now - forward.Tried < RetryAfter && forward.Tried <= now))
+            return false;
+        // A start more than an interval ahead means the clock moved back
+        var paced = now < nextStart && nextStart - now <= Interval;
+        if (paced || running >= MaxConcurrent || !known && forwards.Count >= MaxKept)
+            return false;
 
-        var due = new List<string>();
-        foreach (var code in linked)
-        {
-            if (due.Count == MaxPerFetch)
-                break;
-            // Once full, a new code waits for room; known ones are still retried
-            if (forwards.Count >= MaxKept && !forwards.ContainsKey(code))
-                continue;
-            if (forwards.TryGetValue(code, out var forward)
-                && (forward.Target is not null || now - forward.Tried < RetryAfter && forward.Tried <= now))
-                continue;
-            forwards[code] = new Forward(forward?.Target, now);
-            due.Add(code);
-        }
-
-        if (dropped.Any || due.Count > 0)
-            Changed(dropped.Shown);
-        return due;
-    }
-
-    /// <summary>Drops the codes no cached calendar event links to any more, as after listings are cleared or expire.</summary>
-    internal void Prune(IEnumerable<CachedListing> listings)
-    {
-        if (Drop(Linked(listings)) is { Any: true } dropped)
-            Changed(dropped.Shown);
-    }
-
-    // Whether any code was dropped, and whether one that led somewhere was
-    private (bool Any, bool Shown) Drop(List<string> linked)
-    {
-        var kept = new HashSet<string>(linked, StringComparer.Ordinal);
-        var dropped = forwards.Where(pair => !kept.Contains(pair.Key)).ToList();
-        foreach (var (code, _) in dropped)
-            forwards.Remove(code);
-        return (dropped.Count > 0, dropped.Exists(pair => pair.Value.Target is not null));
-    }
-
-    /// <summary>Records what lookups found; a code with no target stays as tried, and one dropped meanwhile isn't added back.</summary>
-    public void Record(IEnumerable<(string Code, Uri? Target)> found)
-    {
-        var any = false;
-        foreach (var (code, target) in found)
-        {
-            if (target is null || !forwards.TryGetValue(code, out var forward))
-                continue;
-            forwards[code] = forward with { Target = target };
-            any = true;
-        }
-
-        if (any)
-            Changed(true);
+        forwards[code] = new Forward(forward?.Target, now);
+        nextStart = now + Interval;
+        running++;
+        Changed(false);
+        return true;
     }
 
     /// <summary>
-    /// Looks each code up with a GET to <c>https://xiv.fyi/&lt;code&gt;</c> that reads only the response's
-    /// headers, <see cref="MaxConcurrent"/> at a time, each given <paramref name="timeout"/>. A lookup that
-    /// fails, times out or gives no <see cref="Target"/> finds none.
+    /// Records how a lookup <see cref="Want"/> started ended: where it leads, or null for nowhere, which
+    /// leaves the code as tried. A code dropped meanwhile isn't added back.
     /// </summary>
-    /// <param name="http">A client that doesn't follow redirects (<see cref="Handler"/>).</param>
-    public static async Task<IReadOnlyList<(string Code, Uri? Target)>> LookUpAsync(
-        HttpClient http, IReadOnlyList<string> codes, TimeSpan timeout, CancellationToken token)
+    public void Found(string code, Uri? target)
     {
-        var found = new (string, Uri?)[codes.Count];
-        var options = new ParallelOptions { MaxDegreeOfParallelism = MaxConcurrent, CancellationToken = token };
-        await Parallel.ForEachAsync(Enumerable.Range(0, codes.Count), options, async (i, cancel) =>
-        {
-            found[i] = (codes[i], await LookUpAsync(http, codes[i], timeout, cancel).ConfigureAwait(false));
-        }).ConfigureAwait(false);
-        return found;
+        running = Math.Max(0, running - 1);
+        if (target is null || !forwards.TryGetValue(code, out var forward))
+            return;
+        forwards[code] = forward with { Target = target };
+        Changed(true);
     }
 
-    private static async Task<Uri?> LookUpAsync(HttpClient http, string code, TimeSpan timeout, CancellationToken token)
+    /// <summary>Drops the codes no cached calendar event links to any more: after a calendar fetch, and when listings are cleared or expire.</summary>
+    public void Prune(IEnumerable<CachedListing> listings)
+    {
+        var linked = Linked(listings);
+        var dropped = forwards.Where(pair => !linked.Contains(pair.Key)).ToList();
+        foreach (var (code, _) in dropped)
+            forwards.Remove(code);
+        if (dropped.Count > 0)
+            Changed(dropped.Exists(pair => pair.Value.Target is not null));
+    }
+
+    /// <summary>
+    /// Looks a code up with a GET to <c>https://xiv.fyi/&lt;code&gt;</c> that reads only the response's
+    /// headers, given <paramref name="timeout"/>. A lookup that fails, times out or gives no
+    /// <see cref="Target"/> finds none (null).
+    /// </summary>
+    /// <param name="http">A client that doesn't follow redirects (<see cref="Handler"/>).</param>
+    /// <exception cref="OperationCanceledException"><paramref name="token"/> was cancelled.</exception>
+    public static async Task<Uri?> LookUpAsync(HttpClient http, string code, TimeSpan timeout, CancellationToken token)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(timeout);
@@ -197,7 +174,7 @@ public sealed class Forwarders
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             return Target(response.StatusCode, response.Headers.Location);
         }
-        // Any failure of one lookup, the network's or the handler's, finds nothing; only unloading stops the others
+        // Any failure, the network's or the handler's, finds nothing; only unloading stops it
         // Stryker disable once Block : with the block removed the method returns default, which is null too
         catch (Exception) when (!token.IsCancellationRequested)
         {
@@ -222,18 +199,16 @@ public sealed class Forwarders
         forwards[code] = new Forward(Target(HttpStatusCode.Found, target), tried);
     }
 
-    // In the order the cache holds the events, so which codes wait for the next fetch is the same each time
-    private static List<string> Linked(IEnumerable<CachedListing> listings)
+    private static HashSet<string> Linked(IEnumerable<CachedListing> listings)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var codes = new List<string>();
+        var codes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var listing in listings)
         {
             if (listing.Source != ListingSource.RpEventCalendar)
                 continue;
             foreach (var text in listing.LinkTexts)
             {
-                if (Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && CodeOf(uri) is { } code && seen.Add(code))
+                if (Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) && CodeOf(uri) is { } code)
                     codes.Add(code);
             }
         }

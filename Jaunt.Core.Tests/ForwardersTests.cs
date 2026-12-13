@@ -118,131 +118,189 @@ public class ForwardersTests
         Assert.Null(Target(HttpStatusCode.Found, longest + "a"));
     }
 
-    // Due lookups and retries
+    // Wanting and pacing
 
-    [Fact]
-    public void EachNewCodeIsDueOnceAndRecordedAsTriedBeforeItIsLookedUp()
+    // Each lookup starts an interval after the last, so pacing never holds a test's lookup back
+    private DateTimeOffset clock = Now;
+
+    private void LookUp(string code, Uri? target)
     {
-        CalendarEvent("a", "https://xiv.fyi/gbL8");
-        CalendarEvent("b", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK");
-        cache.TakeChanges();
-
-        Assert.Equal(["gbL8", "k1yK"], Forwards.TakeDue(cache.Listings, Now));
-        Assert.Equal(Now, Forwards.All["gbL8"].Tried);
-        Assert.Null(Forwards.All["gbL8"].Target);
-        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
-        Assert.Empty(Forwards.TakeDue(cache.Listings, Now));
-        Assert.Empty(Forwards.TakeDue(cache.Listings, Now.AddMinutes(1)));
+        Assert.True(Forwards.Want(code, clock));
+        clock += Forwarders.Interval;
+        Forwards.Found(code, target);
     }
 
     [Fact]
-    public void OnlyCalendarEventsForwarderLinksAreLookedUp()
+    public void AWantedCodeStartsOnceAndIsRecordedAsTriedBeforeItIsLookedUp()
     {
-        CalendarEvent("a", "https://example.com/", "not a link", "https://xiv.fyi/", " https://xiv.fyi/gbL8 ");
-        var venue = cache.Seen(ListingSource.Partake, "p", "Gala", Now);
-        venue.LinkTexts = ["https://xiv.fyi/k1yK"];
+        CalendarEvent("a", "https://xiv.fyi/gbL8");
+        cache.TakeChanges();
 
-        Assert.Equal(["gbL8"], Forwards.TakeDue(cache.Listings, Now));
+        Assert.True(Forwards.Want("gbL8", Now));
+
+        Assert.Equal(new Forwarders.Forward(null, Now), Forwards.All["gbL8"]);
+        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
+        Assert.False(Forwards.Want("gbL8", Now));
+        Forwards.Found("gbL8", null);
+        Assert.False(Forwards.Want("gbL8", Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void LookupsStartAtMostOneAnIntervalApart()
+    {
+        Assert.True(Forwards.Want("a", Now));
+        Forwards.Found("a", null);
+
+        Assert.False(Forwards.Want("b", Now + Forwarders.Interval - TimeSpan.FromMilliseconds(1)));
+        Assert.True(Forwards.Want("b", Now + Forwarders.Interval));
+    }
+
+    [Fact]
+    public void AtMostTwoLookupsRunAtOnce()
+    {
+        Assert.True(Forwards.Want("a", Now));
+        Assert.True(Forwards.Want("b", Now.AddSeconds(1)));
+        Assert.False(Forwards.Want("c", Now.AddSeconds(2)));
+
+        Forwards.Found("a", Site);
+
+        Assert.True(Forwards.Want("c", Now.AddSeconds(2)));
+    }
+
+    [Fact]
+    public void ALookupEndingTwiceFreesOnlyItsOwnPlace()
+    {
+        Assert.True(Forwards.Want("a", Now));
+        Forwards.Found("a", null);
+        Forwards.Found("a", null);
+
+        Assert.True(Forwards.Want("b", Now.AddSeconds(1)));
+        Assert.True(Forwards.Want("c", Now.AddSeconds(2)));
+        Assert.False(Forwards.Want("d", Now.AddSeconds(3)));
+    }
+
+    [Fact]
+    public void PacingStartsAgainWhenTheClockMovesBack()
+    {
+        Assert.True(Forwards.Want("a", Now));
+        Forwards.Found("a", null);
+
+        Assert.True(Forwards.Want("b", Now.AddHours(-1)));
     }
 
     [Fact]
     public void ACodeThatLedNowhereIsTriedAgainOnlyADayLater()
     {
-        CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", null)]);
+        LookUp("gbL8", null);
 
-        Assert.Empty(Forwards.TakeDue(cache.Listings, Now + Forwarders.RetryAfter - TimeSpan.FromSeconds(1)));
-        Assert.Equal(["gbL8"], Forwards.TakeDue(cache.Listings, Now + Forwarders.RetryAfter));
-        Assert.Empty(Forwards.TakeDue(cache.Listings, Now + Forwarders.RetryAfter + TimeSpan.FromHours(8)));
+        Assert.False(Forwards.Want("gbL8", Now + Forwarders.RetryAfter - TimeSpan.FromSeconds(1)));
+        Assert.True(Forwards.Want("gbL8", Now + Forwarders.RetryAfter));
+        Forwards.Found("gbL8", null);
+        Assert.False(Forwards.Want("gbL8", Now + Forwarders.RetryAfter + TimeSpan.FromHours(8)));
     }
 
     [Fact]
     public void ACodeTriedAfterNowIsTriedAgainAsTheClockMovedBack()
     {
-        CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
+        LookUp("gbL8", null);
 
-        Assert.Equal(["gbL8"], Forwards.TakeDue(cache.Listings, Now.AddSeconds(-1)));
+        Assert.True(Forwards.Want("gbL8", Now.AddDays(-1)));
     }
 
     [Fact]
     public void ACodeThatLedSomewhereIsNeverLookedUpAgain()
     {
-        CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site)]);
+        LookUp("gbL8", Site);
 
-        Assert.Empty(Forwards.TakeDue(cache.Listings, Now.AddDays(30)));
+        Assert.False(Forwards.Want("gbL8", Now.AddDays(30)));
         Assert.Equal(Site, Forwards.All["gbL8"].Target);
     }
 
     [Fact]
-    public void AFetchLooksUpAtMost50AndTheRestNextTime()
+    public void TriedCodesAreSavedWithoutRedrawingTheList()
     {
-        var codes = Enumerable.Range(0, 60).Select(i => $"c{i}").ToList();
-        CalendarEvent("a", [.. codes.Select(c => $"https://xiv.fyi/{c}")]);
-
-        Assert.Equal(codes.Take(Forwarders.MaxPerFetch), Forwards.TakeDue(cache.Listings, Now));
-        Assert.Equal(codes.Skip(Forwarders.MaxPerFetch), Forwards.TakeDue(cache.Listings, Now.AddHours(8)));
-    }
-
-    [Fact]
-    public void CodesNoEventLinksToAreDropped()
-    {
-        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK");
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site)]);
-        listing.LinkTexts = ["https://xiv.fyi/k1yK"];
         cache.TakeChanges();
+        var changes = (cache.Changes, Forwards.Changes);
 
-        Forwards.TakeDue(cache.Listings, Now.AddHours(8));
+        LookUp("gbL8", null);
 
-        Assert.Equal(["k1yK"], Forwards.All.Keys);
+        Assert.Equal(changes, (cache.Changes, Forwards.Changes));
         Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
     }
 
     [Fact]
-    public void NothingDueAndNothingDroppedIsNoChange()
+    public void FindingASiteRedrawsTheListAndIsSaved()
     {
-        CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
+        Assert.True(Forwards.Want("gbL8", Now));
         cache.TakeChanges();
         var changes = (cache.Changes, Forwards.Changes);
 
-        Forwards.TakeDue(cache.Listings, Now.AddHours(1));
-        Forwards.Record([("gbL8", null)]);
+        Forwards.Found("gbL8", Site);
+
+        Assert.True(cache.Changes > changes.Item1 && Forwards.Changes > changes.Item2);
+        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
+    }
+
+    [Fact]
+    public void ALookupOfACodeDroppedMeanwhileIsNotRecorded()
+    {
+        CalendarEvent("a", "https://xiv.fyi/gbL8").LinkTexts = [];
+        Assert.True(Forwards.Want("gbL8", Now));
+        Forwards.Prune(cache.Listings);
+
+        Forwards.Found("gbL8", Site);
+
+        Assert.Empty(Forwards.All);
+    }
+
+    // Pruning
+
+    [Fact]
+    public void CodesNoCalendarEventLinksToAreDropped()
+    {
+        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK");
+        var partake = cache.Seen(ListingSource.Partake, "p", "Gala", Now);
+        partake.LinkTexts = ["https://xiv.fyi/ZE2J"];
+        LookUp("gbL8", Site);
+        LookUp("k1yK", null);
+        LookUp("ZE2J", Site);
+        listing.LinkTexts = ["not a link", " https://xiv.fyi/k1yK "];
+        cache.TakeChanges();
+        var changes = Forwards.Changes;
+
+        Forwards.Prune(cache.Listings);
+
+        Assert.Equal(["k1yK"], Forwards.All.Keys);
+        Assert.True(Forwards.Changes > changes);
+        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
+    }
+
+    [Fact]
+    public void DroppingOnlyCodesThatLedNowhereDoesntRedrawTheList()
+    {
+        LookUp("gbL8", null);
+        var changes = (cache.Changes, Forwards.Changes);
+        cache.TakeChanges();
+
+        Forwards.Prune(cache.Listings);
+
+        Assert.Empty(Forwards.All);
+        Assert.Equal(changes, (cache.Changes, Forwards.Changes));
+        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
+    }
+
+    [Fact]
+    public void PruningWithNothingToDropIsNoChange()
+    {
+        CalendarEvent("a", "https://xiv.fyi/gbL8");
+        LookUp("gbL8", Site);
+        cache.TakeChanges();
+        var changes = (cache.Changes, Forwards.Changes);
+
+        Forwards.Prune(cache.Listings);
 
         Assert.Equal(changes, (cache.Changes, Forwards.Changes));
         Assert.Empty(cache.TakeChanges());
-    }
-
-    [Fact]
-    public void CodesTriedAreSavedWithoutRedrawingTheList()
-    {
-        CalendarEvent("a", "https://xiv.fyi/gbL8");
-        cache.TakeChanges();
-        var changes = (cache.Changes, Forwards.Changes);
-
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", null)]);
-
-        Assert.Equal(changes, (cache.Changes, Forwards.Changes));
-        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
-    }
-
-    [Fact]
-    public void DroppingACodeThatLedSomewhereRedrawsTheList()
-    {
-        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site)]);
-        var changes = Forwards.Changes;
-        listing.LinkTexts = [];
-
-        Forwards.TakeDue(cache.Listings, Now);
-
-        Assert.True(Forwards.Changes > changes);
     }
 
     [Fact]
@@ -250,8 +308,8 @@ public class ForwardersTests
     {
         CalendarEvent("a", "https://xiv.fyi/gbL8");
         CalendarEvent("b", "https://xiv.fyi/k1yK").Favourite = true;
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site)]);
+        LookUp("gbL8", Site);
+        LookUp("k1yK", null);
         cache.TakeChanges();
 
         cache.ClearUnmarked();
@@ -261,30 +319,14 @@ public class ForwardersTests
     }
 
     [Fact]
-    public void ALookupOfACodeDroppedMeanwhileIsNotRecorded()
+    public void RemovingExpiredListingsDropsCodesNoEventLinksToEvenWhenNoneExpired()
     {
-        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
-        listing.LinkTexts = [];
-        Forwards.TakeDue(cache.Listings, Now);
+        CalendarEvent("a", "https://xiv.fyi/k1yK");
+        LookUp("gbL8", null);
 
-        Forwards.Record([("gbL8", Site)]);
+        Assert.Equal(0, cache.RemoveExpired(Now));
 
         Assert.Empty(Forwards.All);
-    }
-
-    [Fact]
-    public void RecordingATargetCountsAsAChange()
-    {
-        CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
-        cache.TakeChanges();
-        var changes = (cache.Changes, Forwards.Changes);
-
-        Forwards.Record([("gbL8", Site)]);
-
-        Assert.True(cache.Changes > changes.Item1 && Forwards.Changes > changes.Item2);
-        Assert.Contains(cache.TakeChanges(), f => f.Path == ListingCache.ForwardsFile);
     }
 
     // Resolving and showing
@@ -292,9 +334,8 @@ public class ForwardersTests
     [Fact]
     public void ALinkLookedUpResolvesToItsTargetAndOthersToThemselves()
     {
-        CalendarEvent("a", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK");
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site), ("k1yK", null)]);
+        LookUp("gbL8", Site);
+        LookUp("k1yK", null);
 
         Assert.Equal(Site, Forwards.Resolve(new Uri("https://www.xiv.fyi/gbL8/")));
         Assert.Equal(new Uri("https://xiv.fyi/k1yK"), Forwards.Resolve(new Uri("https://xiv.fyi/k1yK")));
@@ -303,26 +344,33 @@ public class ForwardersTests
     }
 
     [Fact]
-    public void ACalendarEventShowsTheSiteItsForwarderLeadsTo()
+    public void ACalendarEventShowsTheSiteItsForwarderLeadsToAndWhichCodesAreLeft()
     {
-        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Assert.Equal([new Uri("https://xiv.fyi/gbL8")], RpEventCalendar.Show(listing, TestGazetteer.Parser, Forwards).Links);
+        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK", "https://example.com/");
+        var before = RpEventCalendar.Show(listing, TestGazetteer.Parser, Forwards);
+        Assert.Equal(["gbL8", "k1yK"], before.ForwarderCodes);
 
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site)]);
+        LookUp("gbL8", Site);
+        LookUp("k1yK", null);
+        var after = RpEventCalendar.Show(listing, TestGazetteer.Parser, Forwards);
 
-        Assert.Equal([Site], RpEventCalendar.Show(listing, TestGazetteer.Parser, Forwards).Links);
-        Assert.Equal([new Uri("https://xiv.fyi/gbL8")], RpEventCalendar.Show(listing, TestGazetteer.Parser).Links);
+        Assert.Equal([Site, new Uri("https://xiv.fyi/k1yK"), new Uri("https://example.com/")], after.Links);
+        Assert.Equal(["k1yK"], after.ForwarderCodes);
+        Assert.Equal(new Uri("https://xiv.fyi/gbL8"), RpEventCalendar.Show(listing, TestGazetteer.Parser).Links[0]);
     }
 
     [Fact]
     public void TwoForwardersToOneSiteShowItOnce()
     {
-        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK");
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site), ("k1yK", Site)]);
+        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK", "https://xiv.fyi/k1yK/");
+        Assert.Equal(["gbL8", "k1yK"], RpEventCalendar.Show(listing, TestGazetteer.Parser, Forwards).ForwarderCodes);
+        LookUp("gbL8", Site);
+        LookUp("k1yK", Site);
 
-        Assert.Equal([Site], RpEventCalendar.Show(listing, TestGazetteer.Parser, Forwards).Links);
+        var shown = RpEventCalendar.Show(listing, TestGazetteer.Parser, Forwards);
+
+        Assert.Equal([Site], shown.Links);
+        Assert.Empty(shown.ForwarderCodes);
     }
 
     // Saving
@@ -331,15 +379,15 @@ public class ForwardersTests
     public void LookupsSurviveARestart()
     {
         CalendarEvent("a", "https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK");
-        Forwards.TakeDue(cache.Listings, Now);
-        Forwards.Record([("gbL8", Site)]);
+        LookUp("gbL8", Site);
+        Assert.True(Forwards.Want("k1yK", Now.AddHours(1)));
         cache.ChangedAll();
 
         var loaded = Reload(cache);
 
         Assert.Equal(Site, loaded.Forwards.All["gbL8"].Target);
-        Assert.Equal(new Forwarders.Forward(null, Now), loaded.Forwards.All["k1yK"]);
-        Assert.Empty(loaded.Forwards.TakeDue(loaded.Listings, Now.AddHours(8)));
+        Assert.Equal(new Forwarders.Forward(null, Now.AddHours(1)), loaded.Forwards.All["k1yK"]);
+        Assert.False(loaded.Forwards.Want("k1yK", Now.AddHours(8)));
         Assert.Empty(loaded.TakeChanges());
     }
 
@@ -381,23 +429,9 @@ public class ForwardersTests
         var loaded = ListingCache.Load(path => path == ListingCache.ForwardsFile ? json : null, (_, e) => throw e);
         Assert.Equal(Forwarders.MaxKept, loaded.Forwards.All.Count);
 
-        var listing = loaded.Seen(ListingSource.RpEventCalendar, "a", "Social", Now);
-        listing.LinkTexts = ["https://xiv.fyi/new", .. known.Take(Forwarders.MaxKept).Select(c => $"https://xiv.fyi/{c}")];
-
-        Assert.Equal(known.Take(Forwarders.MaxPerFetch), loaded.Forwards.TakeDue(loaded.Listings, Now));
+        Assert.False(loaded.Forwards.Want("new", Now));
+        Assert.True(loaded.Forwards.Want("k0", Now));
         Assert.False(loaded.Forwards.All.ContainsKey("new"));
-    }
-
-    [Fact]
-    public void RemovingExpiredListingsDropsCodesNoEventLinksToEvenWhenNoneExpired()
-    {
-        var listing = CalendarEvent("a", "https://xiv.fyi/gbL8");
-        Forwards.TakeDue(cache.Listings, Now);
-        listing.LinkTexts = ["https://xiv.fyi/k1yK"];
-
-        Assert.Equal(0, cache.RemoveExpired(Now));
-
-        Assert.Empty(Forwards.All);
     }
 
     private static ListingCache Reload(ListingCache saved)
@@ -409,58 +443,48 @@ public class ForwardersTests
     // Looking up
 
     [Fact]
-    public async Task EachCodeIsOneGetToTheForwarderThatKeepsTheRedirectWithoutFollowingIt()
+    public async Task ALookupIsOneGetToTheForwarderThatKeepsTheRedirectWithoutFollowingIt()
     {
         using var network = new FakeForwarder(_ => Redirect(Site));
         using var http = new HttpClient(network);
 
-        var found = await Forwarders.LookUpAsync(http, ["gbL8", "k1yK"], Forwarders.Timeout, CancellationToken.None);
+        var found = await Forwarders.LookUpAsync(http, "gbL8", Forwarders.Timeout, CancellationToken.None);
 
-        Assert.Equal([("gbL8", Site), ("k1yK", Site)], found);
-        Assert.Equal(["https://xiv.fyi/gbL8", "https://xiv.fyi/k1yK"], network.Requests.Order(StringComparer.Ordinal));
-        Assert.All(network.Methods, m => Assert.Equal(HttpMethod.Get, m));
+        Assert.Equal(Site, found);
+        Assert.Equal(["https://xiv.fyi/gbL8"], network.Requests);
+        Assert.Equal([HttpMethod.Get], network.Methods);
     }
 
-    [Fact]
-    public async Task ALookupThatFailsOrTimesOutFindsNothingAndTheOthersStillDo()
+    [Theory]
+    [InlineData("fail")]
+    [InlineData("odd")]
+    [InlineData("slow")]
+    [InlineData("missing")]
+    [InlineData("script")]
+    public async Task ALookupThatFailsOrTimesOutFindsNothing(string code)
     {
-        using var network = new FakeForwarder(code => code switch
+        using var network = new FakeForwarder(c => c switch
         {
             "fail" => throw new HttpRequestException("no network"),
             "odd" => throw new InvalidOperationException("handler fault"),
-            "slow" => null,
             "missing" => new HttpResponseMessage(HttpStatusCode.NotFound),
             "script" => Redirect(new Uri("javascript:alert(1)")),
-            _ => Redirect(Site),
+            _ => null,
         });
         using var http = new HttpClient(network);
 
-        var found = await Forwarders.LookUpAsync(http, ["fail", "odd", "slow", "missing", "script", "ok"], TimeSpan.FromMilliseconds(200), CancellationToken.None);
-
-        Assert.Equal([("fail", null), ("odd", null), ("slow", null), ("missing", null), ("script", null), ("ok", Site)], found);
+        Assert.Null(await Forwarders.LookUpAsync(http, code, TimeSpan.FromMilliseconds(200), CancellationToken.None));
     }
 
     [Fact]
-    public async Task AtMostFourLookupsRunAtOnce()
-    {
-        using var network = new FakeForwarder(_ => Redirect(Site), delay: TimeSpan.FromMilliseconds(30));
-        using var http = new HttpClient(network);
-
-        await Forwarders.LookUpAsync(http, [.. Enumerable.Range(0, 12).Select(i => $"c{i}")], Forwarders.Timeout, CancellationToken.None);
-
-        Assert.Equal(12, network.Requests.Count);
-        Assert.InRange(network.MostAtOnce, 2, Forwarders.MaxConcurrent);
-    }
-
-    [Fact]
-    public async Task UnloadingStopsTheLookups()
+    public async Task UnloadingStopsALookup()
     {
         using var network = new FakeForwarder(_ => null);
         using var http = new HttpClient(network);
         using var stopping = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => Forwarders.LookUpAsync(http, ["gbL8"], Forwarders.Timeout, stopping.Token));
+            () => Forwarders.LookUpAsync(http, "gbL8", Forwarders.Timeout, stopping.Token));
     }
 
     [Fact]
@@ -472,6 +496,38 @@ public class ForwardersTests
         Assert.False(handler.UseProxy);
         Assert.NotNull(handler.ConnectCallback);
         Assert.Equal(Forwarders.Timeout, handler.ConnectTimeout);
+    }
+
+    [Fact]
+    public async Task ALookupStartedOffTheGameThreadIsRecordedWhenApplied()
+    {
+        using var network = new FakeForwarder(_ => Redirect(Site));
+        using var lookups = new ForwarderLookups(network, "Jaunt/test");
+        Assert.False(lookups.Apply(Forwards));
+        Assert.True(Forwards.Want("gbL8", Now));
+
+        await lookups.Start("gbL8");
+
+        Assert.Null(Forwards.All["gbL8"].Target);
+        Assert.True(lookups.Apply(Forwards));
+        Assert.Equal(Site, Forwards.All["gbL8"].Target);
+        Assert.False(lookups.Apply(Forwards));
+        Assert.Equal(["Jaunt/test"], network.UserAgents);
+    }
+
+    [Fact]
+    public async Task DisposingTheLookupsStopsThoseUnderWayQuietly()
+    {
+        using var network = new FakeForwarder(_ => null);
+        Task running;
+        using (var lookups = new ForwarderLookups(network, "Jaunt/test"))
+        {
+            running = lookups.Start("gbL8");
+            await network.Started.Task;
+        }
+
+        await running;
+        Assert.True(running.IsCompletedSuccessfully);
     }
 
     private static HttpResponseMessage Redirect(Uri to)
@@ -491,6 +547,10 @@ public class ForwardersTests
 
         public List<HttpMethod> Methods { get; } = [];
 
+        public List<string> UserAgents { get; } = [];
+
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public int MostAtOnce => Volatile.Read(ref mostAtOnce);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -499,7 +559,10 @@ public class ForwardersTests
             {
                 Requests.Add(request.RequestUri!.AbsoluteUri);
                 Methods.Add(request.Method);
+                UserAgents.Add(request.Headers.UserAgent.ToString());
             }
+
+            Started.TrySetResult();
 
             var now = Interlocked.Increment(ref atOnce);
             int most;

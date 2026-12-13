@@ -50,8 +50,8 @@ public sealed class ConfigWindow : Window, IDisposable
         "The event is the listing's next opening with a stated start; with no closing time it is a moment at the start.");
 
     private static readonly Utf8Text ForwardersHelp = new(
-        "Most FFXIV RP Event Calendar events link to an xiv.fyi short link. With this on, after each calendar fetch " +
-        "Jaunt asks xiv.fyi, the calendar's link forwarder, where new ones lead (up to 50 a fetch), without visiting the sites, " +
+        "Most FFXIV RP Event Calendar events link to an xiv.fyi short link. With this on, as events come into view in the list, " +
+        "Jaunt asks xiv.fyi, the calendar's link forwarder, where their links lead (one a second at most), without visiting the sites, " +
         "so events show, copy and match the organiser's own website.\n" +
         "While it is off, Jaunt never contacts xiv.fyi; links looked up before keep showing their site.");
 

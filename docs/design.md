@@ -218,8 +218,9 @@ expanded until collapsed; which are expanded is saved too. Each change saves at 
   source fetched by data centre) was last requested,
   whether or not the request succeeded, and saves it with the listings. It is used only for the
   cooldown, never shown, and survives Clear cached listings, expiry and reloads.
-- **Look up where RP calendar links lead**: off by default. When on, each RP calendar fetch looks up
-  where its new `xiv.fyi` links lead (see "Forwarder links"); while off, `xiv.fyi` is never contacted.
+- **Look up where RP calendar links lead**: off by default. When on, the browser looks up where the
+  `xiv.fyi` links of calendar events in view lead, a few a second (see "Forwarder links"); while off,
+  `xiv.fyi` is never contacted.
   Its help says so.
 - **Time format**: System, 12-hour (`8:05 PM`) or 24-hour (`20:05`). System is 12-hour when the
   locale's short time pattern has AM/PM.
@@ -487,17 +488,22 @@ looks codes up so events show, copy and match the organiser's own site:
 
 - **Code**: a link on `xiv.fyi` (with or without "www.", http or https) whose path is one segment of
   1 to 32 letters, digits, `-` or `_`, kept in its case. Any other link is never looked up.
-- **When**: only straight after a calendar fetch is recorded, never while drawing, never with the
-  setting off. The codes cached calendar events link to are due if never tried, or if they led
-  nowhere and were last tried at least a day ago (or after now, the clock having moved back); a
-  code that led somewhere is never looked up again. At most 50 a fetch, in the order the cache holds
-  the events; the rest wait for the next fetch. Each is recorded as tried before it is sent, so a
-  lookup cut short by unloading counts. Codes no cached event links to are dropped then, and when
-  listings are cleared or expire, so the file holds at most the cached events' codes, and never more
-  than 1,000. Recording that codes were tried saves the file but doesn't rework the list.
-- **Lookup**: one GET to `https://xiv.fyi/<code>`, reading only the response headers, never
-  following the redirect, with the User-Agent the sources get, through the public-address-only
-  handler (see "Icons and splash images"). Four at a time, each given 5 seconds. Nothing about the
+- **When**: only while an entry linking to the code is in view in the browser's list, never with
+  the setting off. Each calendar event's codes not yet looked up to a site are worked out when it is
+  shown, once per change; a drawn entry asks for its calendar members' codes every frame, which
+  costs no allocation until one starts. A code is due if never tried, or if it led nowhere and was
+  last tried at least a day ago (or after now, the clock having moved back); a code that led
+  somewhere is never looked up again. One lookup starts at most every second, and at most 2 run at
+  once, so a screenful of entries resolves within seconds and scrolling past many doesn't send a
+  burst; the list's own order (open now first, the region listed) decides which go first. Each is
+  recorded as tried before it is sent, so a lookup cut short by unloading counts. Codes no cached
+  event links to are dropped after each calendar fetch, and when listings are cleared or expire, so
+  the file holds at most the cached events' codes; a new code isn't looked up once 1,000 are kept,
+  while known ones are still retried. Recording that codes were tried saves the file but doesn't
+  rework the list; what a lookup found is recorded on the game thread at the next frame.
+- **Lookup**: one GET to `https://xiv.fyi/<code>`, off the game thread, reading only the response
+  headers, never following the redirect, with the User-Agent the sources get, through the
+  public-address-only handler (see "Icons and splash images"), given 5 seconds. Nothing about the
   player is sent; the organiser's site is never contacted.
 - **Target**: the `Location` of a `301`, `302`, `303`, `307` or `308`, when it is an absolute http or
   https address of at most 2,048 characters, with no user name or password, not on `xiv.fyi`, and not

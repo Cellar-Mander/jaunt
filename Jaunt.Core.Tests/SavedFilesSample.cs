@@ -114,8 +114,8 @@ internal static class SavedFilesSample
         RpEventCalendar.Record(cache, [new(
             "r-1", "Sample Market", "Siren", "Ul'dah", "Teen", ["https://xiv.fyi/Smpl"], [new(Now.AddDays(1), Now.AddDays(1).AddHours(2))], true,
             new DateOnly(2026, 11, 1), new("A made-up market.", true, ["SampleInvite"]))], Now.AddHours(-4));
-        cache.Forwards.TakeDue(cache.Listings, Now.AddHours(-4));
-        cache.Forwards.Record([("Smpl", new Uri("https://example.com/market"))]);
+        cache.Forwards.Want("Smpl", Now.AddHours(-4));
+        cache.Forwards.Found("Smpl", new Uri("https://example.com/market"));
         cache.SeenAd(ListingSource.Shout, Shouter, ShoutText, "Siren", Now.AddMinutes(-20), poster: Poster).Visited = true;
         cache.Find(ListingSource.FfxivVenues, "v-1")!.Favourite = true;
         cache.Find(ListingSource.Partake, "p-1")!.Visited = true;

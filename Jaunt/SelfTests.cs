@@ -125,7 +125,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         new Step("xivpf: first fetch records None ads beside the game's", XivpfFirstFetch),
         new Step("Partake: first fetch records upcoming events, then waits 8 h", PartakeFirstFetch),
         new Step("RP Event Calendar: first fetch records events, then waits 8 h", RpCalendarFirstFetch),
-        new Step("RP Event Calendar: xiv.fyi links are looked up after a fetch with the setting on", RpCalendarForwarders),
+        new Step("RP Event Calendar: an xiv.fyi link looked up shows the site it leads to", RpCalendarForwarders),
         new Step("The open listing browser and Settings draw without allocating", DrawsWithoutAllocating),
         new Step("Places outside housing are read from the game's data in English", PlacesFromGameData),
         new Step("Worlds' data centres, and ads' names leaving them and addresses out", AdNamesFromGameData),
@@ -523,16 +523,11 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         var cache = new ListingCache();
         var start = time.Now;
         var saves = 0;
-        using var forwarder = new FakeForwarder();
-        using var listings = FetchedListings.RpEventCalendar(
-            () => gazetteer.TravelRegion("Balmung"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++,
-            new FakeSource(RpCalendarJson), time, forwarder);
+        using var listings = FetchedListings.RpEventCalendar(() => gazetteer.TravelRegion("Balmung"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => saves++, new FakeSource(RpCalendarJson), time);
         listings.FetchIfDue();
         Check(cache.LastFetched(ListingSource.RpEventCalendar) == start, "the request wasn't recorded before it was sent");
         foreach (var wait in WaitFor(listings.Fetching, "the fetch"))
             yield return wait;
-
-        Check(forwarder.Requests == 0, $"xiv.fyi was asked {forwarder.Requests} times with the setting off");
 
         var tavern = cache.Find(ListingSource.RpEventCalendar, "st-a@google.com");
         Check(tavern is { Title: "[M] Self-test Tavern", ListedOn: "Balmung" }, "the tavern's name and server weren't kept as sent");
@@ -561,19 +556,26 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
     {
         var parser = new AddressParser(gazetteer);
         var cache = new ListingCache();
-        using var forwarder = new FakeForwarder();
-        var configuration = new Configuration { ResolveForwarders = true };
         using var listings = FetchedListings.RpEventCalendar(
-            () => gazetteer.TravelRegion("Balmung"), gazetteer, cache, configuration, Plugin.Framework, Plugin.Log, () => { },
-            new FakeSource(RpCalendarJson), new ManualTime(), forwarder);
+            () => gazetteer.TravelRegion("Balmung"), gazetteer, cache, new Configuration(), Plugin.Framework, Plugin.Log, () => { },
+            new FakeSource(RpCalendarJson), new ManualTime());
         listings.FetchIfDue();
-        foreach (var wait in WaitFor(listings.Fetching, "the fetch and lookup"))
+        foreach (var wait in WaitFor(listings.Fetching, "the fetch"))
             yield return wait;
 
-        Check(forwarder.Requests == 1, $"xiv.fyi was asked {forwarder.Requests} times, not once for the market's one link");
-        Check(forwarder.LastUri == new Uri("https://xiv.fyi/stMk"), $"the lookup asked {forwarder.LastUri}, not the market's link");
         var market = cache.Find(ListingSource.RpEventCalendar, "st-b@google.com");
-        var links = market is null ? [] : RpEventCalendar.Show(market, parser, cache.Forwards).Links;
+        var codes = market is null ? [] : RpEventCalendar.Show(market, parser, cache.Forwards).ForwarderCodes;
+        Check(codes.SequenceEqual(["stMk"]), $"the market's codes to look up are {string.Join(", ", codes)}, not its one xiv.fyi link");
+
+        using var forwarder = new FakeForwarder();
+        using var lookups = new ForwarderLookups(forwarder, FetchedListings.UserAgent);
+        Check(cache.Forwards.Want("stMk", DateTimeOffset.UtcNow), "the market's code wasn't due a lookup");
+        foreach (var wait in WaitFor(lookups.Start("stMk"), "the lookup"))
+            yield return wait;
+
+        Check(lookups.Apply(cache.Forwards), "the lookup's result wasn't applied");
+        Check(forwarder.Requests == 1 && forwarder.LastUri == new Uri("https://xiv.fyi/stMk"), $"asked xiv.fyi {forwarder.Requests} times, last for {forwarder.LastUri}");
+        var links = RpEventCalendar.Show(market!, parser, cache.Forwards).Links;
         Check(links.SequenceEqual([FakeForwarder.Site]), $"the market shows {string.Join(", ", links)}, not the site its link leads to");
     }
 

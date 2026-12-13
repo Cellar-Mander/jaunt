@@ -17,8 +17,8 @@ public partial class BrowserListTests
 
     private void LookUp(Uri? target)
     {
-        cache.Forwards.TakeDue(cache.Listings, Now);
-        cache.Forwards.Record([("gbL8", target)]);
+        Assert.True(cache.Forwards.Want("gbL8", Now));
+        cache.Forwards.Found("gbL8", target);
     }
 
     [Fact]
@@ -26,7 +26,9 @@ public partial class BrowserListTests
     {
         ForwardedEvent();
         var list = Refreshed(List());
-        Assert.Equal(["https://xiv.fyi/gbL8"], Assert.Single(Rows(list)).Details.Links.Select(l => l.Text));
+        var before = Assert.Single(Rows(list));
+        Assert.Equal(["https://xiv.fyi/gbL8"], before.Details.Links.Select(l => l.Text));
+        Assert.Equal(["gbL8"], Assert.Single(before.Members).CalendarEvent!.ForwarderCodes);
 
         LookUp(ForwardedSite);
 
@@ -34,6 +36,7 @@ public partial class BrowserListTests
         var row = Assert.Single(Rows(list));
         Assert.Equal([ForwardedSite], row.Details.Links.Select(l => l.Uri));
         Assert.Equal(ForwardedSite, CopyLinks.Choose(row.Details.Links, [(ListingSource.RpEventCalendar, "e")]).Uri);
+        Assert.Empty(Assert.Single(row.Members).CalendarEvent!.ForwarderCodes);
     }
 
     [Fact]

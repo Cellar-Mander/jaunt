@@ -101,7 +101,7 @@ public class RpEventCalendarTests
     public void ShowsAnEvent() =>
         Assert.Equal(
             new RpEventCalendar.Shown("Coco's Oasis", new HousingAddress("Alpha", WorldSource.Text, District.Goblet, 2, 8), null, "Mature", []),
-            Shown(RowJson()) with { Links = [] });
+            Shown(RowJson()) with { Links = [], ForwarderCodes = [] });
 
     [Fact]
     public void GroupsOccurrencesOfOneEventEarliestFirst()
@@ -437,8 +437,9 @@ public class RpEventCalendarTests
 
         var shown = RpEventCalendar.Show(back, TestGazetteer.Parser);
 
-        Assert.Equal(Shown(RowJson()) with { Links = [] }, shown with { Links = [] });
+        Assert.Equal(Shown(RowJson()) with { Links = [], ForwarderCodes = [] }, shown with { Links = [], ForwarderCodes = [] });
         Assert.Equal(Shown(RowJson()).Links, shown.Links);
+        Assert.Equal(Shown(RowJson()).ForwarderCodes, shown.ForwarderCodes);
     }
 
     [Fact]
