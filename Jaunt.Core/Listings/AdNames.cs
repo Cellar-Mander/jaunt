@@ -269,13 +269,10 @@ public static class AdNames
     /// </summary>
     private static bool LeadsToSlash(string text)
     {
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (IsDash(text, i) || Separators.Contains(text[i], StringComparison.Ordinal))
-                return text[i] == '/';
-        }
-
-        return false;
+        var i = 0;
+        while (i < text.Length && !IsDash(text, i) && !Separators.Contains(text[i], StringComparison.Ordinal))
+            i++;
+        return i < text.Length && text[i] == '/';
     }
 
     /// <summary>Whether the text is only tags: ratings, ages, "open now" and the like, or nothing.</summary>
