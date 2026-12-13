@@ -102,7 +102,7 @@ public static class AdNames
             // One with only a venue type in it labels the ad too, as [ BAR ] or (Cafe/AFK).
             if (!HasTag(inner) && !IsLabel(inner) && (NameOpeners.Contains(line[at], StringComparison.Ordinal) || pastWorld && line[at] == '<' && !inner.Any(char.IsLower)))
                 return Fit(inner);
-            if (Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsLabel(lead) && !worlds(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
+            if (!LeadsToSlash(inner) && Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsLabel(lead) && !worlds(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
                 return named;
             at = close + 1;
         }
@@ -251,15 +251,28 @@ public static class AdNames
         var start = at;
         for (var i = at; i < line.Length; i++)
         {
-            var c = line[i];
-            var dash = c is '-' or '–' or '—' or '~' && (i > 0 && line[i - 1] == ' ' || i + 1 < line.Length && line[i + 1] == ' ');
-            if (!dash && !Separators.Contains(c, StringComparison.Ordinal))
+            if (!IsDash(line, i) && !Separators.Contains(line[i], StringComparison.Ordinal))
                 continue;
             yield return line[start..i].Trim();
             start = i + 1;
         }
 
         yield return line[start..].Trim();
+    }
+
+    private static bool IsDash(string line, int i) =>
+        line[i] is '-' or '–' or '—' or '~' && (i > 0 && line[i - 1] == ' ' || i + 1 < line.Length && line[i + 1] == ' ');
+
+    /// <summary>
+    /// Whether the text's first segment ends at a slash, which joins it to the next as one more of a kind,
+    /// as "Relax/AFK" or "Immersive RP/SFW": the text before it is a tag too, though no tag word.
+    /// </summary>
+    private static bool LeadsToSlash(string text)
+    {
+        var i = 0;
+        while (i < text.Length && !IsDash(text, i) && !Separators.Contains(text[i], StringComparison.Ordinal))
+            i++;
+        return i < text.Length && text[i] == '/';
     }
 
     /// <summary>Whether the text is only tags: ratings, ages, "open now" and the like, or nothing.</summary>
