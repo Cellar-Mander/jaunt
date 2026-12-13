@@ -106,6 +106,12 @@ public sealed class BrowserList
     /// <summary>Reads an ad's addresses and links (<see cref="ListingDetails.Parse(AddressParser, NormalisedText, string?)"/>); tests swap it for one that throws.</summary>
     internal Func<AddressParser, NormalisedText, string?, ListingDetails> ParseDetails { get; init; } = ListingDetails.Parse;
 
+    /// <summary>Reads what the list shows for a calendar event, its location included (<see cref="RpEventCalendar.Show(CachedListing, AddressParser?)"/>); tests swap it for one that throws.</summary>
+    internal Func<CachedListing, AddressParser, RpEventCalendar.Shown> ShowEvent { get; init; } = RpEventCalendar.Show;
+
+    /// <summary>Reads what the list shows for a venue, its address included (<see cref="FfxivVenues.Show(CachedListing, Gazetteer)"/>); tests swap it for one that throws.</summary>
+    internal Func<CachedListing, Gazetteer, FfxivVenues.Shown> ShowVenue { get; init; } = FfxivVenues.Show;
+
     // Parsed once per ad text or event location and world, and derived once per venue's fields, so
     // drawing doesn't re-parse every frame
     private readonly Dictionary<(ListingSource, string), (string Text, string? ListedOn, ListingDetails Details)> parsed = [];
@@ -209,7 +215,8 @@ public sealed class BrowserList
     /// <param name="fold">Third-party text as the font can draw it, for titles, About and search.</param>
     /// <param name="parseFailed">
     /// Told why the first list's ads couldn't be parsed ahead, as they then are as the list is worked out, or
-    /// why one listing's text couldn't be parsed, once per text, as it is then listed with no times or no addresses.
+    /// why one listing's text, event location or venue address couldn't be parsed, once per text, as it is then listed
+    /// with no times or no addresses, an event with its location as text and a venue not at all.
     /// </param>
     /// <param name="zone">The zone days and day headings are in.</param>
     public BrowserList(
@@ -765,7 +772,19 @@ public sealed class BrowserList
                     // Stryker disable once Boolean : a memo miss only shows the event again
                     if (!shownEvents.TryGetValue(listing.Id, out var calendar) || !calendar.Fields.Same(fields))
                     {
-                        calendar = (fields, RpEventCalendar.Show(listing, parser));
+                        RpEventCalendar.Shown shown;
+                        // One event the parser fails on is listed with its location as text, as one in the open world
+                        try
+                        {
+                            shown = ShowEvent(listing, parser);
+                        }
+                        catch (Exception e)
+                        {
+                            shown = RpEventCalendar.Show(listing, null);
+                            parseFailed(e);
+                        }
+
+                        calendar = (fields, shown);
                         shownEvents[listing.Id] = calendar;
                     }
 
@@ -828,7 +847,20 @@ public sealed class BrowserList
         var venue = shownVenues.GetValueOrDefault(listing.Id);
         if (!ReferenceEquals(venue.Name, listing.Title) || !ReferenceEquals(venue.Fields, listing.Venue))
         {
-            venue = (listing.Title, listing.Venue, FfxivVenues.Show(listing, gazetteer));
+            FfxivVenues.Shown shown;
+            // One venue whose address fails is left out, as one with no address, rather than stopping the list
+            try
+            {
+                shown = ShowVenue(listing, gazetteer);
+            }
+            catch (Exception e)
+            {
+                // Stryker disable once Boolean : with no address the venue is never listed, and the list never reads a shown venue's AlwaysOpen
+                shown = new FfxivVenues.Shown(listing.ShownTitle, null, [], false);
+                parseFailed(e);
+            }
+
+            venue = (listing.Title, listing.Venue, shown);
             shownVenues[listing.Id] = venue;
         }
 

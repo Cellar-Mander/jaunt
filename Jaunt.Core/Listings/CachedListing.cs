@@ -49,14 +49,26 @@ public sealed class CachedListing
         {
             // A saved title is already a first line, normalised, perhaps cut or only the name
             var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
-            var name = Description.Length > 0
-                ? ListingDetails.Title(Normalised, parser, ListedOn, DateOnly.FromDateTime(LastSeen.UtcDateTime))
-                : AdNames.Find(line) ?? line;
+            var name = Description.Length > 0 ? AdName(line, parser) : AdNames.Find(line) ?? line;
             titled = new AdTitle(from, parser, ListedOn, name, line);
             adTitle = titled;
         }
 
         return titled;
+    }
+
+    // One ad the parser fails on is titled by its first line, as one it finds no name in, rather than stopping every reader of its title
+    private string AdName(string line, Text.AddressParser? parser)
+    {
+        try
+        {
+            return (Owner?.TitleAd ?? ListingDetails.Title)(Normalised, parser, ListedOn, DateOnly.FromDateTime(LastSeen.UtcDateTime));
+        }
+        catch (Exception e)
+        {
+            Owner?.TitleFailed?.Invoke(e);
+            return ListingDetails.Shorten(line);
+        }
     }
 
     // The world it is listed on too, as the parser reads an address that names none as on it
