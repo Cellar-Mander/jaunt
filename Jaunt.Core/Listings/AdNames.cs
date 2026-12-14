@@ -18,6 +18,9 @@ public static class AdNames
         "eu", "na", "oce", "jp",
     };
 
+    // Words that make a tag of the opening after them, as "Soft Opening" or "GRAND REOPENING", though no tag alone: "The Grand Hotel"
+    private static readonly HashSet<string> OpeningKinds = new(StringComparer.OrdinalIgnoreCase) { "grand", "soft" };
+
     // Words a name stops before: the ad goes on to say it is open, when, or who plays
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -135,7 +138,7 @@ public static class AdNames
         var words = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         // Tags and a time before the name, as in "18+ OPEN tonight at 9pm EST Name"
         var skip = 0;
-        while (skip < words.Length && (IsTags(words[skip]) || Stops(words, skip) || ClockSuffixes.Contains(words[skip])))
+        while (skip < words.Length && (IsTags(words[skip]) || Stops(words, skip) || ClockSuffixes.Contains(words[skip]) || IsOpeningKind(words, skip) || IsOpeningOf(words, skip)))
             skip++;
         // "Come by the Honeysuckle Teahouse", "Follow the stars to MIDNIGHT ECHOES": the name starts at
         // the first word with a capital after the invitation and the small words that join it on
@@ -177,7 +180,7 @@ public static class AdNames
             words = words[1..];
         // A rating or age after the name ends it, as in "Name 18+ NSFW"
         var end = 0;
-        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])))
+        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])) && !IsOpeningKind(words, end))
             end++;
         // "The DRUNKEN BARD Bards Choice Night", "A DEMON'S DEN Live DJs": the run in capitals may follow "The" or "A"
         var lead = end > 1 && (IsThe(words[0]) || words[0] == "A") && IsCapitals(words[1]) ? 1 : 0;
@@ -202,6 +205,18 @@ public static class AdNames
 
         return name;
     }
+
+    /// <summary>
+    /// Whether the word is "grand" or "soft" before an opening, which together tag the ad: "Soft Opening | Nova District",
+    /// "TECH-X CLUB GRAND OPENING". Not after a word in lower case, as the sentence "invite you to the grand reopening" goes on.
+    /// </summary>
+    private static bool IsOpeningKind(string[] words, int i) =>
+        i + 1 < words.Length && OpeningKinds.Contains(words[i]) && (i == 0 || !char.IsLower(words[i - 1][0]))
+        && words[i + 1].TrimEnd(Trailing).ToLowerInvariant() is "open" or "opening" or "reopening";
+
+    /// <summary>Whether the word is "of" after an opening, as "GRAND OPENING OF ANTIQUE Cafe" goes on to the name.</summary>
+    private static bool IsOpeningOf(string[] words, int i) =>
+        i > 0 && string.Equals(words[i], "of", StringComparison.OrdinalIgnoreCase) && string.Equals(words[i - 1], "opening", StringComparison.OrdinalIgnoreCase);
 
     private static bool Stops(string[] words, int i)
     {

@@ -148,6 +148,29 @@ public class AdNamesTests
     public void ReadsTheNameTheAdLeadsWith(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
 
     [Theory]
+    // "Grand" or "soft" before an opening is part of the tag, before the name or after it
+    [InlineData("Soft Opening | Nova District | Staff Recruitment . Goblin.Goblet.W29P35 Just vibing in an empty building tonight", "Nova District")]
+    [InlineData("Grand Opening! Take-A-Rest Saloon is open for business!", "Take-A-Rest Saloon")]
+    [InlineData("GRAND OPENING OF ANTIQUE Cafe | Today 6-9 pm ST | Light Odin Empy W3 P17", "ANTIQUE Cafe")]
+    [InlineData("TECH-X CLUB GRAND OPENING 8:30PM AEDT TONIGHT RAVANA MIST W15P4", "TECH-X CLUB")]
+    [InlineData("The BACKSTREET Soft Opening! RP Bar, Cocktails, and Bass.", "The BACKSTREET")]
+    [InlineData("[RP Venue] Hellsfire Roulette Tavern soft open! Come by and test the game", "Hellsfire Roulette Tavern")]
+    [InlineData("VA11 GRAND REOPENING 9 VENUES | 8PM-2AM EST", "VA11")]
+    [InlineData("Grand Company Lounge Grand Opening! | Mist W1 P1", "Grand Company Lounge")]
+    public void PassesOverAGrandOrSoftOpening(string line, string expected) => Assert.Equal(expected, AdNames.Find(line));
+
+    [Theory]
+    // "Grand" or "soft" is a name's own word when no opening follows, or a sentence's when a word in lower case comes before it
+    [InlineData("The Grand Hotel | Mist W1 P1", "The Grand Hotel")]
+    [InlineData("Soft Serve Cafe | Open now", "Soft Serve Cafe")]
+    [InlineData("The Dealers of Death invite you to the grand reopening of Fightsino.", null)]
+    public void KeepsGrandOrSoftThatOpensNothing(string line, string? expected)
+    {
+        // revert-check: not revert-sensitive ('guards names and sentences the fix must leave as they were')
+        Assert.Equal(expected, AdNames.Find(line));
+    }
+
+    [Theory]
     // Each kind of venue an ad may put before an article and its name, as "BAR A DEMON'S DEN"
     [InlineData("BAR")]
     [InlineData("CLUB")]
