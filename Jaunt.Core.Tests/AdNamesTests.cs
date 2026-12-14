@@ -156,6 +156,7 @@ public class AdNamesTests
     [InlineData("The BACKSTREET Soft Opening! RP Bar, Cocktails, and Bass.", "The BACKSTREET")]
     [InlineData("[RP Venue] Hellsfire Roulette Tavern soft open! Come by and test the game", "Hellsfire Roulette Tavern")]
     [InlineData("VA11 GRAND REOPENING 9 VENUES | 8PM-2AM EST", "VA11")]
+    [InlineData("Grand Opening Moon Den | Mist W1 P1", "Moon Den")]
     [InlineData("Grand Company Lounge Grand Opening! | Mist W1 P1", "Grand Company Lounge")]
     public void PassesOverAGrandOrSoftOpening(string line, string expected) => Assert.Equal(expected, AdNames.Find(line));
 
@@ -163,6 +164,8 @@ public class AdNamesTests
     // "Grand" or "soft" is a name's own word when no opening follows, or a sentence's when a word in lower case comes before it
     [InlineData("The Grand Hotel | Mist W1 P1", "The Grand Hotel")]
     [InlineData("Soft Serve Cafe | Open now", "Soft Serve Cafe")]
+    [InlineData("Hotel Grand | Mist W1 P1", "Hotel Grand")]
+    [InlineData("Of Mice and Moogles | Mist W1 P1", "Of Mice and Moogles")]
     [InlineData("The Dealers of Death invite you to the grand reopening of Fightsino.", null)]
     public void KeepsGrandOrSoftThatOpensNothing(string line, string? expected)
     {
