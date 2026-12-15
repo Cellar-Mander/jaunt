@@ -264,7 +264,7 @@ as separate files, each with a `version` (1); sources are named, not numbered:
 
 Nothing derived is saved: titles shown, an ad's title, addresses, opening times, 24/7 and
 whether a listing is marked are worked out again from what the source sent. An ad's title is
-worked out the first time it is read after its text or the cached venues change, not on load. A save snapshots
+worked out the first time it is read after its text or the cached events or venues change, not on load. A save snapshots
 the changed files' contents on the game thread and serialises and writes them on a background
 task, after any earlier save; each file is written to a temporary file and renamed into place.
 
@@ -703,27 +703,42 @@ right, under a line of search and filters.
 
 - **Ingest**: every Party Finder ad in the None category the game sends is recorded in the listing
   cache as `InGamePartyFinder`, keyed by the PF listing ID and region (see "xivpf"), with its text (`description`, glyphs
-  included) and the world it is listed on (`listedOn`). Its title is a known venue's name (below),
+  included) and the world it is listed on (`listedOn`). Its title is a known event's or venue's name (below),
   else the venue name or event title the first line of the normalised text leads with (`AdNames`), else that line cut to 60 characters
   with "…" when longer. What the parsers read is never part of the name: the addresses (with the
   world, district and data centre written around them) and the opening times and dates are read as
   separators first.
-  - Known venue names (`VenueNames`): when a cached FFXIV Venues venue is at one of the ad's
-    addresses (the same world, district, ward and plot or apartment; a ward alone is not enough)
-    and the ad's text, any line of it, has the venue's name, the title is that name as FFXIV Venues'
-    listing shows it, and nothing below is read. This wins over an event's name in the ad ("Love
-    Bites! … @ THE VALE" is "The Vale"); the whole first line still shows on hover. An ad there
-    without the name keeps the title read from it, as an event hosted there may be named differently.
+  - Known names (`KnownNames`): the title is a name an organiser entered, when the ad's text, any
+    line of it, has that name and the ad is at its address (any of the ad's addresses: the same
+    world, district, ward and plot or apartment; a ward alone is not enough). Nothing below is
+    read then. In order:
+    1. A cached Partake or FFXIV RP Event Calendar event, titled as its own listing is.
+    2. A cached FFXIV Venues venue, titled as its own listing is. This wins over an event's name
+       read from the ad, which isn't certain ("Love Bites! … @ THE VALE" is "The Vale"). The whole
+       first line still shows on hover. An ad there without the name keeps the title read from it,
+       as an event hosted there may be named differently.
     - The name must be there as whole words, compared in NFKC without case, accents, punctuation or
       apostrophes, "&" as "and", and without the name's leading "The" ("SIRENS COVE" has "Siren's
       Cove"; "Edgewater" doesn't have "Edge"). Japanese has no spaces, so only a Latin letter or
-      digit on both sides of an edge puts it inside a word.
-    - Of several venues at an ad's addresses, the one whose name the text has is taken; when it has
-      different names of several, none is.
-    - A venue fetched, renamed, moved or removed later changes the titles of ads already titled.
-    - On 1,865 distinct ads (xivpf, Party Finder, shouts and the corpus; 2026-11-06 to 12-15) and 844
-      cached venues, 591 ads were at a venue's address and 462 had its name. That changed 409 titles:
-      295 only in case, accents or punctuation, and 43 from a title that named an event or performer.
+      digit on both sides of an edge puts it inside a word. An event's title is looked for whole,
+      even when it is shown cut to 60 characters.
+    - An event counts when one of its openings ends after the ad was put up (first seen with its
+      text, or put up again after it stopped counting as listed) and starts within 7 days of that,
+      as an ad that says "SATURDAY" means the next. So an ended event never titles a later ad, and
+      an ad still up just after its event keeps the name.
+    - An event whose title only has words of a venue's name there, generic words (tags, kinds of
+      venue, "party", "night", "weekly opening", weekdays) and short numbers says no more than the
+      venue: the venue's name is used ("The Umbral Lounge" is "Umbral Lounge"), or the event's
+      title if the text doesn't have the venue's. One of only generic words is never used.
+    - When the text has different names of several events, the venue's is used; of several venues,
+      the title is read from the ad. An event on both sites is one event, titled as on Partake.
+    - An event or venue fetched, renamed, moved or removed later changes the titles of ads already
+      titled.
+    - Venues, on 1,865 distinct ads (xivpf, Party Finder, shouts and the corpus; 2026-11-06 to
+      12-15) and 844 cached venues: 591 ads were at a venue's address and 462 had its name.
+    - Events, on the same ads and 422 cached events, 382 with a plot or apartment: 12 ads are titled
+      by an event, 5 of them over a venue's name. Saved events reach back only to mid-November, so
+      ads from before then have none to match.
   - A leading bracket (`[]`, `【】`, `「」`, `『』`, `《》`) with no tag in it is the name. Brackets with
     a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`), of only a
     venue type (`[ BAR ]`) or of only worlds (`[Balmung]`), and any in `()`, `{}` or `<>` are passed over.
@@ -1227,11 +1242,12 @@ Caps on user-configurable lists and text, and how input from other players or th
   Japan, 2 for Europe, 1 for Oceania; 11 in 8 hours for someone who picks every region), each read in one pass over its venues, off the game thread; a venue's links
   are two plus any invites in its description, and titles are cut to 60 characters when shown. The list (about 750 of 1,400 venues,
   1.6 MB) keeps `cache/FfxivVenues.json` under about 1.1 MB, of which descriptions are about 260 KB.
-- The venues are put in a lookup by address once per change to them (about 2 ms for 844, on the game
-  thread). Each ad's addresses are then looked up in it once, and its text is compared only with the
-  names at its own addresses, each at most 60 characters, so it stays linear in the text's length; the
-  addresses and the title read from the text are kept, so a fetch parses no ad again. Reading a title
-  each frame is a few reference checks.
+- The cached venues and events are put in lookups by address once per change to them, on the game
+  thread: about 2 ms for 844 venues and 1 ms for 422 events, as only an event whose title, location
+  or world changed is parsed again (about 10 to 20 ms for all of them, when the plugin loads). Each ad's
+  addresses are then looked up once, and its text is compared only with the names at its own
+  addresses. The ad's addresses and the title read from its text are kept, so a fetch parses no ad
+  again. Reading a title each frame is a few reference checks.
 - Images are fetched only for entries drawn, three at a time, each source a handful of requests at
   most (an invite lookup or home page, then an image); downloads stop at 8 MB and home pages at
   512 KB. Decoding refuses images over 16 million pixels. Finding an entry's sources happens once per

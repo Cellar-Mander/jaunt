@@ -51,7 +51,7 @@ public sealed partial class ListingCache
 
     /// <summary>
     /// Reads addresses for ads' titles (<see cref="ListingDetails.Title(NormalisedText, AddressParser?, string?, DateOnly?)"/>),
-    /// so an address is never taken for an ad's name, and for the venue at it (<see cref="VenueNames"/>);
+    /// so an address is never taken for an ad's name, and for the event or venue at it (<see cref="KnownNames"/>);
     /// null leaves addresses unread there.
     /// </summary>
     public AddressParser? Parser
@@ -60,15 +60,18 @@ public sealed partial class ListingCache
         set
         {
             parser = value;
+            // What another parser read is not kept
+            KnownNames = null;
             VenuesChanged();
+            EventsChanged();
         }
     }
 
     /// <summary>
-    /// The cached venues' names by address, which title the ads naming one at its address; null without a
-    /// <see cref="Parser"/> or venues. Another object once the venues change, so an ad can tell its title is out of date.
+    /// The cached events' and venues' names by address, which title the ads naming one at its address; null without
+    /// a <see cref="Parser"/> or any. Another object once they change, so an ad can tell its title is out of date.
     /// </summary>
-    internal VenueNames? VenueNames { get; private set; }
+    internal KnownNames? KnownNames { get; private set; }
 
     /// <summary>
     /// Told why an ad's text couldn't be normalised or titled, once per text, as it is then read as sent or
@@ -269,6 +272,7 @@ public sealed partial class ListingCache
     {
         var removed = 0;
         var venuesRemoved = false;
+        var eventsRemoved = false;
         foreach (var (source, bySource) in listings)
         {
             var doomed = bySource.Values.Where(predicate).ToList();
@@ -284,6 +288,7 @@ public sealed partial class ListingCache
                 changedSources.Add(source);
                 Changes++;
                 venuesRemoved |= source == ListingSource.FfxivVenues;
+                eventsRemoved |= source is ListingSource.Partake or ListingSource.RpEventCalendar;
             }
 
             removed += doomed.Count;
@@ -291,6 +296,8 @@ public sealed partial class ListingCache
 
         if (venuesRemoved)
             VenuesChanged();
+        if (eventsRemoved)
+            EventsChanged();
         // Also drops codes left by links a fetch changed while lookups were off; this runs only at load and on Clear
         Forwards.Prune(Listings);
         return removed;
@@ -330,10 +337,17 @@ public sealed partial class ListingCache
     /// Names the venues again, once their fields are set, not for each one. Loading records them one at a
     /// time, but has no parser yet, so they are named once, when it is set.
     /// </summary>
-    internal void VenuesChanged() =>
-        VenueNames = parser is null || !listings.TryGetValue(ListingSource.FfxivVenues, out var venues)
-            ? null
-            : VenueNames.Of(venues.Values, parser.Gazetteer, TextFailed);
+    internal void VenuesChanged() => Name((names, parser) => names.WithVenues(Of(ListingSource.FfxivVenues).Values, parser, TextFailed));
+
+    /// <summary>As <see cref="VenuesChanged"/>, for the events. Partake's come first, as its titles do when listings merge.</summary>
+    internal void EventsChanged() =>
+        Name((names, parser) => names.WithEvents(Of(ListingSource.Partake).Values.Concat(Of(ListingSource.RpEventCalendar).Values), parser, TextFailed));
+
+    private void Name(Func<KnownNames, AddressParser, KnownNames> change)
+    {
+        var names = parser is null ? KnownNames.Empty : change(KnownNames ?? KnownNames.Empty, parser);
+        KnownNames = names.IsEmpty ? null : names;
+    }
 
     internal void MarksChanged()
     {

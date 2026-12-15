@@ -25,8 +25,8 @@ public sealed class CachedListing
     /// <summary>
     /// The title, or for FFXIV Venues, Partake and the FFXIV RP Event Calendar the name or title as
     /// sent, which <see cref="ShownTitle"/> reads. A Party Finder ad is titled by
-    /// the venue at its address that its text names (<see cref="VenueNames"/>), else from its text
-    /// (<see cref="ListingDetails.Title"/>), worked out on first read after the text or the cached venues change, so
+    /// the event or venue at its address that its text names (<see cref="KnownNames"/>), else from its text
+    /// (<see cref="ListingDetails.Title"/>), worked out on first read after the text or the cached events or venues change, so
     /// loading the cache doesn't title every ad. An ad with no text, as one known only from its
     /// mark, is titled from what is set, which is the title it was saved with.
     /// </summary>
@@ -46,7 +46,7 @@ public sealed class CachedListing
     {
         var from = Description.Length > 0 ? Description : title;
         var parser = Owner?.Parser;
-        var venues = Owner?.VenueNames;
+        var known = Owner?.KnownNames;
         var titled = adTitle;
         // Again once the cache has its parser, as marks are loaded before it
         if (titled is null || !ReferenceEquals(titled.From, from) || !ReferenceEquals(titled.Parser, parser) || !string.Equals(titled.ListedOn, ListedOn, StringComparison.Ordinal))
@@ -55,15 +55,16 @@ public sealed class CachedListing
             var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
             titled = new AdTitle(from, parser, ListedOn, line);
         }
-        else if (ReferenceEquals(titled.Venues, venues))
+        else if (ReferenceEquals(titled.Known, known) && titled.Seen == FirstSeen)
         {
             return titled;
         }
 
-        // Only the venues changed, or all of it: what was read from the same text is kept
-        titled = Description.Length > 0 ? Named(titled, venues) : titled with
+        // Only the known names or when it was put up changed, or all of it: what was read from the same text is kept
+        titled = Description.Length > 0 ? Named(titled, known) : titled with
         {
-            Venues = venues,
+            Known = known,
+            Seen = FirstSeen,
             Title = AdNames.Find(titled.Line, null, parser is null ? null : parser.NamesOnlyWorlds) ?? titled.Line,
         };
         adTitle = titled;
@@ -71,48 +72,52 @@ public sealed class CachedListing
     }
 
     /// <summary>
-    /// The ad titled by the venue at its address that its text names (<see cref="VenueNames.Find"/>), else
+    /// The ad titled by the event or venue at its address that its text names (<see cref="KnownNames.Find"/>), else
     /// by what is read from the text, which is read only then and once.
     /// </summary>
-    private AdTitle Named(AdTitle ad, VenueNames? venues)
+    private AdTitle Named(AdTitle ad, KnownNames? known)
     {
         var places = ad.Places;
         var read = ad.Read;
-        string? known = null;
+        string? name = null;
+        var seen = FirstSeen;
         // One ad the parser fails on is titled by its first line, as one it finds no name in, rather than stopping every reader of its title
         try
         {
-            if (venues is not null)
+            if (known is not null)
             {
                 places ??= ad.Parser is null ? [] : [.. ad.Parser.Parse(Normalised, ad.ListedOn).Select(AddressKey.Of).OfType<AddressKey>().Distinct()];
-                known = venues.Find(places, Normalised.Text);
+                name = known.Find(places, Normalised.Text, seen ?? LastSeen);
             }
 
-            if (known is null)
+            if (name is null)
                 read ??= (Owner?.TitleAd ?? ListingDetails.Title)(Normalised, ad.Parser, ad.ListedOn, DateOnly.FromDateTime(LastSeen.UtcDateTime));
         }
         catch (Exception e)
         {
             Owner?.TextFailed?.Invoke(e);
-            // Left unread when there were no venues to read them for, so they are once there are
-            if (venues is not null)
+            // Left unread when there were no names to look for at them, so they are once there are
+            if (known is not null)
                 places ??= [];
             read ??= ListingDetails.Shorten(ad.Line);
         }
 
-        return ad with { Venues = venues, Places = places, Read = read, Title = known ?? read! };
+        return ad with { Known = known, Seen = seen, Places = places, Read = read, Title = name ?? read! };
     }
 
     /// <param name="ListedOn">The world it is listed on, as the parser reads an address that names none as on it.</param>
     private sealed record AdTitle(string From, Text.AddressParser? Parser, string? ListedOn, string Line)
     {
-        /// <summary>The venues the title was last looked for among.</summary>
-        public VenueNames? Venues { get; init; }
+        /// <summary>The names the title was last looked for among.</summary>
+        public KnownNames? Known { get; init; }
 
-        /// <summary>The ad's addresses; null until there are venues to look for at them.</summary>
+        /// <summary>When the ad was put up, as the title was last looked for.</summary>
+        public DateTimeOffset? Seen { get; init; }
+
+        /// <summary>The ad's addresses; null until there are names to look for at them.</summary>
         public IReadOnlyList<AddressKey>? Places { get; init; }
 
-        /// <summary>The title read from the text; null while a venue's name has made reading it unneeded.</summary>
+        /// <summary>The title read from the text; null while a known name has made reading it unneeded.</summary>
         public string? Read { get; init; }
 
         public string Title { get; init; } = "";

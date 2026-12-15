@@ -46,18 +46,20 @@ public class PerFrameAllocationTests
         AssertNoAllocation(() => DrawMarks(entries, places));
     }
 
-    // Each ad's title, one by the venue at its address and one read from its text
+    // Each ad's title, by the event and the venue at its address and one read from its text
     [Fact]
     public void AdTitlesDoNotAllocatePerFrame()
     {
         var cache = new ListingCache { Parser = TestGazetteer.Parser };
         FfxivVenues.Record(cache, [new("v", "The Tavern", new(new("Siren", "Empyreum", 16, 20, 0, 0, false), null, null, []))], Now);
+        Partake.Record(cache, [new("e", "Harvest Ball", Now, Now.AddHours(3), "Siren", "Aether", "Empyreum W16 P20", [])], Now);
         CachedListing[] ads =
         [
+            cache.SeenAd(ListingSource.InGamePartyFinder, "c", "Harvest Ball at the Tavern | Empyreum W16 P20", "Siren", Now),
             cache.SeenAd(ListingSource.InGamePartyFinder, "a", "Gala at the Tavern | Empyreum W16 P20", "Siren", Now),
             cache.SeenAd(ListingSource.InGamePartyFinder, "b", "Gala | Empyreum W16 P20", "Siren", Now),
         ];
-        Assert.Equal(["The Tavern", "Gala"], ads.Select(a => a.Title));
+        Assert.Equal(["Harvest Ball", "The Tavern", "Gala"], ads.Select(a => a.Title));
 
         AssertNoAllocation(() =>
         {
