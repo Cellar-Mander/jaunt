@@ -128,12 +128,12 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         new Step("RP Event Calendar: an xiv.fyi link looked up shows the site it leads to", RpCalendarForwarders),
         new Step("The open listing browser and Settings draw without allocating", DrawsWithoutAllocating),
         new Step("Places outside housing are read from the game's data in English", PlacesFromGameData),
-        new Step("Worlds' data centres, and ads' names leaving them and addresses out", AdNamesFromGameData),
+        new Step("Worlds' data centres, and ads' titles leaving them and addresses out", AdTitlesFromGameData),
     ];
 
     // The game's worlds and data centres, which the unit tests only copy: a data centre written before
-    // the world is part of the address, never of the name
-    private IEnumerable<object?> AdNamesFromGameData()
+    // the world is part of the address, so it is trimmed from the title with it
+    private IEnumerable<object?> AdTitlesFromGameData()
     {
         // World.DataCenter is out of date for some worlds, so the gazetteer reads the right column
         foreach (var (world, centre) in new[] { ("Phoenix", "Light"), ("Cerberus", "Chaos"), ("Famfrit", "Primal"), ("Siren", "Aether"), ("Seraph", "Dynamis") })
@@ -142,8 +142,8 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         var parser = new AddressParser(gazetteer);
         foreach (var (ad, world, name) in new[]
         {
-            ("Final Hour ♪ The after party ♪ Light/Phoenix/Mist/W29/P16! The SFW multi genre DJ.", "Phoenix", "Final Hour The after party"),
-            ("Lucid Dream's @ Primal Famfrit Shirogane W13P48 until 00h", "Famfrit", "Lucid Dream's"),
+            ("Final Hour ♪ The after party! Light/Phoenix/Mist/W29/P16", "Phoenix", "Final Hour The after party!"),
+            ("Lucid Dream's @ Primal Famfrit Shirogane W13P48", "Famfrit", "Lucid Dream's"),
         })
         {
             var normalised = PartyFinderText.Normalise(ad);

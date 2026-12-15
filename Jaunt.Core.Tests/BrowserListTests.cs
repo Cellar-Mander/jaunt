@@ -119,8 +119,8 @@ public partial class BrowserListTests
     }
 
     [Theory]
-    // Titled by the name it leads with, so the line is kept whole for the title's tooltip
-    [InlineData("[SFW RP] Tipsy Whispers | Siren Empyreum W16 P20 come by", "Tipsy Whispers", "[SFW RP] Tipsy Whispers | Siren Empyreum W16 P20 come by")]
+    // Titled by its line trimmed, so the line is kept whole for the title's tooltip
+    [InlineData("[SFW RP] Tipsy Whispers Siren Empyreum W16 P20 come by", "Tipsy Whispers Siren Empyreum W16 P20 come by", "[SFW RP] Tipsy Whispers Siren Empyreum W16 P20 come by")]
     // Titled by the whole line, so there is nothing more to show
     [InlineData("Siren Empyreum W16 P20", "Siren Empyreum W16 P20", null)]
     public void AnAdsRowKeepsItsLineWhenItsTitleIsShorter(string text, string title, string? line)

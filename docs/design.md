@@ -239,8 +239,8 @@ sources is two listings), with when it was last seen, whether it is a one-off ev
 last said) and the favourited, visited and hidden marks. It is saved in the plugin's config folder
 as separate files, each with a `version` (1); sources are named, not numbered:
 
-- `marks.json`: each marked listing's source, ID, title (an ad's whole first line, its title read
-  from it again on load) and one-off flag, and its three marks; and
+- `marks.json`: each marked listing's source, ID, title (an ad's whole first line, which
+  titles it as it is while no source holds the ad) and one-off flag, and its three marks; and
   each marked place (see "Marks" under "Listing browser"): its address (the district by name), title
   and address as last shown, three marks, and the FFXIV Venues IDs, websites and Discord invites seen
   there, each sorted so saves are stable. A place with no mark left isn't written. Written when a
@@ -358,7 +358,7 @@ before it is sent, so a failed one counts too. Download and parsing run off the 
   parsers read it unchanged. xivpf gives the text once per client language, differing only in
   auto-translate phrases; when the English is missing or blank, the first other language that isn't.
   An ad with no text in any language is skipped.
-- **Title** as for an in-game ad: the first line of the normalised text, cut to 60 characters.
+- **Title** as for an in-game ad.
 - **Listed on**: the world the ad was put up on (`created_world.name`), trimmed, as the in-game
   Party Finder gives it; none when it is missing or blank.
 - **Seen in both**: when the in-game Party Finder has sent a listing with the same ID, the list
@@ -703,38 +703,26 @@ right, under a line of search and filters.
 
 - **Ingest**: every Party Finder ad in the None category the game sends is recorded in the listing
   cache as `InGamePartyFinder`, keyed by the PF listing ID and region (see "xivpf"), with its text (`description`, glyphs
-  included) and the world it is listed on (`listedOn`). Its title is the venue name or event title
-  the first line of the normalised text leads with (`AdNames`), else that line cut to 60 characters
-  with "…" when longer. What the parsers read is never part of the name: the addresses (with the
-  world, district and data centre written around them) and the opening times and dates are read as
-  separators first.
-  - A leading bracket (`[]`, `【】`, `「」`, `『』`, `《》`) with no tag in it is the name. Brackets with
-    a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`), of only a
-    venue type (`[ BAR ]`) or of only worlds (`[Balmung]`), and any in `()`, `{}` or `<>` are passed over.
-  - Where a name can't be told from other text, none is read, so the title is the line: after a
-    bracket of only `ART`, `FC` or `CWLS`, one that holds a name and then tags (`{Midnight Echoes -
-    Open Tonight}`) or one in `<>` in capitals after the world (`[Cuchulainn] <BLACK IVY>`); for an
-    invitation in capitals ("WELCOME TO"), except "STEP UP"; for a line that starts with a number other
-    than an age or a time ("404 Bar & Grill") or with "A"; for "At" with one capital ("Breakfast At
-    Tiffany's"); for a world, district or Discord after "@"; and for a name before a count ("CELESTIAL 3 Year
-    Anniversary") or an hour whose range is cut away ("Velvet Room 8 - 11").
-  - Otherwise the line is split at `|`, `/`, `!`, `:`, `,`, brackets, quotes and dashes beside a
-    space, and only the first segment can hold the name: one that is empty or only tags ("18+",
-    "OPEN NOW", "NSFW18+") gives none, so the title is the line. Leading tags are dropped from it, and
-    an invitation ("Come by the", "Follow the stars to", "Welcome To") up to the first word with a
-    capital. The name is cut before "is", "open", "now",
-    "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an amount (50M), or an age or rating, even with punctuation run on ("OPEN@"); and, when three words
-    or more are left and the first (after "The") is in capitals, after the run in capitals
-    ("VALKYRIE Primal Ultros" is "VALKYRIE", "The DRUNKEN BARD Bards Choice Night" is "The DRUNKEN
-    BARD"). "Event @ Venue" (or "at" before a capital) gives the venue; a side in lower case is the
-    sentence going on, not a name, and is dropped.
-  - Ads with Japanese text take a name only from brackets, where they put it (a site link, below,
-    can still give one).
-  - Decoration around a name is dropped, matched or not ("›› PILLOWTALK ‹‹" is "PILLOWTALK"). A name
-    must have a letter, not start in lower case, and be 2 to 40 characters long.
-  - Names from site links (`LinkNames`): when no name is read, or one that names only worlds
-    ("Mateus"), an ad's own site can name the venue in its host. Any other name read stays, so an
-    event's own name ("CARNIVORA … thevale.carrd.co") is never swapped for its venue's. Only a carrd
+  included) and the world it is listed on (`listedOn`). Its title is the venue name its own site link
+  gives (`LinkNames`), else the first line of the normalised text, trimmed at its ends (`AdLine`) and
+  cut to 60 characters with "…" when longer. No name is read from the words of an ad: a word that ends a
+  name in one ad is part of a sentence in the next ("Looking for a cozy place to afk …"), so many ads
+  show a line rather than a short name. Hovering a title shows the whole line.
+  - **Trimming** takes only what is certainly no name, and only at the line's start and end: a bracket
+    of any kind holding only worlds ("[Balmung]") or tags ("[SFW RP]", "(18+)"), and the addresses and
+    times the parsers read, with the separators left beside them. The tags are the words real ads put
+    in such brackets (`AdLine.TagWords`). A bracket with any other word stays, as it may hold the name
+    ("[Cafe RP]", "[FC]").
+  - A time or address goes only when a mark sets it off from the words beside it: one of `|`, `•`, `·`,
+    `@`, `!`, `?` or `。`, or a comma or a dash beside a space. So "open until 3am" and "see us at Siren
+    Mist W5 P12" stay whole. Between two times or addresses a comma or dash joins them ("Fri, Sat").
+    Nothing inside a bracket or quotes goes without the whole bracket.
+  - If nothing with a letter is left, or only tags or worlds, the line stays whole.
+  - An ad known only from its mark is titled by what the mark saved, as it is.
+  - Names from site links (`LinkNames`): an ad's own site can name the venue in its host, and that name
+    titles the ad even if it leads with another, so an event is titled by its venue ("CARNIVORA … @ THE
+    VALE", `thevale.carrd.co`). A name that is only a world's is no venue's ("Garuda" for
+    `garudakfc.carrd.co`). Only a carrd
     page (`venue.carrd.co`, `venue.crd.co`) or a two-label domain (`florettesolarium.com`) counts;
     its slug is the subdomain or domain's letters and digits, in lower case, without "ffxiv" or
     "xiv" at either end, and at least 4 long. Discord, Twitch, Partake, short links (`bit.ly`,
@@ -747,15 +735,11 @@ right, under a line of search and filters.
       only by spaces, dashes, dots, apostrophes or "&"; none is a lone letter but "a" (a lone digit
       is fine). One spelling the whole slug but over 40 characters is passed over. One word alone
       must start in a capital or digit and not run on into a capitalised word ("Vermillion" of
-      "Vermillion Star Society" is no name). No such run leaves the title as it was. The title is
+      "Vermillion Star Society" is no name). No such run leaves the title to the line. The title is
       never built from the slug alone.
-    - On 19,910 distinct captured ad texts this changed 89 titles; on the corpus, 2 more names read
-      as labelled and none lost.
 
-  Measured on 8,738 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
-  Venues name at the same plot where the text contains it (2,549): the name exactly in 1,760 (69%),
-  within a few words of it in 517 (20%), the name and more in 60, something else in 143 (6%), no
-  name in 69. On the labelled corpus (319 names), `AdNamesCorpusTests` keeps the counts from dropping.
+  On the labelled corpus (319 names), `AdNamesCorpusTests` pins each title: 309 hold the name, 10 are
+  lines without it, and none is a wrong name.
 
   The cache is saved 5 seconds after the first change since the last save, and on unload, not once
   per listing.
