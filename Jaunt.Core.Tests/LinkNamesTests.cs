@@ -98,8 +98,11 @@ public class LinkNamesTests
         Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("Thelongestvenuenameeverwrittendownhere Lounge | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownherelounge.com"));
 
     [Fact]
-    public void ANameOfExactlyTheLimitIsKept() =>
+    public void ANameOfExactlyTheLimitIsKept()
+    {
+        // revert-check: not revert-sensitive (kills a surviving mutant: pins the 40-character limit)
         Assert.Equal("Abcdefghijabcdefghijabcdefghijabcdefghij", Find("Abcdefghijabcdefghijabcdefghijabcdefghij | abcdefghijabcdefghijabcdefghijabcdefghij.carrd.co"));
+    }
 
     [Fact]
     public void ANameEndingTheAdIsRead()
