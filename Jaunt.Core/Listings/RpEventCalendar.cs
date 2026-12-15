@@ -137,6 +137,8 @@ public static class RpEventCalendar
             listing.LastValidated = calendarEvent.LastValidated;
             listing.About = calendarEvent.About;
         }
+
+        cache.EventsChanged();
     }
 
     /// <summary>What the list shows for a cached calendar event, derived from its raw fields.</summary>

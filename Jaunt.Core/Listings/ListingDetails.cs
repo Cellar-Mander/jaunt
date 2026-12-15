@@ -57,7 +57,17 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
         return lineEnd < 0 ? text : text[..lineEnd];
     }
 
-    /// <summary>A title cut to <see cref="MaxTitleLength"/> characters, with "…" at the end when longer.</summary>
-    internal static string Shorten(string title) =>
-        title.Length <= MaxTitleLength ? title : title[..(MaxTitleLength - 1)].TrimEnd() + "…";
+    /// <summary>
+    /// A title cut to <see cref="MaxTitleLength"/> characters, with "…" at the end when longer, and one
+    /// shorter than cut inside an emoji: half of one is no valid text, and normalising it throws.
+    /// </summary>
+    internal static string Shorten(string title)
+    {
+        if (title.Length <= MaxTitleLength)
+            return title;
+        var end = MaxTitleLength - 1;
+        if (char.IsHighSurrogate(title[end - 1]))
+            end--;
+        return title[..end].TrimEnd() + "…";
+    }
 }

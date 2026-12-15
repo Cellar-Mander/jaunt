@@ -194,8 +194,8 @@ public static class Duplicates
     }
 
     /// <summary>
-    /// Whose title a merged entry shows: FFXIV Venues' name first (decision <c>25e33e0a</c>), then
-    /// events', then a Party Finder ad's, then a shout's, which is one long line.
+    /// Whose title a merged entry shows, but for an event on at the venue (<see cref="KnownNames.EventTitle"/>):
+    /// FFXIV Venues' name first (decision <c>25e33e0a</c>), then events', then a Party Finder ad's, then a shout's, which is one long line.
     /// </summary>
     public static int TitleRank(ListingSource source) => source switch
     {

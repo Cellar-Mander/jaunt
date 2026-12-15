@@ -148,6 +148,8 @@ public static class Partake
             listing.Attachments = item.Attachments ?? [];
             listing.DescriptionImages = item.DescriptionImages ?? [];
         }
+
+        cache.EventsChanged();
     }
 
     /// <summary>The title, world, location and links to show for a cached event.</summary>

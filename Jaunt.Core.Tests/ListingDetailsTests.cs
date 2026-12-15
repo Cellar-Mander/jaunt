@@ -21,6 +21,17 @@ public class ListingDetailsTests
         Assert.Equal(line, ListingDetails.Title(line));
     }
 
+    // Half an emoji is no valid text: normalising it, as search does, throws, and the entry was left out of the list
+    [Theory]
+    [InlineData(57, "🎄…")]
+    [InlineData(58, "…")]
+    public void ATitleIsNeverCutInsideAnEmoji(int before, string end)
+    {
+        var letters = new string('a', before);
+
+        Assert.Equal(letters + end, ListingDetails.Shorten(letters + "🎄 Yule Ball"));
+    }
+
     [Fact]
     public void ALongerTitleIsCutWithAnEllipsis()
     {

@@ -630,7 +630,7 @@ internal sealed class ListingsWindow : Window
             ImGui.TextUnformatted(Fit(status.Text, statusWidth));
         ImGui.SetCursorScreenPos(new Vector2(textLeft, ImGui.GetCursorScreenPos().Y));
         using (titleFont.Push())
-            ImGui.TextUnformatted(Fit(ShownText.Title(row.Title), width));
+            ImGui.TextUnformatted(Fit(ShownText.Title(entry.Title), width));
         // The text is over the row's selectable, which holds the hover, so the title's own rectangle is checked
         if (row.TitleLine is { } line && rowHovered && ImGui.IsMouseHoveringRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax()))
             DrawTitleLine(line);
@@ -942,7 +942,8 @@ internal sealed class ListingsWindow : Window
         if (MarkButton(row, EntryMark.Hidden, FontAwesomeIcon.EyeSlash, ImGuiColors.DalamudGrey, size, "Un-hide"))
         {
             changed = true;
-            Notify($"Hid {ShownText.Title(row.Title)}. Un-hide it in Settings under Hidden venues.", NotificationType.Info, $"Hid {ShownText.Title(row.Title)}");
+            // As Hidden venues lists it, by the venue's name rather than its event's
+            Notify($"Hid {row.Marks.Title}. Un-hide it in Settings under Hidden venues.", NotificationType.Info, $"Hid {row.Marks.Title}");
         }
 
         if (changed)
