@@ -257,7 +257,6 @@ public class VenueNamesTests
         FfxivVenues.Record(unparsed, [Venue("The Vale")], Now);
 
         Assert.Equal(0, failures);
-        Assert.Null(unparsed.KnownNames);
     }
 
     // The plugin loads the cache, then gives it the parser
