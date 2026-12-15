@@ -201,6 +201,8 @@ public class AdNamesWordTests
     [InlineData("The Velvet Room at Mist | DJs")]
     [InlineData("The Velvet Room @ Discord! | DJs")]
     [InlineData("Breakfast At Tiffany's | Mist")]
+    [InlineData("Party @ mist | DJs")]
+    [InlineData("@ Goblet | DJs")]
     // An invitation in capitals may be part of a name
     [InlineData("WELCOME TO The Velvet Room | Drinks")]
     [InlineData("WELCOME TO THE VELVET ROOM | Drinks")]
@@ -213,6 +215,7 @@ public class AdNamesWordTests
     [InlineData("{Velvet Room | NSFW} Dancing and drinks")]
     [InlineData("[Mateus] <VELVET ROOM> Lounge and Bar")]
     [InlineData("[Mateus] [RP] <VELVET ROOM> Lounge and Bar")]
+    [InlineData("[Mateus] [Crystal] <VELVET ROOM> Lounge and Bar")]
     // A number, or an "A", that may start the name
     [InlineData("[RP] 404 Bar & Grill | Drinks")]
     [InlineData("1999 Club Retro | Drinks")]
@@ -222,9 +225,26 @@ public class AdNamesWordTests
     [InlineData("Bingo @ VELVET ROOM 3 Hours of Techno")]
     [InlineData("VELVET ROOM 3 Hours of Techno @ 9 | Drinks")]
     [InlineData("Velvet Room 8 - 11 | Drinks")]
+    [InlineData("Velvet Room 10 - 12 | Drinks")]
     [InlineData("Velvet Room 8:30 | Drinks")]
     public void ANameThatCannotBeToldFromOtherTextIsNotRead(string line) =>
         Assert.Null(AdNames.Find(line, null, TestGazetteer.Parser.NamesOnlyWorlds));
+
+    [Theory]
+    [InlineData("Mist")]
+    [InlineData("Goblet")]
+    [InlineData("Gob")]
+    [InlineData("Lavender")]
+    [InlineData("Lav")]
+    [InlineData("LB")]
+    [InlineData("Shirogane")]
+    [InlineData("Shiro")]
+    [InlineData("Empyreum")]
+    [InlineData("Empy")]
+    [InlineData("Emp")]
+    [InlineData("Discord")]
+    [InlineData("Twitch")]
+    public void APlaceAfterAnAtSignIsNoVenue(string place) => Assert.Null(AdNames.Find($"Velvet Room @ {place} | DJs"));
 
     [Theory]
     // Beside each of those, what is still read
@@ -243,6 +263,7 @@ public class AdNamesWordTests
     [InlineData("FACTORY 54 | 3 floors", "FACTORY 54")]
     [InlineData("FACTORY 540 - 3 floors", "FACTORY 540")]
     [InlineData("CLUB 13 -", "CLUB 13")]
+    [InlineData("CLUB 13", "CLUB 13")]
     public void ANameBesideThoseIsStillRead(string line, string expected)
     {
         // revert-check: not revert-sensitive ('guards the names the shapes above must not take with them')

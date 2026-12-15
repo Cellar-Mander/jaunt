@@ -149,6 +149,9 @@ public static class AdNames
             if (IsNumber(words[skip]) && words[skip] is not ("18" or "21") && !(skip + 1 < words.Length && ClockSuffixes.Contains(words[skip + 1]))
                 || ClockSuffixes.Contains(words[skip]) && !(skip > 0 && (char.IsAsciiDigit(words[skip - 1][^1]) || ClockSuffixes.Contains(words[skip - 1]))))
                 return null;
+            // A leading "@" is passed over as a tag is, but a place after it is still no venue
+            if (words[skip] == "@" && IsPlace(words, skip + 1, worlds))
+                return null;
             skip++;
         }
 
@@ -172,7 +175,7 @@ public static class AdNames
             {
                 // "At" may be a word of the name, as "Breakfast At Tiffany's", and a place after it leaves
                 // the part before as likely the event's name as the venue's
-                if (words[i] == "At" || i + 1 < words.Length && words[i + 1].Trim(Decoration) is var place && (Places.Contains(place) || worlds(place)) && StartsUpper(words, i + 1))
+                if (words[i] == "At" || IsPlace(words, i + 1, worlds))
                     return null;
                 // A part in lower case is the sentence going on, not a name: "Come see us @ primal ..."
                 if (Cut(words[(i + 1)..]) is not { } venue)
@@ -183,6 +186,10 @@ public static class AdNames
 
         return Cut(words[skip..]);
     }
+
+    /// <summary>Whether the word is a world, district or site, as after "@": where to go, not the venue there.</summary>
+    private static bool IsPlace(string[] words, int i, Func<string, bool> worlds) =>
+        i < words.Length && words[i].Trim(Decoration) is var place && (Places.Contains(place) || worlds(place));
 
     /// <summary>The words up to the first that says the ad has moved on from the name, then the leading run in capitals. Null if a number in them counts something.</summary>
     private static string? Cut(string[] words)
@@ -295,7 +302,7 @@ public static class AdNames
     }
 
     /// <summary>Whether the word is a bare number, as "404".</summary>
-    private static bool IsNumber(string word) => word.Length > 0 && word.All(char.IsAsciiDigit);
+    private static bool IsNumber(string word) => word.All(char.IsAsciiDigit);
 
     private static bool IsDash(string line, int i) =>
         line[i] is '-' or '–' or '—' or '~' && (i > 0 && line[i - 1] == ' ' || i + 1 < line.Length && line[i + 1] == ' ');
