@@ -709,21 +709,18 @@ right, under a line of search and filters.
   world, district and data centre written around them) and the opening times and dates are read as
   separators first.
   - A leading bracket (`[]`, `【】`, `「」`, `『』`, `《》`) with no tag in it is the name. Brackets with
-    a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`) and any in `()`,
-    `{}` or `<>` are passed over, except one whose only tags follow a separator, as in
-    `{Midnight Echoes - Open Tonight}`.
+    a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`), of only a
+    venue type (`[ BAR ]`) or of only worlds (`[Balmung]`), and any in `()`, `{}` or `<>` are passed over.
   - Otherwise the line is split at `|`, `/`, `!`, `:`, `,`, brackets, quotes and dashes beside a
-    space, and segments of only tags ("18+", "OPEN NOW", "NSFW18+") are passed over. Leading tags,
-    days and times are dropped from the first segment left, and an invitation ("Come by the",
-    "Follow the stars to", "Welcome To") up to the first word with a capital. The name is cut before
-    "is", "open", "now", "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an
+    space, and segments of only tags ("18+", "OPEN NOW", "NSFW18+") are passed over. Leading tags
+    are dropped from the first segment left, and an invitation ("Come by the", "Follow the stars to",
+    "Welcome To") up to the first word with a capital, unless it is in capitals itself ("STEP UP").
+    The name is cut before "is", "open", "now", "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an
     amount (50M), or an age or rating, even with punctuation run on ("OPEN@"); and, when three words
     or more are left and the first (after "The") is in capitals, after the run in capitals
     ("VALKYRIE Primal Ultros" is "VALKYRIE", "The DRUNKEN BARD Bards Choice Night" is "The DRUNKEN
-    BARD"). One still too long is cut after a possessive the sentence goes on from ("Lucid Dream's
-    sushi and bathhouse your favorite venue" is "Lucid Dream's"). "Event @ Venue" (or "at" before a
-    capital) keeps both when they fit, else the venue; a side in lower case is the sentence going on,
-    not a name, and is dropped.
+    BARD"). "Event @ Venue" (or "at" before a capital) gives the venue; a side in lower case is the
+    sentence going on, not a name, and is dropped.
   - Ads with Japanese text take a name only from brackets, where they put it (a site link, below,
     can still give one).
   - Decoration around a name is dropped, matched or not ("›› PILLOWTALK ‹‹" is "PILLOWTALK"). A name

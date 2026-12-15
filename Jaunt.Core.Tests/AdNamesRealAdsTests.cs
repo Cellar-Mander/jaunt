@@ -4,8 +4,8 @@ using Jaunt.Core.Text;
 namespace Jaunt.Core.Tests;
 
 /// <summary>
-/// Real ads outside the corpus that rules no corpus ad needs once named. Those rules are gone, so these
-/// pin the titles the ads get without them, right or wrong, and a change to one shows here.
+/// Ads outside the corpus, most of them real, that rules no corpus ad needs once named. Those rules are
+/// gone, so these pin the titles the ads get without them, right or wrong, and a change to one shows here.
 /// </summary>
 public class AdNamesRealAdsTests
 {
