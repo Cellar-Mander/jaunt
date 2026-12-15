@@ -55,6 +55,7 @@ public class VenueNamesTests
     [InlineData("Love Bites! at THE VALE")]
     public void AnAdWithoutTheNameOrElsewhereKeepsItsOwnTitle(string text)
     {
+        // revert-check: not revert-sensitive (these titles stay as they were; it guards against naming an ad by too little)
         Record(Venue("The Vale"));
 
         Assert.Equal(EventTitle, Ad(text).Title);
@@ -64,6 +65,7 @@ public class VenueNamesTests
     [Fact]
     public void AVenueWithOnlyAWardNamesNoAd()
     {
+        // revert-check: not revert-sensitive (these titles stay as they were; it guards against naming an ad by too little)
         Record(Venue("The Vale", plot: 0));
 
         Assert.Equal(EventTitle, Ad("Love Bites! at THE VALE | Siren Empyreum W16").Title);
@@ -75,7 +77,9 @@ public class VenueNamesTests
     [InlineData("Edge", "Party Edge2", false)]
     [InlineData("Edge", "Party Edgewater, EDGE!", true)]
     [InlineData("The Edge", "Party on the edge", true)]
+    [InlineData("The Edge", "Party EDGE", true)]
     [InlineData("The", "Party at The", true)]
+    [InlineData("Ｖｅｌｖｅｔ Room", "Party VELVET ROOM", true)]
     [InlineData("Siren's Cove", "Party SIRENS COVE", true)]
     [InlineData("Sirens Cove", "Party Siren’s Cove", true)]
     [InlineData("Flourish & Fable", "Party ≪Flourish&Fable≫", true)]

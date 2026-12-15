@@ -99,7 +99,7 @@ internal sealed class VenueNames
         return false;
     }
 
-    private static bool IsLatinOrDigit(char c) => char.IsDigit(c) || (char.IsLetter(c) && c < 'ɐ');
+    private static bool IsLatinOrDigit(char c) => char.IsDigit(c) || (char.IsLetter(c) && c < '\u0250');
 
     /// <summary>
     /// The text's words, to compare names by: NFKC, in lower case without accents, "&amp;" as "and", and one
