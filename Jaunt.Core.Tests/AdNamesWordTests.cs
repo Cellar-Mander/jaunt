@@ -243,6 +243,9 @@ public class AdNamesWordTests
     [InlineData("FACTORY 54 | 3 floors", "FACTORY 54")]
     [InlineData("FACTORY 540 - 3 floors", "FACTORY 540")]
     [InlineData("CLUB 13 -", "CLUB 13")]
-    public void ANameBesideThoseIsStillRead(string line, string expected) =>
+    public void ANameBesideThoseIsStillRead(string line, string expected)
+    {
+        // revert-check: not revert-sensitive ('guards the names the shapes above must not take with them')
         Assert.Equal(expected, AdNames.Find(line, null, TestGazetteer.Parser.NamesOnlyWorlds));
+    }
 }
