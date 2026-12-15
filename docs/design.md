@@ -705,13 +705,13 @@ right, under a line of search and filters.
   cache as `InGamePartyFinder`, keyed by the PF listing ID and region (see "xivpf"), with its text (`description`, glyphs
   included) and the world it is listed on (`listedOn`). Its title is a known event's or venue's name (below),
   else the venue name or event title the first line of the normalised text leads with (`AdNames`), else that line cut to 60 characters
-  with "…" when longer. What the parsers read is never part of the name: the addresses (with the
+  with "…" when longer (one shorter than cut inside an emoji). What the parsers read is never part of the name: the addresses (with the
   world, district and data centre written around them) and the opening times and dates are read as
   separators first.
   - Known names (`KnownNames`): the title is a name an organiser entered, when the ad's text, any
-    line of it, has that name and the ad is at its address (any of the ad's addresses: the same
-    world, district, ward and plot or apartment; a ward alone is not enough). Nothing below is
-    read then. In order:
+    line of it, has that name and the ad is at its address: the ad's first, which the list shows it
+    at, with the same world, district, ward and plot or apartment; a ward alone is not enough.
+    Nothing below is read then. In order:
     1. A cached Partake or FFXIV RP Event Calendar event, titled as its own listing is.
     2. A cached FFXIV Venues venue, titled as its own listing is. This wins over an event's name
        read from the ad, which isn't certain ("Love Bites! … @ THE VALE" is "The Vale"). The whole
@@ -723,9 +723,10 @@ right, under a line of search and filters.
       digit on both sides of an edge puts it inside a word. An event's title is looked for whole,
       even when it is shown cut to 60 characters.
     - An event counts when one of its openings ends after the ad was put up (first seen with its
-      text, or put up again after it stopped counting as listed) and starts within 7 days of that,
-      as an ad that says "SATURDAY" means the next. So an ended event never titles a later ad, and
-      an ad still up just after its event keeps the name.
+      text, or put up again after it stopped counting as listed), ended less than an hour before the
+      ad was last seen, and starts within 7 days of that, as an ad that says "SATURDAY" means the
+      next. So an ad still up just after its event keeps the name, and one reposted the next night
+      doesn't, even at a cooldown so long that it counts as up since the first.
     - An event whose title only has words of a venue's name there, generic words (tags, kinds of
       venue, "party", "night", "weekly opening", weekdays) and short numbers says no more than the
       venue: the venue's name is used ("The Umbral Lounge" is "Umbral Lounge"), or the event's
@@ -851,7 +852,12 @@ right, under a line of search and filters.
     earliest start to the latest end; it is 24/7 when any member is, and one-off only when every member
     is.
   - Its title is FFXIV Venues' name, else a Partake event's, else an RP calendar event's, else a Party
-    Finder ad's, else a shout's.
+    Finder ad's, else a shout's. But an opening of a venue's entry that a listed event overlaps takes the
+    event's name, from Partake first, so tonight's says "WINTER MADNESS!" and next week's "Church of
+    Metal"; a 24/7 venue takes it while the event is on. An event that says no more than the venue's
+    name ("Known names" above), or different events on during one opening, leave the venue's name.
+    The detail pane shows the first opening's title and Add to calendar that of the opening it adds.
+    Marks, and Hidden venues, keep the venue's name, as they outlast the event.
     Its addresses and world are those of a member naming a plot or apartment rather than only the
     ward: a Party Finder ad's or shout's, as an ad can name the room, else FFXIV Venues', else the calendar's, else
     Partake's. Its links are every member's, the title's source first, each once; so different pages
@@ -928,7 +934,7 @@ right, under a line of search and filters.
   now" or a closing time has none, so the button is disabled and its tooltip says why. Clicking uses the
   format chosen in Settings; right-clicking lists all three. The tooltip names the opening's start in
   the display formats and the format a click uses.
-  - The event's title is the entry's title (else "(untitled)"), its location the first address or
+  - The event's title is that opening's title (else "(untitled)"), its location the first address or
     place Location shows, else the free-text location, its description the page Open page opens, a
     blank line, then About. With no closing time the event is a moment at its start: the `.ics` has no
     DTEND and the links end at the start. Its UID is a hash of source and ID plus the start, so the same
@@ -1245,8 +1251,8 @@ Caps on user-configurable lists and text, and how input from other players or th
 - The cached venues and events are put in lookups by address once per change to them, on the game
   thread: about 2 ms for 844 venues and 1 ms for 422 events, as only an event whose title, location
   or world changed is parsed again (about 25 ms for all of them, when the plugin loads). Each ad's
-  addresses are then looked up once, and its text is compared only with the names at its own
-  addresses. The ad's addresses and the title read from its text are kept, so a fetch parses no ad
+  address is then looked up once, and its text is compared only with the names at that
+  address. The ad's address and the title read from its text are kept, so a fetch parses no ad
   again. Reading a title each frame is a few reference checks.
 - Images are fetched only for entries drawn, three at a time, each source a handful of requests at
   most (an invite lookup or home page, then an image); downloads stop at 8 MB and home pages at

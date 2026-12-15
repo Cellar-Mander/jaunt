@@ -126,16 +126,22 @@ internal sealed class KnownNames
     }
 
     /// <summary>
-    /// The name as shown of the event or else the venue at any of the ad's addresses that its text names,
-    /// or null when it names none. An event whose name says no more than a venue's there gives way to the
+    /// The name as shown of the event or else the venue at the ad's address that its text names, or null
+    /// when it names none. An event whose name says no more than a venue's there gives way to the
     /// venue's name; and of several different names of one kind, none is taken.
     /// </summary>
+    /// <param name="place">The address the ad is listed at, its first.</param>
     /// <param name="text">The ad's normalised text, all of it.</param>
-    /// <param name="seen">When the ad was put up, which an event must end after, and start within <see cref="Ahead"/> of.</param>
-    public string? Find(IReadOnlyList<AddressKey> places, string text, DateTimeOffset seen)
+    /// <param name="first">When the ad was put up, which an event must end after.</param>
+    /// <param name="last">
+    /// When the ad was last seen, which an event must start within <see cref="Ahead"/> of and have ended
+    /// less than <see cref="Schedules.AdLifetime"/> before: an ad reposted nightly can count as up since its first night.
+    /// </param>
+    public string? Find(AddressKey place, string text, DateTimeOffset first, DateTimeOffset last)
     {
+        var hasVenues = venues.TryGetValue(place, out var venuesHere);
         // Most ads are at no known address, so their text needn't be read
-        if (!places.Any(p => venues.ContainsKey(p) || events.ContainsKey(p)))
+        if (!events.TryGetValue(place, out var eventsHere) && !hasVenues)
             return null;
 
         var words = Words(text);
@@ -143,32 +149,41 @@ internal sealed class KnownNames
         var own = default(Found);
         var asVenue = default(Found);
         var venue = default(Found);
-        foreach (var place in places)
+        foreach (var name in eventsHere ?? [])
         {
-            var hasVenues = venues.TryGetValue(place, out var venuesHere);
-            if (events.TryGetValue(place, out var eventsHere))
-            {
-                foreach (var name in eventsHere)
-                {
-                    if (!name.On(seen) || !Holds(words, name.Words))
-                        continue;
-                    if (hasVenues && venuesHere!.Exists(v => SaysNoMore(name.Words, v.Words)))
-                        asVenue.Add(name);
-                    else
-                        own.Add(name);
-                }
-            }
-
-            if (!hasVenues)
+            if (!name.On(first, last) || !Holds(words, name.Words))
                 continue;
-            foreach (var name in venuesHere!)
-            {
-                if (Holds(words, name.Words))
-                    venue.Add(name);
-            }
+            if (hasVenues && venuesHere!.Exists(v => SaysNoMore(name.Words, v.Words)))
+                asVenue.Add(name);
+            else
+                own.Add(name);
+        }
+
+        foreach (var name in venuesHere ?? [])
+        {
+            if (Holds(words, name.Words))
+                venue.Add(name);
         }
 
         return own.Title ?? venue.Title ?? asVenue.Title;
+    }
+
+    /// <summary>
+    /// The title as shown of the one event whose name says more than the venues', or null when none does
+    /// or events with different names do.
+    /// </summary>
+    /// <param name="events">Partake and FFXIV RP Event Calendar listings at the venues' address, in the order their titles rank.</param>
+    public static string? EventTitle(IEnumerable<CachedListing> events, IReadOnlyList<CachedListing> venues)
+    {
+        var found = default(Found);
+        foreach (var listing in events)
+        {
+            var words = NameWords(RpEventCalendar.WithoutRatingTag(listing.Title).Name);
+            if (!venues.Any(v => SaysNoMore(words, NameWords(v.ShownTitle))))
+                found.Add(new Name(listing.ShownTitle, words, []));
+        }
+
+        return found.Title;
     }
 
     /// <summary>Whether every word of an event's name is one of the venue's or generic, as "The Umbral Lounge" at "Umbral".</summary>
@@ -186,7 +201,8 @@ internal sealed class KnownNames
     /// <param name="Openings">When an event is on; empty for a venue.</param>
     private sealed record Name(string Title, string Words, IReadOnlyList<ListingOpening> Openings)
     {
-        public bool On(DateTimeOffset seen) => Openings.Any(o => o.End > seen && o.Start <= seen + Ahead);
+        public bool On(DateTimeOffset first, DateTimeOffset last) =>
+            Openings.Any(o => o.End > first && o.End > last - Schedules.AdLifetime && o.Start <= last + Ahead);
     }
 
     /// <summary>The one name found, until another with different words is.</summary>

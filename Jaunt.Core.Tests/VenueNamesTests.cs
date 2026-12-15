@@ -120,12 +120,14 @@ public class VenueNamesTests
         Assert.Equal("The Vale", Ad(EventAd).Title);
     }
 
+    // The browser lists it at the first, where another venue's name would be wrong
     [Fact]
-    public void AnyOfTheAdsAddressesCanBeTheVenues()
+    public void OnlyTheAdsFirstAddressCounts()
     {
         Record(Venue("The Vale"));
 
-        Assert.Equal("The Vale", Ad("Love Bites! THE VALE | Siren Mist W3 P4 / Siren Empyreum W16 P20").Title);
+        Assert.Equal("The Vale", Ad("Love Bites! THE VALE | Siren Empyreum W16 P20 / Siren Mist W3 P4").Title);
+        Assert.Equal(EventTitle, Ad("Love Bites! THE VALE | Siren Mist W3 P4 / Siren Empyreum W16 P20").Title);
     }
 
     [Fact]

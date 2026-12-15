@@ -110,6 +110,36 @@ public class EventNamesTests
         Assert.Equal("The Inferno", ad.Title);
     }
 
+    // At a long cooldown a nightly xivpf ad counts as up since its first night
+    [Theory]
+    [InlineData(2.5, "Rocky Horror")]
+    [InlineData(3, "The Inferno")]
+    [InlineData(24, "The Inferno")]
+    public void AnEndedEventStopsTitlingAnAdSeenAnHourLater(double hours, string title)
+    {
+        Event("Rocky Horror", to: 2);
+
+        var ad = Reposted(hours);
+
+        Assert.Equal(Now, ad.FirstSeen);
+        Assert.Equal(title, ad.Title);
+    }
+
+    [Fact]
+    public void AnEventAWeekAfterTheAdWasLastSeenTitlesIt()
+    {
+        Event("Rocky Horror", 8 * 24, 8 * 24 + 3);
+
+        Assert.Equal("Rocky Horror", Reposted(24).Title);
+    }
+
+    // Seen again with the very same text, which the title was already worked out from
+    private CachedListing Reposted(double hours)
+    {
+        _ = cache.SeenAd(ListingSource.Xivpf, "ad", Text, "Siren", Now, cooldownMinutes: 1440).Title;
+        return cache.SeenAd(ListingSource.Xivpf, "ad", Text, "Siren", Now.AddHours(hours), cooldownMinutes: 1440);
+    }
+
     [Fact]
     public void OfDifferentEventsNamedNoneIsTaken()
     {

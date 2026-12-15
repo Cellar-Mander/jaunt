@@ -32,6 +32,15 @@ public sealed record BrowserRow(
     /// <summary>The openings listed, earliest first; set when the list is rebuilt.</summary>
     public IReadOnlyList<Occurrence> Listed { get; init; } = [];
 
+    /// <summary>
+    /// The title of each opening in <see cref="Listed"/>, for a venue's entry where a listed event gives some
+    /// their own; empty when all have <see cref="Title"/>, which is the first opening's.
+    /// </summary>
+    public IReadOnlyList<string> OpeningTitles { get; init; } = [];
+
+    /// <summary>The title of the opening at <paramref name="index"/> in <see cref="Listed"/>.</summary>
+    public string TitleOf(int index) => OpeningTitles.Count > 0 ? OpeningTitles[index] : Title;
+
     /// <summary>The entry as its marks see it; set when the list is rebuilt.</summary>
     // Stryker disable once String : every listed row's marks are set when the list is rebuilt, so this default is never read
     public MarkEntry Marks { get; init; } = new([], [], "", "", []);
@@ -446,7 +455,7 @@ public sealed class BrowserList
             // An entry whose filters' or marks' fields throw is left out, as one listing's row would be
             try
             {
-                merged.Add(Entry(group));
+                merged.Add(Entry(group, now));
             }
             catch (Exception e)
             {
@@ -622,8 +631,8 @@ public sealed class BrowserList
             foreach (var member in row.Members)
                 rowsByKey[member.Key] = row;
             var key = $"{(int)row.Listing.Source}:{row.Listing.Id}";
-            foreach (var when in row.Listed)
-                entries.Add(new BrowserEntry<BrowserRow>(row, row.Title, key, when, row.Schedule.AlwaysOpen));
+            for (var i = 0; i < row.Listed.Count; i++)
+                entries.Add(new BrowserEntry<BrowserRow>(row, row.TitleOf(i), key, row.Listed[i], row.Schedule.AlwaysOpen));
         }
 
         ListingCount = count;
@@ -716,11 +725,11 @@ public sealed class BrowserList
 
     /// <summary>
     /// The entry for listings shown as one: the title of the member <see cref="Duplicates.TitleRank"/>
-    /// puts first, the addresses and world of the one <see cref="Duplicates.AddressRank"/> does among
+    /// puts first, or of a listed event while it is on at a venue (<see cref="OpeningTitles"/>), the addresses and world of the one <see cref="Duplicates.AddressRank"/> does among
     /// those naming a plot or apartment, every member's links once each, and the About of the
     /// member <see cref="Duplicates.AboutRank"/> puts first, ties going to the one that stops being listed soonest.
     /// </summary>
-    private BrowserRow Entry(MergedListing<BrowserRow> merged)
+    private BrowserRow Entry(MergedListing<BrowserRow> merged, DateTimeOffset now)
     {
         if (merged.Members.Count == 1)
         {
@@ -752,7 +761,23 @@ public sealed class BrowserList
             Listed = merged.Listed,
             TitleLine = first.TitleLine,
         };
-        return Filterable(row with { Marks = MarksOf(row, byTitle) });
+        // Marks are the place's, whatever event is on, so they keep the venue's name
+        var titles = OpeningTitles(byTitle, merged.Listed, now);
+        return Filterable(row with { Marks = MarksOf(row, byTitle), OpeningTitles = titles, Title = titles.Count > 0 ? titles[0] : row.Title });
+    }
+
+    /// <summary>
+    /// The title of each opening of a venue's entry: of the one event listed as on during it whose name says
+    /// more than the venue's (<see cref="KnownNames.EventTitle"/>), else the venue's. Empty when it has no venue or no event.
+    /// </summary>
+    private static IReadOnlyList<string> OpeningTitles(List<BrowserRow> members, IReadOnlyList<Occurrence> listed, DateTimeOffset now)
+    {
+        var venues = members.Where(m => m.Listing.Source == ListingSource.FfxivVenues).Select(m => m.Listing).ToList();
+        var events = members.Where(m => m.Listing.Source is ListingSource.Partake or ListingSource.RpEventCalendar).ToList();
+        if (venues.Count == 0 || events.Count == 0)
+            return [];
+        return [.. listed.Select(when => KnownNames.EventTitle(
+            events.Where(e => e.Schedule.Occurrences.Any(o => Duplicates.Overlap(o, when, now))).Select(e => e.Listing), venues) ?? members[0].Title)];
     }
 
     /// <summary>The entry with what the filters read: its members' tagging and the texts search looks in.</summary>
@@ -1106,7 +1131,7 @@ public sealed class BrowserList
             var local = TimeZoneInfo.ConvertTime(start, zone).DateTime;
             calendarWhen = $"{DisplayFormats.FormatDate(local, configuration.DateFormat, locale)} {DisplayFormats.FormatTime(local, configuration.TimeFormat, locale)}";
             calendarEvent = new CalendarEvent(
-                CalendarExport.UidFor(row.Listing.Source.ToString(), row.Listing.Id, start), row.Title, start, exported.End,
+                CalendarExport.UidFor(row.Listing.Source.ToString(), row.Listing.Id, start), row.TitleOf(row.Listed.TakeWhile(o => !ReferenceEquals(o, exported)).Count()), start, exported.End,
                 lines.Length > 0 ? lines[0].Shown : FreeLocation(row), row.About, page >= 0 ? links[page].Uri : null);
         }
 

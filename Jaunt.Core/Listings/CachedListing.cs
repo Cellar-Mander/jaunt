@@ -55,16 +55,16 @@ public sealed class CachedListing
             var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
             titled = new AdTitle(from, parser, ListedOn, line);
         }
-        else if (ReferenceEquals(titled.Known, known) && titled.Seen == FirstSeen)
+        else if (ReferenceEquals(titled.Known, known) && titled.Seen == (FirstSeen, LastSeen))
         {
             return titled;
         }
 
-        // Only the known names or when it was put up changed, or all of it: what was read from the same text is kept
+        // Only the known names or when it was seen changed, or all of it: what was read from the same text is kept
         titled = Description.Length > 0 ? Named(titled, known) : titled with
         {
             Known = known,
-            Seen = FirstSeen,
+            Seen = (FirstSeen, LastSeen),
             Title = AdNames.Find(titled.Line, null, parser is null ? null : parser.NamesOnlyWorlds) ?? titled.Line,
         };
         adTitle = titled;
@@ -77,18 +77,24 @@ public sealed class CachedListing
     /// </summary>
     private AdTitle Named(AdTitle ad, KnownNames? known)
     {
-        var places = ad.Places;
+        var (placed, place) = (ad.Placed, ad.Place);
         var read = ad.Read;
         string? name = null;
-        var seen = FirstSeen;
+        var seen = (First: FirstSeen, Last: LastSeen);
         // One ad the parser fails on is titled by its first line, as one it finds no name in, rather than stopping every reader of its title
         try
         {
             if (known is not null)
             {
-                // The cache has names only once it has a parser
-                places ??= [.. ad.Parser!.Parse(Normalised, ad.ListedOn).Select(AddressKey.Of).OfType<AddressKey>().Distinct()];
-                name = known.Find(places, Normalised.Text, seen ?? LastSeen);
+                if (!placed)
+                {
+                    // Set first, so text the parser fails on isn't read again. The cache has names only once it has a parser
+                    placed = true;
+                    place = ad.Parser!.Parse(Normalised, ad.ListedOn) is [var listedAt, ..] ? AddressKey.Of(listedAt) : null;
+                }
+
+                if (place is { } at)
+                    name = known.Find(at, Normalised.Text, seen.First ?? seen.Last, seen.Last);
             }
 
             if (name is null)
@@ -97,13 +103,10 @@ public sealed class CachedListing
         catch (Exception e)
         {
             Owner?.TextFailed?.Invoke(e);
-            // Left unread when there were no names to look for at them, so they are once there are
-            if (known is not null)
-                places ??= [];
             read ??= ListingDetails.Shorten(ad.Line);
         }
 
-        return ad with { Known = known, Seen = seen, Places = places, Read = read, Title = name ?? read! };
+        return ad with { Known = known, Seen = seen, Placed = placed, Place = place, Read = read, Title = name ?? read! };
     }
 
     /// <param name="ListedOn">The world it is listed on, as the parser reads an address that names none as on it.</param>
@@ -112,11 +115,14 @@ public sealed class CachedListing
         /// <summary>The names the title was last looked for among.</summary>
         public KnownNames? Known { get; init; }
 
-        /// <summary>When the ad was put up, as the title was last looked for.</summary>
-        public DateTimeOffset? Seen { get; init; }
+        /// <summary>When the ad was put up and last seen, as the title was last looked for.</summary>
+        public (DateTimeOffset? First, DateTimeOffset Last) Seen { get; init; }
 
-        /// <summary>The ad's addresses; null until there are names to look for at them.</summary>
-        public IReadOnlyList<AddressKey>? Places { get; init; }
+        /// <summary>Whether <see cref="Place"/> has been read, as it is once there are names to look for at it.</summary>
+        public bool Placed { get; init; }
+
+        /// <summary>The ad's first address, which the browser lists it at; null when it gives none.</summary>
+        public AddressKey? Place { get; init; }
 
         /// <summary>The title read from the text; null while a known name has made reading it unneeded.</summary>
         public string? Read { get; init; }
