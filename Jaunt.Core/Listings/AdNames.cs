@@ -109,8 +109,8 @@ public static class AdNames
             // unless only tags follow a separator in it: {Name - Open Tonight}. One in ( or < is an aside,
             // but one in < in capitals after the world names the ad, as [Cuchulainn] <BLACK IVY>;
             // without the world it is as often a free company's tag, as <UMBRA> Order Obscura.
-            // One with only a venue type in it labels the ad too, as [ BAR ] or (Cafe/AFK).
-            if (!HasTag(inner) && !IsLabel(inner) && (NameOpeners.Contains(line[at], StringComparison.Ordinal) || pastWorld && line[at] == '<' && !inner.Any(char.IsLower)))
+            // One with only a venue type in it labels the ad too, as [ BAR ] or (Cafe/AFK), as does one of only its topic, as [ART].
+            if (!HasTag(inner) && !IsLabel(inner) && !IsTopic(inner) && (NameOpeners.Contains(line[at], StringComparison.Ordinal) || pastWorld && line[at] == '<' && !inner.Any(char.IsLower)))
                 return Fit(inner);
             if (!LeadsToSlash(inner) && Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsLabel(lead) && !worlds(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
                 return named;
@@ -311,7 +311,7 @@ public static class AdNames
     }
 
     /// <summary>
-    /// Whether the text only labels the ad: tags, ages, topics and venue types, as "Cafe/AFK" or "ART". Text with no word
+    /// Whether the text only labels the ad: tags, ages and venue types, as "Cafe/AFK". Text with no word
     /// in it labels nothing but names nothing either, so it counts too, as HasTag counts it a tag.
     /// A longer number with a venue type is a name, as "Club 1999".
     /// </summary>
@@ -319,8 +319,11 @@ public static class AdNames
     {
         // Split only where letters and digits end, so "Cafe724" is a name, not a venue type and a number
         var words = new string([.. text.Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.All(w => VenueTypes.Contains(w) || TagWords.Contains(w) || Topics.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
+        return words.All(w => VenueTypes.Contains(w) || TagWords.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
     }
+
+    /// <summary>Whether the text is only what the ad is about, as "ART" or "FC": with a venue type it is a name, as "Art Cafe".</summary>
+    private static bool IsTopic(string text) => Words(text).All(Topics.Contains);
 
     /// <summary>Whether any word of the text is a tag, an age or a time, or the text has no words.</summary>
     private static bool HasTag(string text) =>

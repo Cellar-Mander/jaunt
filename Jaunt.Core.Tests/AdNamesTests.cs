@@ -286,6 +286,8 @@ public class AdNamesTests
     [InlineData("[Art Jam] 29 Nov, 13:00 ST: Cosy Colours - Meet and Greet for Warriors of Art! Goblet (Twin), W7 P20", "Art Jam")]
     [InlineData("[Zalera FC] [21+] Old FC seeking New Friends MSQ - Lore - Music Casual Sprouts Welcome Empy W8 P22", "Zalera FC")]
     [InlineData("[WTB] 1x Wibbly-Wobbly Jibanyan. Siren only. Offering 500k.", "WTB")]
+    [InlineData("[Art Club] Live music tonight | Mist W1 P1", "Art Club")]
+    [InlineData("【FC】Chocobo メンバー募集中です!", "FC")]
     public void KeepsABracketedNameBesideATopic(string ad, string expected)
     {
         // revert-check: not revert-sensitive ('guards one-word and topic-worded names that read the same before topics were passed over')
