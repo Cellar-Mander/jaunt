@@ -15,7 +15,7 @@ namespace Jaunt.Core.Tests;
 /// ad's name for another unnoticed. Each title is scored against the ad's name label:
 /// <list type="bullet">
 /// <item><b>correct</b>: the title is the label (both normalised as Corpus/README.md says), or no name
-/// was read and the first line the title falls back to contains the label as whole words.</item>
+/// was read and the first line the title falls back to holds the label as a whole name (<see cref="HoldsLabel"/>).</item>
 /// <item><b>fallback</b>: no name was read and the first line doesn't contain the label.</item>
 /// <item><b>corrupt</b>: a name was read and it isn't the label: a fragment ("THE", "Bath"), other
 /// text, a part of the label, or the whole label plus other words. The last counts as corrupt because
@@ -68,6 +68,15 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AChangedLabelIsNamedWithItsOldLabel()
+    {
+        var expected = new[] { new Expected("pf-0002", "virtue", "VIRTUE RESTRICTED", "corrupt") };
+        var actual = new[] { new Expected("pf-0002", "virtue restricted", "VIRTUE RESTRICTED", "correct") };
+
+        Assert.Equal(["pf-0002: \"VIRTUE RESTRICTED\" (corrupt) → \"VIRTUE RESTRICTED\" (correct), label \"virtue restricted\" (was \"virtue\")"], Changes(expected, actual));
+    }
+
+    [Fact]
     public void AMissingOrNewAdIsNamed()
     {
         var a = new Expected("pf-0001", "club noir", "Club Noir", "correct");
@@ -83,6 +92,11 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
     [InlineData("★ Club Noir tonight ★", "★ Club Noir tonight ★", "club noir", Score.Correct)]
     [InlineData("Clubnoir tonight", "Clubnoir tonight", "club noir", Score.Fallback)]
     [InlineData("Club Noirs tonight", "Club Noirs tonight", "club noir", Score.Fallback)]
+    [InlineData("1 Club Noir2", "1 Club Noir2", "club noir", Score.Fallback)]
+    [InlineData("Gaia 20-30 のレポリット水族館、Mist", "Gaia 20-30 のレポリット水族館、Mist", "レポリット水族館", Score.Correct)]
+    [InlineData("CafeOffStream内併設", "CafeOffStream内併設", "cafeoffstream", Score.Correct)]
+    [InlineData("MyCafeOffStream内", "MyCafeOffStream内", "cafeoffstream", Score.Fallback)]
+    [InlineData("Mioのアトリエ装備販売中", "Mioのアトリエ装備販売中", "mioのアトリエ", Score.Correct)]
     [InlineData("Noir", "First line", "club noir", Score.Corrupt)]
     [InlineData("Club Noir NSFW", "First line", "club noir", Score.Corrupt)]
     [InlineData("THE", "First line", "club noir", Score.Corrupt)]
@@ -120,11 +134,30 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
             return Score.Correct;
         if (title != firstLine)
             return Score.Corrupt;
-        return $" {words} ".Contains($" {label} ", StringComparison.Ordinal) ? Score.Correct : Score.Fallback;
+        return HoldsLabel(words, label) ? Score.Correct : Score.Fallback;
     }
 
-    private static bool LabelPlus(Expected ad) =>
-        $" {Normalised(ad.Title)} ".Contains($" {ad.Label} ", StringComparison.Ordinal);
+    private static bool LabelPlus(Expected ad) => HoldsLabel(Normalised(ad.Title), ad.Label);
+
+    /// <summary>
+    /// Whether normalised text holds the label as a whole name. An edge of the label counts as a word
+    /// edge unless a Latin letter or digit sits on both sides of it ("club noir" isn't in "club noirs"),
+    /// since Japanese, and Latin run into Japanese ("cafeoffstream内"), has no spaces between words.
+    /// </summary>
+    internal static bool HoldsLabel(string text, string label)
+    {
+        for (var at = text.IndexOf(label, StringComparison.Ordinal); at >= 0; at = text.IndexOf(label, at + 1, StringComparison.Ordinal))
+        {
+            var end = at + label.Length;
+            if ((at == 0 || !(IsLatinOrDigit(text[at - 1]) && IsLatinOrDigit(label[0])))
+                && (end == text.Length || !(IsLatinOrDigit(text[end]) && IsLatinOrDigit(label[^1]))))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsLatinOrDigit(char c) => char.IsDigit(c) || (char.IsLetter(c) && c < '\u0250');
 
     /// <summary>One line per ad whose title or score differs, or that is in only one of the two lists.</summary>
     internal static List<string> Changes(IReadOnlyList<Expected> expected, IReadOnlyList<Expected> actual)
@@ -136,7 +169,8 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
             if (!now.Remove(old.Id, out var current))
                 changes.Add($"{old.Id}: \"{old.Title}\" ({old.Score}) → no longer labelled");
             else if (current != old)
-                changes.Add($"{old.Id}: \"{old.Title}\" ({old.Score}) → \"{current.Title}\" ({current.Score}), label \"{current.Label}\"");
+                changes.Add($"{old.Id}: \"{old.Title}\" ({old.Score}) → \"{current.Title}\" ({current.Score}), label \"{current.Label}\""
+                    + (current.Label == old.Label ? "" : $" (was \"{old.Label}\")"));
         }
 
         changes.AddRange(actual.Where(a => now.ContainsKey(a.Id)).Select(a => $"{a.Id}: newly labelled, \"{a.Title}\" ({a.Score})"));
