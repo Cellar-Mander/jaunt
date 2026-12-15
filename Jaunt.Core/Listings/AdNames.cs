@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Jaunt.Core.Listings;
 
 /// <summary>
@@ -30,6 +32,9 @@ public static class AdNames
     {
         "it", "that", "let", "here", "there", "what", "who", "where", "how", "he", "she",
     };
+
+    // What a number before them counts, which ends the name before the number: "RAVISH 3 Hours of TECHNO", "CELESTIAL 3 Year Anniversary"
+    private static readonly HashSet<string> Counted = new(StringComparer.OrdinalIgnoreCase) { "year", "hours", "venues" };
 
     // Words that make a tag of the opening after them, as "Soft Opening" or "GRAND REOPENING", though no tag alone: "The Grand Hotel"
     private static readonly HashSet<string> OpeningKinds = new(StringComparer.OrdinalIgnoreCase) { "grand", "soft" };
@@ -193,8 +198,12 @@ public static class AdNames
             words = words[1..];
         // A rating or age after the name ends it, as in "Name 18+ NSFW"
         var end = 0;
-        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])) && !IsOpeningKind(words, end))
+        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words, end)) && !IsOpeningKind(words, end))
             end++;
+        // "on" or "at" left last goes on to a place cut away, as the address in "Night 2 of our Weekend of Gift Giving on Crystal > Mateus";
+        // left alone it names nothing, so a later segment may
+        if (end > 0 && words[end - 1] is "on" or "at")
+            end--;
         // "The DRUNKEN BARD Bards Choice Night", "A DEMON'S DEN Live DJs": the run in capitals may follow "The" or "A"
         var lead = end > 1 && (IsThe(words[0]) || words[0] == "A") && IsCapitals(words[1]) ? 1 : 0;
         if (end - lead > 2 && IsCapitals(words[lead]))
@@ -340,8 +349,21 @@ public static class AdNames
     private static bool HasTag(string text) =>
         !Words(text).Any() || Words(text).Any(w => TagWords.Contains(w) || w.Length <= 2 && char.IsAsciiDigit(w[0]) || IsTime([w], 0));
 
-    /// <summary>Whether the word is a tag or an age, as "18+" or "NSFW"; a word of only punctuation, as "&amp;", is not.</summary>
-    private static bool IsTag(string word) => Words(word).Any() && IsTags(word);
+    /// <summary>
+    /// Whether the word is a tag or an age, as "18+" or "NSFW"; a word of only punctuation, as "&amp;", is not.
+    /// A bare number goes on in a name, as "Night 2 of our Weekend" or "FACTORY 54", unless it is an age,
+    /// counts what follows, or is an hour left last where a separator cut its minutes or range away:
+    /// "Simple Pleasures 18 Bath Lounge", "CELESTIAL 3 Year Anniversary", "Starlit Hall 8:30 EST".
+    /// </summary>
+    private static bool IsTag(string[] words, int i)
+    {
+        var word = words[i];
+        if (!Words(word).Any() || !IsTags(word))
+            return false;
+        if (!word.All(char.IsAsciiDigit) || word is "18" or "21")
+            return true;
+        return i + 1 < words.Length ? Counted.Contains(words[i + 1].TrimEnd(Trailing)) : word.Length <= 2 && int.Parse(word, CultureInfo.InvariantCulture) <= 12;
+    }
 
     private static IEnumerable<string> Words(string text)
     {
