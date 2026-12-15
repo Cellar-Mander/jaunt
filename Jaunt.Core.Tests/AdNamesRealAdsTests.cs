@@ -4,8 +4,8 @@ using Jaunt.Core.Text;
 namespace Jaunt.Core.Tests;
 
 /// <summary>
-/// Ads outside the corpus, most of them real, that rules now gone once named: the ones no corpus ad
-/// needs, and reading past a first segment of only tags. These pin the titles the ads get without them, right or wrong, and a change to one shows here.
+/// Ads outside the corpus, most of them real, whose names AdNames no longer reads safely: each is titled
+/// by its line, never by a part of the name or by other text.
 /// </summary>
 public class AdNamesRealAdsTests
 {
@@ -29,18 +29,14 @@ public class AdNamesRealAdsTests
     [InlineData("<Ahoy!> is recruiting! Looking for a social, active, casual FC", "Siren")]
     [InlineData("Come check out my apt | Drinks | Gamba", "Siren")]
     [InlineData("[RP][COEURL] | KYOUKAI BATHHOUSE! Mortals & Otherworldly Welcome| OPEN NOW! | Mists W9 P59", "Coeurl")]
+    [InlineData("[ART] The Prancing Moogle's weekly Art Party returns? Let us cheer on your comission work! Brynhildr Goblet W8P6 5PM PST", "Brynhildr")]
+    [InlineData("[FC] Starlit Cactuars recruiting | Mount farms | Discord events | Playful members", "Siren")]
+    [InlineData("[CWLS] :- Azem_Legacy -: Dungeons Daily Roulettes Treasure maps, light RP", "Siren")]
+    [InlineData("[Ultros][FC] Odds & Ends <Misc.> is a Social-PvE group looking for friends to join us!", "Ultros")]
+    [InlineData("[Cuchulainn] <BLACK IVY>Lounge and Host Club | Bath House | Join us tonight 6:30-9:30 pm EST | LB W13 P27!", "Cuchulainn")]
+    [InlineData("CELESTIAL 3 Year Anniversary IS OPEN | 7 Venues", "Siren")]
+    [InlineData("RAVISH 3 Hours of TECHNO & Tentacles from 9pm EDT", "Siren")]
+    [InlineData("YEAR END BEACH PARTY 16 Venues are in!", "Siren")]
     public void TitledByItsLine(string ad, string listedOn) =>
         Assert.Equal(ListingDetails.Shorten(ListingDetails.FirstLine(PartyFinderText.Normalise(ad))), Title(ad, listedOn));
-
-    [Theory]
-    // Known wrong: a label, the words after the name or an extra number is read as the name
-    [InlineData("[ART] The Prancing Moogle's weekly Art Party returns? Let us cheer on your comission work! Brynhildr Goblet W8P6 5PM PST", "Brynhildr", "ART")]
-    [InlineData("[FC] Starlit Cactuars recruiting | Mount farms | Discord events | Playful members", "Siren", "FC")]
-    [InlineData("[CWLS] :- Azem_Legacy -: Dungeons Daily Roulettes Treasure maps, light RP", "Siren", "CWLS")]
-    [InlineData("[Ultros][FC] Odds & Ends <Misc.> is a Social-PvE group looking for friends to join us!", "Ultros", "FC")]
-    [InlineData("[Cuchulainn] <BLACK IVY>Lounge and Host Club | Bath House | Join us tonight 6:30-9:30 pm EST | LB W13 P27!", "Cuchulainn", "Lounge and")]
-    [InlineData("CELESTIAL 3 Year Anniversary IS OPEN | 7 Venues", "Siren", "CELESTIAL 3")]
-    [InlineData("RAVISH 3 Hours of TECHNO & Tentacles from 9pm EDT", "Siren", "RAVISH 3")]
-    [InlineData("YEAR END BEACH PARTY 16 Venues are in!", "Siren", "YEAR END BEACH PARTY 16")]
-    public void TitledWrongly(string ad, string listedOn, string title) => Assert.Equal(title, Title(ad, listedOn));
 }

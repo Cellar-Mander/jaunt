@@ -193,4 +193,56 @@ public class AdNamesWordTests
     // An event before a side in lower case is kept on its own
     [InlineData("Eventname Abcdefghij Klmnopqrst Uvwxyzab @ the bar", "Eventname Abcdefghij Klmnopqrst Uvwxyzab")]
     public void AnEventAtAVenueIsTitledByTheVenue(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
+
+    [Theory]
+    // A world, district or site after "@" is no venue, and "At" may be a word of the name
+    [InlineData("The Velvet Room @ Mateus | DJs")]
+    [InlineData("The Velvet Room @ Mateus Goblet | DJs")]
+    [InlineData("The Velvet Room at Mist | DJs")]
+    [InlineData("The Velvet Room @ Discord! | DJs")]
+    [InlineData("Breakfast At Tiffany's | Mist")]
+    // An invitation in capitals may be part of a name
+    [InlineData("WELCOME TO The Velvet Room | Drinks")]
+    [InlineData("WELCOME TO THE VELVET ROOM | Drinks")]
+    [InlineData("STEP INTO The Velvet Room | Drinks")]
+    [InlineData("STEP")]
+    // A bracket of only the topic, or one that holds the name and then tags
+    [InlineData("[FC] Velvet Company | Drinks")]
+    [InlineData("【FC】Velvet メンバー募集")]
+    [InlineData("[Velvet Room - Open Now] DJ Night | Drinks")]
+    [InlineData("{Velvet Room | NSFW} Dancing and drinks")]
+    [InlineData("[Mateus] <VELVET ROOM> Lounge and Bar")]
+    [InlineData("[Mateus] [RP] <VELVET ROOM> Lounge and Bar")]
+    // A number, or an "A", that may start the name
+    [InlineData("[RP] 404 Bar & Grill | Drinks")]
+    [InlineData("1999 Club Retro | Drinks")]
+    [InlineData("A Midnight Rose | Drinks")]
+    // A count, or an hour whose range is cut away, after the name
+    [InlineData("VELVET ROOM 3 Year Anniversary | Drinks")]
+    [InlineData("Bingo @ VELVET ROOM 3 Hours of Techno")]
+    [InlineData("VELVET ROOM 3 Hours of Techno @ 9 | Drinks")]
+    [InlineData("Velvet Room 8 - 11 | Drinks")]
+    [InlineData("Velvet Room 8:30 | Drinks")]
+    public void ANameThatCannotBeToldFromOtherTextIsNotRead(string line) =>
+        Assert.Null(AdNames.Find(line, null, TestGazetteer.Parser.NamesOnlyWorlds));
+
+    [Theory]
+    // Beside each of those, what is still read
+    [InlineData("Bingo @ The Velvet Room | Mist", "The Velvet Room")]
+    [InlineData("Velvet Room @ the corner of Mist", "Velvet Room")]
+    [InlineData("Welcome to The Velvet Room | Drinks", "The Velvet Room")]
+    [InlineData("[Relax/AFK] Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("[RP - NSFW] Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("[Mateus - Open] Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("<UMBRA> Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("[Mateus] <Cozy> Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("18 Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("21 Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("9 pm est Velvet Room | Drinks", "Velvet Room")]
+    [InlineData("FACTORY 54 - Drinks", "FACTORY 54")]
+    [InlineData("FACTORY 54 | 3 floors", "FACTORY 54")]
+    [InlineData("FACTORY 540 - 3 floors", "FACTORY 540")]
+    [InlineData("CLUB 13 -", "CLUB 13")]
+    public void ANameBesideThoseIsStillRead(string line, string expected) =>
+        Assert.Equal(expected, AdNames.Find(line, null, TestGazetteer.Parser.NamesOnlyWorlds));
 }

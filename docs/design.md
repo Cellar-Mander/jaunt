@@ -711,11 +711,18 @@ right, under a line of search and filters.
   - A leading bracket (`[]`, `【】`, `「」`, `『』`, `《》`) with no tag in it is the name. Brackets with
     a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`), of only a
     venue type (`[ BAR ]`) or of only worlds (`[Balmung]`), and any in `()`, `{}` or `<>` are passed over.
+  - Where a name can't be told from other text, none is read, so the title is the line: after a
+    bracket of only `ART`, `FC` or `CWLS`, one that holds a name and then tags (`{Midnight Echoes -
+    Open Tonight}`) or one in `<>` in capitals after the world (`[Cuchulainn] <BLACK IVY>`); for an
+    invitation in capitals ("WELCOME TO"), except "STEP UP"; for a line that starts with a number other
+    than an age or a time ("404 Bar & Grill") or with "A"; for "At" with one capital ("Breakfast At
+    Tiffany's"); for a world, district or Discord after "@"; and for a name before a count ("CELESTIAL 3 Year
+    Anniversary") or an hour whose range is cut away ("Velvet Room 8 - 11").
   - Otherwise the line is split at `|`, `/`, `!`, `:`, `,`, brackets, quotes and dashes beside a
     space, and only the first segment can hold the name: one that is empty or only tags ("18+",
     "OPEN NOW", "NSFW18+") gives none, so the title is the line. Leading tags are dropped from it, and
     an invitation ("Come by the", "Follow the stars to", "Welcome To") up to the first word with a
-    capital, unless it is in capitals itself ("STEP UP"). The name is cut before "is", "open", "now",
+    capital. The name is cut before "is", "open", "now",
     "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an amount (50M), or an age or rating, even with punctuation run on ("OPEN@"); and, when three words
     or more are left and the first (after "The") is in capitals, after the run in capitals
     ("VALKYRIE Primal Ultros" is "VALKYRIE", "The DRUNKEN BARD Bards Choice Night" is "The DRUNKEN
