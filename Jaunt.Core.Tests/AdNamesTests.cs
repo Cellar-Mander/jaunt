@@ -143,7 +143,11 @@ public class AdNamesTests
     [InlineData("VA11 GRAND REOPENING 9 VENUES | 8PM-2AM EST", "VA11")]
     [InlineData("Grand Opening Moon Den | Mist W1 P1", "Moon Den")]
     [InlineData("Grand Company Lounge Grand Opening! | Mist W1 P1", "Grand Company Lounge")]
-    public void PassesOverAGrandOrSoftOpening(string line, string expected) => Assert.Equal(expected, AdNames.Find(line));
+    public void PassesOverAGrandOrSoftOpening(string line, string expected)
+    {
+        // revert-check: not revert-sensitive ('only lost the rows with a separator after the opening: passing over one before a name stays')
+        Assert.Equal(expected, AdNames.Find(line));
+    }
 
     [Theory]
     // "Grand" or "soft" is a name's own word when no opening follows, or a sentence's when a word in lower case comes before it
