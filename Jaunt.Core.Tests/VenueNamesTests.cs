@@ -65,6 +65,25 @@ public class VenueNamesTests
         Assert.Equal(Own(text), Ad(text).Title);
     }
 
+    // Both were titled by the start of their sentence in game ("Looking for a cozy place to"), as "afk" was read as a tag
+    [Theory]
+    [InlineData(
+        "Looking for a cozy place to afk or a good group spot to hang out? Tays Cafe is open! Crystal | Diabolos | LB | W9 | P31 | ENJOY!",
+        "Looking for a cozy place to afk or a good group spot to han…")]
+    [InlineData(
+        "Want a quiet place to afk or hang with friends? Tay's Cafe is open! Enjoy the calm atmosphere! Crystal Diabolos LB W9 P31",
+        "Want a quiet place to afk or hang with friends? Tay's Cafe…")]
+    public void AnAdAtNoKnownAddressIsTitledByItsLineNotPartOfASentence(string text, string title)
+    {
+        Record(Venue("The Vale"), new("d", "Tay's Cafe", new(new("Diabolos", "Lavender Beds", 9, 30, 0, 0, false), null, null, [])));
+        Partake.Record(cache, [new("e", "Tays Cafe", Now, Now.AddHours(3), "Diabolos", "Crystal", "Lavender Beds W8 P31", [])], Now);
+
+        var ad = cache.SeenAd(ListingSource.Xivpf, "tay", text, "Diabolos", Now);
+
+        Assert.Equal(title, ad.Title);
+        Assert.Equal(text, ad.TitleLine);
+    }
+
     // A venue that gives only its ward isn't at every address in it, nor at an ad's ward alone
     [Fact]
     public void AVenueWithOnlyAWardNamesNoAd()
