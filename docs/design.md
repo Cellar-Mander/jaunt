@@ -753,19 +753,18 @@ right, under a line of search and filters.
   - An ad known only from its mark is titled by what the mark saved, as it is.
   - Names from site links (`LinkNames`): an ad's own site can name the venue in its host, and that name
     titles the ad even if it leads with another, so an event is titled by its venue ("CARNIVORA … @ THE
-    VALE", `thevale.carrd.co`). A name that is only a world's is no venue's ("Garuda" for
-    `garudakfc.carrd.co`). Only a carrd
+    VALE", `thevale.carrd.co`). A name that is only a world's is no venue's. Only a carrd
     page (`venue.carrd.co`, `venue.crd.co`) or a two-label domain (`florettesolarium.com`) counts;
     its slug is the subdomain or domain's letters and digits, in lower case, without "ffxiv" or
     "xiv" at either end, and at least 4 long. Discord, Twitch, Partake, short links (`bit.ly`,
     `x.gd`, `ffxiv.link`), social, video and game sites are never read (`LinkNames.SharedHosts`),
     nor any other host of three or more labels.
-    - The name is the first run of up to 5 ad words outside the links whose letters spell the slug
-      ("The Warden's Grace" for `thewardensgrace.carrd.co`; an "'s" past the slug is the
-      sentence's), else the longest run spelling at least half the slug's start that ends at a
-      separator, a link or the end ("BLUSH" for `blushvenue.carrd.co`). Words in a run are joined
+    - The name is the first run of up to 5 ad words outside the links whose letters spell the whole
+      slug ("The Warden's Grace" for `thewardensgrace.carrd.co`; an "'s" past the slug is the
+      sentence's). Words spelling only a part of it name nothing, as they may be other text
+      ("Garuda" in `garudakfc.carrd.co`). Words in a run are joined
       only by spaces, dashes, dots, apostrophes or "&"; none is a lone letter but "a" (a lone digit
-      is fine). One spelling the whole slug but over 40 characters is passed over. One word alone
+      is fine). One over 40 characters is passed over. One word alone
       must start in a capital or digit and not run on into a capitalised word ("Vermillion" of
       "Vermillion Star Society" is no name). No such run leaves the title to the line. The title is
       never built from the slug alone.

@@ -46,6 +46,7 @@ public class ListingDetailsTests
         // revert-check: not revert-sensitive ('a name between tags and a time reads the same trimmed as it did guessed')
         var normalised = PartyFinderText.Normalise("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line");
         Assert.Equal("Tipsy Whispers", ListingDetails.Title(normalised, TestGazetteer.Parser, "Halicarnassus", new DateOnly(2026, 11, 20)));
+        Assert.Equal("Tipsy Whispers", ListingDetails.Title(PartyFinderText.Normalise("[Crystal - Balmung] Tipsy Whispers"), TestGazetteer.Parser, "Balmung", new DateOnly(2026, 11, 20)));
         Assert.Equal("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11", ListingDetails.FirstLine(PartyFinderText.Normalise("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line")));
     }
 

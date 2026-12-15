@@ -25,8 +25,8 @@ public class LinkNamesTests
     [Fact]
     public void AWorldTheLinkSpellsIsNoVenue()
     {
-        // The link's "garuda" is the world, so the title is the line
-        var normalised = PartyFinderText.Normalise("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garudakfc.carrd.co");
+        // The link spells the world, so the title is the line
+        var normalised = PartyFinderText.Normalise("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garuda.carrd.co");
         Assert.Equal("Garuda", LinkNames.Find(normalised.Text, WebLinks.Find(normalised)));
         Assert.Equal(ListingDetails.Shorten(normalised.Text), ListingDetails.Title(normalised, TestGazetteer.Parser, "Garuda", new DateOnly(2026, 11, 6)));
     }
@@ -43,21 +43,14 @@ public class LinkNamesTests
         Assert.Null(Find("Open 9pm EST | Mist W5 P12 | mlgdn.carrd.co"));
     }
 
-    [Fact]
-    public void WordsSpellingTheStartOfTheSlugNameTheAd() =>
-        Assert.Equal("BLUSH", Find("<BLUSH> is an 18+ Heavy-RP lounge. Open tonight! blushvenue.carrd.co"));
-
-    [Fact]
-    public void WordsSpellingTheStartOfTheSlugThatGoOnUnspelledAreNoName()
-    {
-        // revert-check: not revert-sensitive (the run "Apollo Night Club" goes on past what the slug spells, so the title is the line as before)
-        Assert.Equal("Apollo Night Club and Casino", ListingDetails.Title("Apollo Night Club and Casino\rOpen 9pm EST apolloncc.org"));
-        Assert.Null(Find("Hearth & Honey bakery opens tonight! hearthnhoney.carrd.co"));
-    }
-
-    [Fact]
-    public void TheLongestStartSpelledWins() =>
-        Assert.Equal("Moonlit Trading", Find("Moonlit | the Moonlit Trading | hunters for hire moonlittradingco.carrd.co"));
+    [Theory]
+    // The world and half the slug, a part that is the venue's name, and one that isn't all of it
+    [InlineData("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garudakfc.carrd.co")]
+    [InlineData("<BLUSH> is an 18+ Heavy-RP lounge. Open tonight! blushvenue.carrd.co")]
+    [InlineData("Moonlit | the Moonlit Trading | hunters for hire moonlittradingco.carrd.co")]
+    [InlineData("Apollo Night Club and Casino | Open 9pm EST apolloncc.org")]
+    [InlineData("Hearth & Honey bakery opens tonight! hearthnhoney.carrd.co")]
+    public void WordsSpellingOnlyAPartOfTheSlugNameNothing(string ad) => Assert.Null(Find(ad));
 
     [Fact]
     public void AnApostropheSAfterTheSlugIsTheSentences() =>
@@ -85,15 +78,18 @@ public class LinkNamesTests
 
     [Fact]
     public void ARunNeverCrossesASeparator() =>
-        Assert.Equal("Ivywild Ale", Find("Ivywild Ale | house open now ivywildalehouse.carrd.co"));
+        Assert.Null(Find("Ivywild Ale | House open now ivywildalehouse.carrd.co"));
 
     [Fact]
     public void ANameTooLongForATitleIsNone() =>
         Assert.Null(Find("Averyveryverylongvenuenamethatgoesonandon Lounge averyveryverylongvenuenamethatgoesonandonlounge.com"));
 
     [Fact]
-    public void ARunTooLongForATitleLeavesTheSearchGoingOn() =>
-        Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("Thelongestvenuenameeverwrittendownhere Lounge | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownherelounge.com"));
+    public void ARunTooLongForATitleLeavesTheSearchGoingOn()
+    {
+        // revert-check: not revert-sensitive ('guards the search going on past a run too long, which stays; its ad changed to one that spells the whole slug')
+        Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("The longest venue name everwrittendownhere | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownhere.com"));
+    }
 
     [Fact]
     public void ANameOfExactlyTheLimitIsKept()

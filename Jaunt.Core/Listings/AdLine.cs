@@ -51,9 +51,8 @@ internal static class AdLine
                 end = at;
         }
 
-        if (start >= end)
-            return line;
-        var kept = line[start..end];
+        // The two meet, or pass each other, when the whole line is parts, which leaves nothing
+        var kept = line[start..Math.Max(start, end)];
         if (start > 0)
             kept = kept.TrimStart([.. Leftover, '!', '.']);
         if (end < line.Length)
@@ -70,6 +69,7 @@ internal static class AdLine
         {
             var start = range.Start.Value;
             var end = Math.Min(range.End.Value, line.Length);
+            // Stryker disable once Equality : a parsed range is never empty, and never starts at the line break, so start is never end
             if (start >= end)
                 continue;
             parts.Add(new Part(start, end, false));
@@ -81,7 +81,7 @@ internal static class AdLine
             if (Openers.IndexOf(masked[at], StringComparison.Ordinal) is var kind and >= 0 && Array.IndexOf(masked, Closers[kind], at) is var close and > 0
                 && line[at..close].Any(char.IsLetterOrDigit) && IsLabel(new string(masked, at, close - at), namesOnlyWorlds))
             {
-                parts.RemoveAll(p => p.Start > at && p.End <= close);
+                parts.RemoveAll(p => p.End > at && p.End <= close);
                 parts.Add(new Part(at, close + 1, true));
                 at = close;
             }
