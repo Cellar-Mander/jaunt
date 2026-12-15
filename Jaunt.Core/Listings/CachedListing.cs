@@ -1,3 +1,5 @@
+using Jaunt.Core.Browser;
+
 namespace Jaunt.Core.Listings;
 
 /// <summary>
@@ -22,8 +24,9 @@ public sealed class CachedListing
 
     /// <summary>
     /// The title, or for FFXIV Venues, Partake and the FFXIV RP Event Calendar the name or title as
-    /// sent, which <see cref="ShownTitle"/> reads. A Party Finder ad is titled from its text
-    /// (<see cref="ListingDetails.Title"/>), worked out on first read after the text changes, so
+    /// sent, which <see cref="ShownTitle"/> reads. A Party Finder ad is titled by
+    /// the venue at its address that its text names (<see cref="VenueNames"/>), else from its text
+    /// (<see cref="ListingDetails.Title"/>), worked out on first read after the text or the cached venues change, so
     /// loading the cache doesn't title every ad. An ad with no text, as one known only from its
     /// mark, is titled from what is set, which is the title it was saved with.
     /// </summary>
@@ -43,36 +46,77 @@ public sealed class CachedListing
     {
         var from = Description.Length > 0 ? Description : title;
         var parser = Owner?.Parser;
+        var venues = Owner?.VenueNames;
         var titled = adTitle;
         // Again once the cache has its parser, as marks are loaded before it
         if (titled is null || !ReferenceEquals(titled.From, from) || !ReferenceEquals(titled.Parser, parser) || !string.Equals(titled.ListedOn, ListedOn, StringComparison.Ordinal))
         {
             // A saved title is already a first line, normalised, perhaps cut or only the name
             var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
-            var name = Description.Length > 0 ? AdName(line, parser) : AdNames.Find(line, null, parser is null ? null : parser.NamesOnlyWorlds) ?? line;
-            titled = new AdTitle(from, parser, ListedOn, name, line);
-            adTitle = titled;
+            titled = new AdTitle(from, parser, ListedOn, line);
+        }
+        else if (ReferenceEquals(titled.Venues, venues))
+        {
+            return titled;
         }
 
+        // Only the venues changed, or all of it: what was read from the same text is kept
+        titled = Description.Length > 0 ? Named(titled, venues) : titled with
+        {
+            Venues = venues,
+            Title = AdNames.Find(titled.Line, null, parser is null ? null : parser.NamesOnlyWorlds) ?? titled.Line,
+        };
+        adTitle = titled;
         return titled;
     }
 
-    // One ad the parser fails on is titled by its first line, as one it finds no name in, rather than stopping every reader of its title
-    private string AdName(string line, Text.AddressParser? parser)
+    /// <summary>
+    /// The ad titled by the venue at its address that its text names (<see cref="VenueNames.Find"/>), else
+    /// by what is read from the text, which is read only then and once.
+    /// </summary>
+    private AdTitle Named(AdTitle ad, VenueNames? venues)
     {
+        var places = ad.Places;
+        var read = ad.Read;
+        string? known = null;
+        // One ad the parser fails on is titled by its first line, as one it finds no name in, rather than stopping every reader of its title
         try
         {
-            return (Owner?.TitleAd ?? ListingDetails.Title)(Normalised, parser, ListedOn, DateOnly.FromDateTime(LastSeen.UtcDateTime));
+            if (venues is not null)
+            {
+                places ??= ad.Parser is null ? [] : [.. ad.Parser.Parse(Normalised, ad.ListedOn).Select(AddressKey.Of).OfType<AddressKey>().Distinct()];
+                known = venues.Find(places, Normalised.Text);
+            }
+
+            if (known is null)
+                read ??= (Owner?.TitleAd ?? ListingDetails.Title)(Normalised, ad.Parser, ad.ListedOn, DateOnly.FromDateTime(LastSeen.UtcDateTime));
         }
         catch (Exception e)
         {
             Owner?.TextFailed?.Invoke(e);
-            return ListingDetails.Shorten(line);
+            // Left unread when there were no venues to read them for, so they are once there are
+            if (venues is not null)
+                places ??= [];
+            read ??= ListingDetails.Shorten(ad.Line);
         }
+
+        return ad with { Venues = venues, Places = places, Read = read, Title = known ?? read! };
     }
 
-    // The world it is listed on too, as the parser reads an address that names none as on it
-    private sealed record AdTitle(string From, Text.AddressParser? Parser, string? ListedOn, string Title, string Line);
+    /// <param name="ListedOn">The world it is listed on, as the parser reads an address that names none as on it.</param>
+    private sealed record AdTitle(string From, Text.AddressParser? Parser, string? ListedOn, string Line)
+    {
+        /// <summary>The venues the title was last looked for among.</summary>
+        public VenueNames? Venues { get; init; }
+
+        /// <summary>The ad's addresses; null until there are venues to look for at them.</summary>
+        public IReadOnlyList<AddressKey>? Places { get; init; }
+
+        /// <summary>The title read from the text; null while a venue's name has made reading it unneeded.</summary>
+        public string? Read { get; init; }
+
+        public string Title { get; init; } = "";
+    }
 
     /// <summary>The title as the windows show and sort it, derived from <see cref="Title"/> for sources that send raw names.</summary>
     public string ShownTitle => Source switch
@@ -201,7 +245,7 @@ public sealed class CachedListing
 
     /// <summary>
     /// For a Party Finder ad, when it was first seen with its current text, which a closing time on
-    /// its own counts from (<see cref="Browser.Schedules.ForAd(IReadOnlyList{Text.OpeningTime}, DateTimeOffset, Text.PartyFinderRegion, bool, DateTimeOffset, TimeZoneInfo?, DateTimeOffset?)"/>);
+    /// its own counts from (<see cref="Schedules.ForAd(IReadOnlyList{Text.OpeningTime}, DateTimeOffset, Text.PartyFinderRegion, bool, DateTimeOffset, TimeZoneInfo?, DateTimeOffset?)"/>);
     /// null for other sources.
     /// </summary>
     public DateTimeOffset? FirstSeen { get; set; }

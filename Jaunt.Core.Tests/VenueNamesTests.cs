@@ -1,0 +1,213 @@
+using Jaunt.Core.Listings;
+using Jaunt.Core.Text;
+
+namespace Jaunt.Core.Tests;
+
+/// <summary>Ads titled by the cached FFXIV Venues venue at their address, through the cache as the browser reads them.</summary>
+public class VenueNamesTests
+{
+    private const string EventAd = "Love Bites! Vampires & Trivia @ THE VALE | Siren Empyreum W16 P20";
+    private const string EventTitle = "Love Bites";
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 15, 20, 0, 0, TimeSpan.Zero);
+
+    private int read;
+    private readonly ListingCache cache;
+
+    public VenueNamesTests() => cache = new ListingCache
+    {
+        Parser = TestGazetteer.Parser,
+        TitleAd = (text, parser, listedOn, seen) =>
+        {
+            read++;
+            return ListingDetails.Title(text, parser, listedOn, seen);
+        },
+    };
+
+    private static FfxivVenues.Venue Venue(string name, int plot = 20, string id = "v", int apartment = 0, bool subdivision = false, string world = "Siren") =>
+        new(id, name, new(new(world, "Empyreum", 16, plot, apartment, 0, subdivision), null, null, []));
+
+    private void Record(params FfxivVenues.Venue[] venues) => FfxivVenues.Record(cache, venues, Now);
+
+    private CachedListing Ad(string text, ListingSource source = ListingSource.InGamePartyFinder) => cache.SeenAd(source, "ad", text, "Siren", Now);
+
+    [Theory]
+    [InlineData(ListingSource.InGamePartyFinder)]
+    [InlineData(ListingSource.Xivpf)]
+    [InlineData(ListingSource.Shout)]
+    public void AnAdNamingTheVenueAtItsAddressIsTitledByItWithoutReadingAName(ListingSource source)
+    {
+        Record(Venue(" The Vale \nOpen late"));
+        var ad = Ad(EventAd, source);
+
+        Assert.Equal("The Vale", ad.Title);
+        Assert.Equal(EventAd, ad.TitleLine);
+        Assert.Equal(0, read);
+    }
+
+    [Theory]
+    [InlineData("Love Bites! Vampires & Trivia | Siren Empyreum W16 P20")]
+    [InlineData("Love Bites! at THE VALE | Siren Empyreum W16 P21")]
+    [InlineData("Love Bites! at THE VALE | Siren Empyreum W17 P20")]
+    [InlineData("Love Bites! at THE VALE | Siren Mist W16 P20")]
+    [InlineData("Love Bites! at THE VALE | Faerie Empyreum W16 P20")]
+    [InlineData("Love Bites! at THE VALE | Siren Empyreum W16")]
+    [InlineData("Love Bites! at THE VALE")]
+    public void AnAdWithoutTheNameOrElsewhereKeepsItsOwnTitle(string text)
+    {
+        Record(Venue("The Vale"));
+
+        Assert.Equal(EventTitle, Ad(text).Title);
+    }
+
+    // A venue that gives only its ward isn't at every address in it, nor at an ad's ward alone
+    [Fact]
+    public void AVenueWithOnlyAWardNamesNoAd()
+    {
+        Record(Venue("The Vale", plot: 0));
+
+        Assert.Equal(EventTitle, Ad("Love Bites! at THE VALE | Siren Empyreum W16").Title);
+    }
+
+    [Theory]
+    [InlineData("Edge", "Party Edgewater", false)]
+    [InlineData("Edge", "Party Knowledge", false)]
+    [InlineData("Edge", "Party Edge2", false)]
+    [InlineData("Edge", "Party Edgewater, EDGE!", true)]
+    [InlineData("The Edge", "Party on the edge", true)]
+    [InlineData("The", "Party at The", true)]
+    [InlineData("Siren's Cove", "Party SIRENS COVE", true)]
+    [InlineData("Sirens Cove", "Party Siren’s Cove", true)]
+    [InlineData("Flourish & Fable", "Party ≪Flourish&Fable≫", true)]
+    [InlineData("Flourish and Fable", "Party Flourish & Fable", true)]
+    [InlineData("Placeholder Resort", "Party Placeholder - Resort", true)]
+    [InlineData("Sunbloom Café", "Party SUNBLOOM CAFE", true)]
+    [InlineData("CafeOffStream", "Party CafeOffStream内併設", true)]
+    [InlineData("水族館", "Party レポリット水族館、", true)]
+    [InlineData("Velvet Room", "Party\nin the Velvet Room", true)]
+    [InlineData("★", "Party ★ now", false)]
+    public void TheNameIsMatchedAsWholeWords(string venue, string text, bool named)
+    {
+        Record(Venue(venue));
+        var ad = Ad(text + " | Siren Empyreum W16 P20");
+
+        if (named)
+            Assert.Equal(venue, ad.Title);
+        else
+            Assert.NotEqual(venue, ad.Title);
+        Assert.Equal(named ? 0 : 1, read);
+    }
+
+    [Fact]
+    public void OfVenuesSharingAnAddressTheOneNamedTitlesTheAd()
+    {
+        Record(Venue("Florette Solarium", id: "a"), Venue("Florette Athenaeum", id: "b"));
+
+        Assert.Equal("Florette Athenaeum", Ad("FLORETTE ATHENAEUM | Siren Empyreum W16 P20").Title);
+        Assert.Equal("Florette Solarium", Ad("FLORETTE SOLARIUM | Siren Empyreum W16 P20").Title);
+        Assert.Equal("Gala", Ad("Gala! Florette Solarium and Florette Athenaeum | Siren Empyreum W16 P20").Title);
+    }
+
+    [Fact]
+    public void AVenueListedTwiceUnderOneNameTitlesTheAd()
+    {
+        Record(Venue("The Vale", id: "a"), Venue("The Vale", id: "b"));
+
+        Assert.Equal("The Vale", Ad(EventAd).Title);
+    }
+
+    [Fact]
+    public void AnyOfTheAdsAddressesCanBeTheVenues()
+    {
+        Record(Venue("The Vale"));
+
+        Assert.Equal("The Vale", Ad("Love Bites! THE VALE | Siren Mist W3 P4 / Siren Empyreum W16 P20").Title);
+    }
+
+    [Fact]
+    public void AnApartmentIsToldFromTheOneInTheSubdivision()
+    {
+        Record(Venue("The Vale", plot: 0, apartment: 12, subdivision: true));
+
+        Assert.Equal("The Vale", Ad("Love Bites! THE VALE | Siren Empyreum W16 Subdivision Apartment 12").Title);
+        Assert.Equal(EventTitle, Ad("Love Bites! THE VALE | Siren Empyreum W16 Apartment 12").Title);
+    }
+
+    // Each change to the venues after the ad was titled; what was read from the ad's text is kept through them
+    [Fact]
+    public void AnAdAlreadyTitledFollowsTheVenues()
+    {
+        var ad = Ad(EventAd);
+        Assert.Equal(EventTitle, ad.Title);
+
+        Record(Venue("The Vale"));
+        Assert.Equal("The Vale", ad.Title);
+
+        Record(Venue("Vampires & Trivia"));
+        Assert.Equal("Vampires & Trivia", ad.Title);
+
+        Record(Venue("Another Name"));
+        Assert.Equal(EventTitle, ad.Title);
+
+        Record(Venue("The Vale", plot: 21));
+        Assert.Equal(EventTitle, ad.Title);
+
+        Record(Venue("The Vale"));
+        Assert.Equal("The Vale", ad.Title);
+
+        ad.Favourite = true;
+        cache.ClearUnmarked();
+        Assert.Equal(EventTitle, ad.Title);
+        Assert.Equal(1, read);
+    }
+
+    [Fact]
+    public void AnAdWithNewTextOrWorldIsLookedUpAgain()
+    {
+        const string text = "Love Bites! VELVET ROOM | Empyreum W16 P20";
+        Record(Venue("Velvet Room"));
+        Assert.Equal("Velvet Room", Ad(text).Title);
+
+        Assert.Equal(EventTitle, cache.SeenAd(ListingSource.InGamePartyFinder, "ad", text, "Faerie", Now).Title);
+        Assert.Equal("Velvet Room", Ad(text).Title);
+        Assert.Equal(EventTitle, Ad("Love Bites! VELVET ROOM | Empyreum W16 P21").Title);
+    }
+
+    [Fact]
+    public void AnAdWhoseTitleFailsIsToldOfOnceAsVenuesChange()
+    {
+        var failures = 0;
+        var failing = new ListingCache { Parser = TestGazetteer.Parser, TitleAd = (_, _, _, _) => throw new InvalidOperationException("planted"), TextFailed = _ => failures++ };
+        var ad = failing.SeenAd(ListingSource.InGamePartyFinder, "ad", EventAd, "Siren", Now);
+
+        Assert.Equal(EventAd[..59] + "…", ad.Title);
+        FfxivVenues.Record(failing, [Venue("Another Name")], Now);
+        Assert.Equal(EventAd[..59] + "…", ad.Title);
+        FfxivVenues.Record(failing, [Venue("The Vale")], Now);
+        Assert.Equal("The Vale", ad.Title);
+        Assert.Equal(1, failures);
+    }
+
+    // The plugin loads the cache, then gives it the parser
+    [Fact]
+    public void VenuesLoadedBeforeTheParserTitleAds()
+    {
+        Record(Venue("The Vale"));
+        Ad(EventAd);
+        var loaded = SavedFiles.Load(SavedFiles.All(cache));
+        var ad = loaded.Find(ListingSource.InGamePartyFinder, "ad")!;
+        Assert.Equal("Love Bites", ad.Title);
+
+        loaded.Parser = TestGazetteer.Parser;
+
+        Assert.Equal("The Vale", ad.Title);
+    }
+
+    [Fact]
+    public void AVenueWithoutALocationIsPassedOver()
+    {
+        Record(new("a", "The Vale", new(null, null, null, [])), Venue("The Vale"));
+
+        Assert.Equal("The Vale", Ad(EventAd).Title);
+    }
+}

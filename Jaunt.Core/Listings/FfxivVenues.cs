@@ -105,6 +105,8 @@ public static class FfxivVenues
             listing.Venue = venue.Fields;
             listing.About = venue.About;
         }
+
+        cache.VenuesChanged();
     }
 
     /// <summary>What the list shows for a cached venue, derived from its fields as sent.</summary>

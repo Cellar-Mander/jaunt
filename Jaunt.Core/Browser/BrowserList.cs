@@ -188,13 +188,13 @@ public sealed class BrowserList
 
     /// <summary>
     /// The fields <see cref="ListingTags.Of"/> reads. Recording a fetch assigns new objects, so a
-    /// reference check finds every change; an ad's title comes from its text.
+    /// reference check finds every change; it reads an ad's text, not its title.
     /// </summary>
     private readonly record struct TaggedFields(string Title, string Description, FfxivVenues.Fields? Venue, string? Rating, IReadOnlyList<string> SourceTags, ListingAbout? About)
     {
         public static TaggedFields Of(CachedListing listing) =>
             new(
-                // Stryker disable once Conditional,String : an ad's title is worked out from its text, which Description already compares
+                // Stryker disable once Conditional,String : an ad is tagged from its text, which Description already compares
                 listing.Source.IsAd() ? "" : listing.Title,
                 listing.Description, listing.Venue, listing.Rating, listing.SourceTags, listing.About);
 

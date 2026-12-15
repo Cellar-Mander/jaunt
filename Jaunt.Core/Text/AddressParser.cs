@@ -43,6 +43,9 @@ public sealed class AddressParser(Gazetteer gazetteer)
     private static readonly System.Buffers.SearchValues<char> OpeningBrackets = System.Buffers.SearchValues.Create("([【「『《〔{");
     private static readonly System.Buffers.SearchValues<char> ClosingBrackets = System.Buffers.SearchValues.Create(")]】」』》〕}");
 
+    /// <summary>The worlds and districts it knows.</summary>
+    internal Gazetteer Gazetteer => gazetteer;
+
     /// <summary>Reads every address in one ad.</summary>
     /// <param name="adText">The ad's text as the game sends it, glyphs included.</param>
     /// <param name="listedOn">The world the ad is listed on: the fallback when the text names none.</param>

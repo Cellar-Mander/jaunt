@@ -26,6 +26,7 @@ public sealed partial class ListingCache
     private bool marksChanged;
     private bool fetchTimesChanged;
     private bool forwardsChanged;
+    private AddressParser? parser;
 
     public ListingCache()
     {
@@ -50,9 +51,24 @@ public sealed partial class ListingCache
 
     /// <summary>
     /// Reads addresses for ads' titles (<see cref="ListingDetails.Title(NormalisedText, AddressParser?, string?, DateOnly?)"/>),
-    /// so an address is never taken for an ad's name; null leaves addresses unread there.
+    /// so an address is never taken for an ad's name, and for the venue at it (<see cref="VenueNames"/>);
+    /// null leaves addresses unread there.
     /// </summary>
-    public AddressParser? Parser { get; set; }
+    public AddressParser? Parser
+    {
+        get => parser;
+        set
+        {
+            parser = value;
+            VenuesChanged();
+        }
+    }
+
+    /// <summary>
+    /// The cached venues' names by address, which title the ads naming one at its address; null without a
+    /// <see cref="Parser"/> or venues. Another object once the venues change, so an ad can tell its title is out of date.
+    /// </summary>
+    internal VenueNames? VenueNames { get; private set; }
 
     /// <summary>
     /// Told why an ad's text couldn't be normalised or titled, once per text, as it is then read as sent or
@@ -252,6 +268,7 @@ public sealed partial class ListingCache
     private int RemoveWhere(Func<CachedListing, bool> predicate)
     {
         var removed = 0;
+        var venuesRemoved = false;
         foreach (var (source, bySource) in listings)
         {
             var doomed = bySource.Values.Where(predicate).ToList();
@@ -266,11 +283,14 @@ public sealed partial class ListingCache
             {
                 changedSources.Add(source);
                 Changes++;
+                venuesRemoved |= source == ListingSource.FfxivVenues;
             }
 
             removed += doomed.Count;
         }
 
+        if (venuesRemoved)
+            VenuesChanged();
         // Also drops codes left by links a fetch changed while lookups were off; this runs only at load and on Clear
         Forwards.Prune(Listings);
         return removed;
@@ -305,6 +325,15 @@ public sealed partial class ListingCache
     /// <summary>Whether opening the browser or Refresh should fetch the source (for the data centre) now (<see cref="RefreshPolicy.ShouldFetch"/>).</summary>
     public bool ShouldFetch(ListingSource source, int settingMinutes, DateTimeOffset now, string? dataCentre = null) =>
         RefreshPolicy.ShouldFetch(source, settingMinutes, LastFetched(source, dataCentre), now);
+
+    /// <summary>
+    /// Names the venues again, once their fields are set, not for each one. Loading records them one at a
+    /// time, but has no parser yet, so they are named once, when it is set.
+    /// </summary>
+    internal void VenuesChanged() =>
+        VenueNames = parser is null || !listings.TryGetValue(ListingSource.FfxivVenues, out var venues)
+            ? null
+            : VenueNames.Of(venues.Values, parser.Gazetteer, TextFailed);
 
     internal void MarksChanged()
     {
