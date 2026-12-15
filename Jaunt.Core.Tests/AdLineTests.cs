@@ -70,6 +70,8 @@ public class AdLineTests
     [InlineData("Siren Mist W5 P12 | The Velvet Room", "Siren", "The Velvet Room")]
     [InlineData("Siren Mist W5 P12! The Velvet Room", "Siren", "The Velvet Room")]
     [InlineData("9pm EST - The Velvet Room", "Siren", "The Velvet Room")]
+    // A time right before a bracket is another part, not one in it
+    [InlineData("The Velvet Room | 9pm EST(18+)", "Siren", "The Velvet Room")]
     // Past one that isn't set off from the next, to one that is
     [InlineData("The Velvet Room | 9pm EST Siren Mist W5 P12", "Siren", "The Velvet Room")]
     public void WhatIsCertainlyNoNameGoesFromTheEnds(string ad, string listedOn, string expected) =>
@@ -81,6 +83,9 @@ public class AdLineTests
     [InlineData("Come see us at Siren Mist W5 P12")]
     [InlineData("9pm EST The Velvet Room")]
     [InlineData("The Velvet Room | Open: 9pm EST")]
+    // A comma joins two of them, so neither goes when the other can't
+    [InlineData("The Velvet Room is open until 3am EST, Siren Mist W5 P12")]
+    [InlineData("9pm EST, Siren Mist W5 P12 The Velvet Room")]
     // A bracket with any other word may hold the name, and one inside the line stays
     [InlineData("[Cafe RP] The Velvet Room")]
     [InlineData("[FC] The Velvet Room")]

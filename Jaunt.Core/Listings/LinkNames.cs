@@ -18,8 +18,8 @@ public static class LinkNames
     /// <summary>The longest name taken, in characters; a longer one is more likely a sentence than a name.</summary>
     private const int MaxLength = 40;
 
-    /// <summary>The fewest letters of a slug a name must spell when it spells only the start of it.</summary>
-    private const int MinPrefix = 4;
+    /// <summary>The fewest letters of a slug that can name a venue; a shorter one is too easily spelled by chance.</summary>
+    private const int MinSlug = 4;
 
     private static readonly string[] SiteHosts = [".carrd.co", ".crd.co"];
 
@@ -94,23 +94,20 @@ public static class LinkNames
                 slug = slug[..^game.Length];
         }
 
-        return slug.Length >= MinPrefix ? slug : null;
+        return slug.Length >= MinSlug ? slug : null;
     }
 
     /// <summary>
-    /// The first run of up to <see cref="MaxWords"/> words outside the links whose letters spell the slug,
-    /// else the longest that spells at least half of its start and ends where the words do, or null. Words
+    /// The first run of up to <see cref="MaxWords"/> words outside the links whose letters spell the whole
+    /// slug, or null: one that spells only part of it may be other text, as "Garuda" is for garudakfc. Words
     /// in a run are joined only by spaces, dashes, dots, apostrophes or "&amp;", so a run never crosses a
     /// separator such as "|"; no word in it is a lone letter but "a", as "P hox ie" splits a name,
-    /// and none spelling the whole slug is over <see cref="MaxLength"/>.
+    /// and none is over <see cref="MaxLength"/>.
     /// One word alone must start in a capital or digit and not run on into another capitalised word:
     /// "draw" in a sentence or "Vermillion" of "Vermillion Star Society" names nothing.
     /// </summary>
     private static string? Spelled(string text, string slug, List<(int Start, int End)> inLinks)
     {
-        var minPrefix = Math.Max(MinPrefix, (slug.Length + 1) / 2);
-        string? best = null;
-        var bestLength = 0;
         for (var start = 0; start < text.Length; start++)
         {
             if (!char.IsLetterOrDigit(text[start]) || start > 0 && IsWordChar(text[start - 1]) || InLink(start, inLinks))
@@ -119,8 +116,6 @@ public static class LinkNames
             var matched = 0;
             var end = start;
             var words = 0;
-            // Whether the words stop after the run, at a separator, a link or the end, rather than going on unspelled
-            var ended = false;
             for (var at = start; words < MaxWords;)
             {
                 var wordEnd = WordEnd(text, at);
@@ -129,7 +124,8 @@ public static class LinkNames
                 (matched, end) = (through, spelledTo);
                 words++;
                 at = NextWord(text, wordEnd);
-                ended = at < 0 || InLink(at, inLinks);
+                // Whether the words stop after the run, at a separator, a link or the end
+                var ended = at < 0 || InLink(at, inLinks);
                 if (matched == slug.Length)
                 {
                     // One too long for a title leaves the search going on
@@ -141,12 +137,9 @@ public static class LinkNames
                 if (ended)
                     break;
             }
-
-            if (ended && matched < slug.Length && matched >= minPrefix && matched > bestLength && (words > 1 || Alone(text, start, 0, true)) && Fits(text[start..end]) is { } fit)
-                (best, bestLength) = (fit, matched);
         }
 
-        return best;
+        return null;
     }
 
     /// <summary>Whether one word alone may be a name: it starts in a capital or digit, and the next word, at <paramref name="next"/>, doesn't.</summary>
