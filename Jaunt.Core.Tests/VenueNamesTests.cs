@@ -234,6 +234,7 @@ public class VenueNamesTests
     [Fact]
     public void AnAdIsNotParsedAgainWhenVenuesChange()
     {
+        // revert-check: not revert-sensitive (without venue names nothing is parsed for them; it guards against parsing every ad again at each fetch)
         Record(Venue("The Vale", plot: 1));
         var ad = Ad(EventAd);
         _ = ad.Title;
@@ -253,6 +254,7 @@ public class VenueNamesTests
     [Fact]
     public void WithoutAParserVenuesAreLeftUnread()
     {
+        // revert-check: not revert-sensitive (without venue names nothing is read; it guards against reading them too early)
         var failures = 0;
         var unparsed = new ListingCache { TextFailed = _ => failures++ };
 
