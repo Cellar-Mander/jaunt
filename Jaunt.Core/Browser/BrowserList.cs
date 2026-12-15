@@ -33,8 +33,8 @@ public sealed record BrowserRow(
     public IReadOnlyList<Occurrence> Listed { get; init; } = [];
 
     /// <summary>
-    /// The title of each opening in <see cref="Listed"/>, for a venue's entry where a listed event gives some
-    /// their own; empty when all have <see cref="Title"/>, which is the first opening's.
+    /// The title of each opening in <see cref="Listed"/>, for a venue merged with other listings, as a listed
+    /// event gives its openings their own; empty when all have <see cref="Title"/>, which is the first opening's.
     /// </summary>
     public IReadOnlyList<string> OpeningTitles { get; init; } = [];
 
@@ -768,13 +768,13 @@ public sealed class BrowserList
 
     /// <summary>
     /// The title of each opening of a venue's entry: of the one event listed as on during it whose name says
-    /// more than the venue's (<see cref="KnownNames.EventTitle"/>), else the venue's. Empty when it has no venue or no event.
+    /// more than the venue's (<see cref="KnownNames.EventTitle"/>), else the venue's. Empty when it has no venue.
     /// </summary>
     private static IReadOnlyList<string> OpeningTitles(List<BrowserRow> members, IReadOnlyList<Occurrence> listed, DateTimeOffset now)
     {
         var venues = members.Where(m => m.Listing.Source == ListingSource.FfxivVenues).Select(m => m.Listing).ToList();
         var events = members.Where(m => m.Listing.Source is ListingSource.Partake or ListingSource.RpEventCalendar).ToList();
-        if (venues.Count == 0 || events.Count == 0)
+        if (venues.Count == 0)
             return [];
         return [.. listed.Select(when => KnownNames.EventTitle(
             events.Where(e => e.Schedule.Occurrences.Any(o => Duplicates.Overlap(o, when, now))).Select(e => e.Listing), venues) ?? members[0].Title)];

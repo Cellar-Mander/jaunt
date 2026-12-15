@@ -69,6 +69,38 @@ public partial class BrowserListTests
     }
 
     [Fact]
+    public void AnEventWithSeveralOpeningsTitlesEachOfThem()
+    {
+        Venue("v", "The Inferno");
+        Event(ListingSource.RpEventCalendar, "e", "Rocky Horror", "Empyreum W16 P20").Openings =
+            [new ListingOpening(Now.AddHours(-1), Now.AddHours(2)), new ListingOpening(Now.AddDays(3), Now.AddDays(3).AddHours(2))];
+
+        Assert.Equal(["Rocky Horror", "Rocky Horror", "The Inferno"], OpeningTitles(Refreshed(List())));
+    }
+
+    [Fact]
+    public void AnEventNamedAsEitherVenueAtTheAddressSaysNoMore()
+    {
+        // revert-check: not revert-sensitive (the title stays as it was; it guards against taking an event on too little)
+        Venue("v1", "The Inferno");
+        Venue("v2", "Velvet Room");
+        Event(ListingSource.Partake, "e", "Velvet Room Grand Opening", "Empyreum W16 P20");
+
+        Assert.Equal("The Inferno", Assert.Single(Rows(Refreshed(List()))).Title);
+    }
+
+    [Fact]
+    public void EventsWithNoVenueKeepOneTitle()
+    {
+        // revert-check: not revert-sensitive (only a venue's entry takes titles by opening; this pins that others don't)
+        Event(ListingSource.Partake, "p", "Rocky Horror", "Empyreum W16 P20");
+        Event(ListingSource.RpEventCalendar, "c", "Harvest Ball", "Empyreum W16 P20").Openings =
+            [new ListingOpening(Now.AddHours(-1), Now.AddHours(2)), new ListingOpening(Now.AddDays(3), Now.AddDays(3).AddHours(2))];
+
+        Assert.Equal(["Rocky Horror", "Rocky Horror"], OpeningTitles(Refreshed(List())));
+    }
+
+    [Fact]
     public void AVenueOpenAroundTheClockIsTitledByAnEventOnNowOnly()
     {
         var venue = Venue("v", "The Inferno");
