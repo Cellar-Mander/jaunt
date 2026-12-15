@@ -67,6 +67,7 @@ public static class LinkNames
         if (host.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
             host = host[4..];
         var first = host.IndexOf('.', StringComparison.Ordinal);
+        // Stryker disable once Equality : a host starting with a dot leaves an empty label, too short for a slug either way
         if (first <= 0)
             return null;
         string label;
@@ -207,7 +208,10 @@ public static class LinkNames
     {
         foreach (var (start, end) in spans)
         {
-            if (at >= start && at < end)
+            if (at < start)
+                continue;
+            // Stryker disable once Equality : no word starts where a link ends: the character before is the link's, so only a non-ASCII letter can, which spells no slug
+            if (at < end)
                 return true;
         }
 

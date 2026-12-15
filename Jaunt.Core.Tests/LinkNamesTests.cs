@@ -77,6 +77,7 @@ public class LinkNamesTests
     [InlineData("The Vermillion Star Society, an Ishgardian dragon cult vermillion.carrd.co")]
     [InlineData("NOW OPEN [P hox ie' s] Single Mingle Night phoxie.carrd.co")]
     [InlineData("Night 1 of Gift Giving | Toast.carrd.co")]
+    [InlineData("Toast.carrd.co | Night 1 of Gift Giving")]
     public void OneWordInASentenceSplitLettersOrTheLinkItselfNameNothing(string ad) =>
         Assert.Null(Find(ad));
 
@@ -95,6 +96,17 @@ public class LinkNamesTests
     [Fact]
     public void ARunTooLongForATitleLeavesTheSearchGoingOn() =>
         Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("Thelongestvenuenameeverwrittendownhere Lounge | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownherelounge.com"));
+
+    [Fact]
+    public void ANameOfExactlyTheLimitIsKept() =>
+        Assert.Equal("Abcdefghijabcdefghijabcdefghijabcdefghij", Find("Abcdefghijabcdefghijabcdefghijabcdefghij | abcdefghijabcdefghijabcdefghijabcdefghij.carrd.co"));
+
+    [Fact]
+    public void ANameEndingTheAdIsRead()
+    {
+        Assert.Equal("The Warden's Grace", Find("thewardensgrace.carrd.co | The Warden's Grace"));
+        Assert.Equal("The Warden's Grace", Find("thewardensgrace.carrd.co | The Warden's Grace."));
+    }
 
     [Fact]
     public void ALoneDigitMaySpellTheSlug() =>
@@ -137,6 +149,7 @@ public class LinkNamesTests
 
     [Theory]
     [InlineData("https://wahtaburger.my.canva.site")]
+    [InlineData("https://venue.my.carrd.co")]
     [InlineData("https://m.twitch.tv/venue")]
     [InlineData("https://www.venue.carrd.com")]
     [InlineData("https://abc.carrd.co")]
