@@ -18,6 +18,13 @@ public static class AdNames
         "eu", "na", "oce", "jp",
     };
 
+    // What an ad is about, which labels it when a bracket holds only these, as "[ART] The Prancing Moogle's ...",
+    // though no tag in a name: "PRIMAL ART CLUB", "Zalera FC"
+    private static readonly HashSet<string> Topics = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "art", "fc", "cwls",
+    };
+
     // Words that make a tag of the opening after them, as "Soft Opening" or "GRAND REOPENING", though no tag alone: "The Grand Hotel"
     private static readonly HashSet<string> OpeningKinds = new(StringComparer.OrdinalIgnoreCase) { "grand", "soft" };
 
@@ -304,7 +311,7 @@ public static class AdNames
     }
 
     /// <summary>
-    /// Whether the text only labels the ad: tags, ages and venue types, as "Cafe/AFK". Text with no word
+    /// Whether the text only labels the ad: tags, ages, topics and venue types, as "Cafe/AFK" or "ART". Text with no word
     /// in it labels nothing but names nothing either, so it counts too, as HasTag counts it a tag.
     /// A longer number with a venue type is a name, as "Club 1999".
     /// </summary>
@@ -312,7 +319,7 @@ public static class AdNames
     {
         // Split only where letters and digits end, so "Cafe724" is a name, not a venue type and a number
         var words = new string([.. text.Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return words.All(w => VenueTypes.Contains(w) || TagWords.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
+        return words.All(w => VenueTypes.Contains(w) || TagWords.Contains(w) || Topics.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
     }
 
     /// <summary>Whether any word of the text is a tag, an age or a time, or the text has no words.</summary>
