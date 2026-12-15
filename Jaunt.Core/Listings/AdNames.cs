@@ -332,10 +332,6 @@ public static class AdNames
         return words.All(w => VenueTypes.Contains(w) || TagWords.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
     }
 
-    /// <summary>Whether a word names nothing alone: a tag, a kind of venue or opening, a weekday or a small word.</summary>
-    internal static bool IsGeneric(string word) =>
-        TagWords.Contains(word) || VenueTypes.Contains(word) || OpeningKinds.Contains(word) || StopWords.Contains(word) || Linking.Contains(word);
-
     /// <summary>Whether the text is only what the ad is about, as "FC"; with another word it is a name, as "Art Cafe".</summary>
     private static bool IsTopic(string text) => Words(text).All(Topics.Contains);
 

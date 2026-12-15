@@ -16,11 +16,19 @@ internal sealed class KnownNames
     /// <summary>How long before an event starts an ad can be about it: one that says "SATURDAY" means the next.</summary>
     public static readonly TimeSpan Ahead = TimeSpan.FromDays(7);
 
-    // Words an event's title can say of any event, besides those an ad can of any venue: "Weekly Opening", "SPA DAY"
-    private static readonly HashSet<string> EventWords = new(StringComparer.Ordinal)
+    // Words that tell no event from another, as Words gives them: "Grand Opening", "SPA DAY", "18+ RP Night at the"
+    private static readonly HashSet<string> Generic = new(StringComparer.Ordinal)
     {
-        "event", "events", "party", "night", "nights", "day", "evening", "weekly", "monthly", "reopening", "live", "music", "dj", "djs", "stage",
-        "test", "testing", "at", "of", "with",
+        // What any event is, and when
+        "event", "events", "party", "night", "nights", "day", "evening", "weekly", "monthly", "live", "music", "dj", "djs", "stage", "test", "testing",
+        "open", "opening", "reopening", "grand", "soft", "now", "tonight", "today", "presents",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        // Ratings and the like
+        "rp", "sfw", "nsfw", "lgbt", "lgbtq", "lgbtqia", "mature", "immersive",
+        // Kinds of venue
+        "bar", "club", "nightclub", "cafe", "tavern", "pub", "inn", "lounge", "bathhouse", "spa", "teahouse", "restaurant", "casino", "venue",
+        // Small words
+        "the", "a", "an", "and", "at", "of", "with", "to", "by", "in", "on", "for", "our",
     };
 
     private readonly Dictionary<AddressKey, List<Name>> venues;
@@ -194,7 +202,7 @@ internal sealed class KnownNames
     }
 
     private static bool IsGeneric(string word) =>
-        AdNames.IsGeneric(word) || EventWords.Contains(word) || word.Length <= 2 && word.All(char.IsAsciiDigit);
+        Generic.Contains(word) || word.Length <= 2 && word.All(char.IsAsciiDigit);
 
     /// <param name="Title">The name as the listing shows it.</param>
     /// <param name="Words">The name whole, as <see cref="NameWords"/> gives it.</param>
