@@ -11,18 +11,14 @@ namespace Jaunt.Core.Tests;
 
 /// <summary>
 /// The title of every labelled corpus ad, against the titles stored in
-/// <c>Fixtures/ad-names/expected-titles.json</c>, so a change to <see cref="AdNames"/> can't swap one
+/// <c>Fixtures/ad-names/expected-titles.json</c>, so a change to <see cref="ListingDetails.Title(string)"/> can't swap one
 /// ad's name for another unnoticed. Each title is scored against the ad's name label:
 /// <list type="bullet">
-/// <item><b>correct</b>: the title is the label (both normalised as Corpus/README.md says), or no name
-/// was read and the first line the title falls back to holds the label as a whole name (<see cref="HoldsLabel"/>).</item>
-/// <item><b>fallback</b>: no name was read and the first line doesn't contain the label.</item>
-/// <item><b>corrupt</b>: a name was read and it isn't the label: a fragment ("THE", "Bath"), other
-/// text, a part of the label, or the whole label plus other words. The last counts as corrupt because
-/// the label already takes in every word a reader would count as the name (generic words included,
-/// "Cafe Canopy"), so the extra words are a tag, event title or address glued onto it, and the title
-/// presents them as the venue's name. Scoring it correct would let a rule that over-reads pass as one
-/// that reads names. The output marks these "label plus" so they can be told from other corrupt names.</item>
+/// <item><b>correct</b>: the title is the label (both normalised as Corpus/README.md says), or it is
+/// the ad's line and holds the label as a whole name (<see cref="HoldsLabel"/>).</item>
+/// <item><b>fallback</b>: it is the line, and the whole line cut to a title doesn't hold the label either.</item>
+/// <item><b>corrupt</b>: a name was read (<see cref="ListingDetails.SiteName"/>) and it isn't the label, even
+/// if it holds it, since a name is shown as the venue's; or trimming the line took the label off it.</item>
 /// </list>
 /// To accept intended changes, run the test with <c>JAUNT_UPDATE_AD_NAMES=1</c>:
 /// <c>JAUNT_UPDATE_AD_NAMES=1 dotnet test --filter AdNamesCorpusTests</c>. It rewrites the fixture in
@@ -31,6 +27,8 @@ namespace Jaunt.Core.Tests;
 public class AdNamesCorpusTests(ITestOutputHelper output)
 {
     private const string UpdateVariable = "JAUNT_UPDATE_AD_NAMES";
+
+    private static readonly DateOnly Seen = new(2026, 11, 6);
 
     public enum Score { Correct, Fallback, Corrupt }
 
@@ -87,21 +85,52 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData("Club Noir", "First line", "club noir", Score.Correct)]
-    [InlineData("The Club-Noir!", "First line", "club noir", Score.Correct)]
-    [InlineData("★ Club Noir tonight ★", "★ Club Noir tonight ★", "club noir", Score.Correct)]
-    [InlineData("Clubnoir tonight", "Clubnoir tonight", "club noir", Score.Fallback)]
-    [InlineData("Club Noirs tonight", "Club Noirs tonight", "club noir", Score.Fallback)]
-    [InlineData("1 Club Noir2", "1 Club Noir2", "club noir", Score.Fallback)]
-    [InlineData("Gaia 20-30 のレポリット水族館、Mist", "Gaia 20-30 のレポリット水族館、Mist", "レポリット水族館", Score.Correct)]
-    [InlineData("CafeOffStream内併設", "CafeOffStream内併設", "cafeoffstream", Score.Correct)]
-    [InlineData("MyCafeOffStream内", "MyCafeOffStream内", "cafeoffstream", Score.Fallback)]
-    [InlineData("Mioのアトリエ装備販売中", "Mioのアトリエ装備販売中", "mioのアトリエ", Score.Correct)]
-    [InlineData("Noir", "First line", "club noir", Score.Corrupt)]
-    [InlineData("Club Noir NSFW", "First line", "club noir", Score.Corrupt)]
-    [InlineData("THE", "First line", "club noir", Score.Corrupt)]
-    public void ScoresATitle(string title, string firstLine, string label, Score score) =>
-        Assert.Equal(score, ScoreOf(title, firstLine, label));
+    [InlineData("Club Noir", true, "Club Noir | Bar", "club noir", Score.Correct)]
+    [InlineData("The Club-Noir!", true, "Club Noir | Bar", "club noir", Score.Correct)]
+    [InlineData("★ Club Noir tonight ★", false, "★ Club Noir tonight ★", "club noir", Score.Correct)]
+    [InlineData("Clubnoir tonight", false, "Clubnoir tonight", "club noir", Score.Fallback)]
+    [InlineData("Club Noirs tonight", false, "Club Noirs tonight", "club noir", Score.Fallback)]
+    [InlineData("1 Club Noir2", false, "1 Club Noir2", "club noir", Score.Fallback)]
+    [InlineData("Gaia 20-30 のレポリット水族館、Mist", false, "Gaia 20-30 のレポリット水族館、Mist", "レポリット水族館", Score.Correct)]
+    [InlineData("CafeOffStream内併設", false, "CafeOffStream内併設", "cafeoffstream", Score.Correct)]
+    [InlineData("MyCafeOffStream内", false, "MyCafeOffStream内", "cafeoffstream", Score.Fallback)]
+    [InlineData("Mioのアトリエ装備販売中", false, "Mioのアトリエ装備販売中", "mioのアトリエ", Score.Correct)]
+    [InlineData("Noir", true, "Club Noir | Bar", "club noir", Score.Corrupt)]
+    [InlineData("Club Noir NSFW", true, "Club Noir | Bar", "club noir", Score.Corrupt)]
+    [InlineData("THE", true, "Club Noir | Bar", "club noir", Score.Corrupt)]
+    // A line trimmed, with the label still on it and without
+    [InlineData("Club Noir tonight", false, "[RP] Club Noir tonight | 9pm", "club noir", Score.Correct)]
+    [InlineData("Come by tonight", false, "Come by tonight | Club Noir", "club noir", Score.Corrupt)]
+    public void ScoresATitle(string title, bool read, string line, string label, Score score) =>
+        Assert.Equal(score, ScoreOf(title, read, line, label));
+
+    /// <summary>What an ad's title leaves out of its line is in an address, a time or a bracket, so a line is never a name read from it.</summary>
+    [Fact]
+    public void ATrimmedLineLeavesOutOnlyAddressesTimesAndBrackets()
+    {
+        var trimmed = 0;
+        foreach (var (id, root) in PfCorpus.Ads())
+        {
+            var normalised = PartyFinderText.Normalise(root.GetProperty("text").GetString()!);
+            var listedOn = root.GetProperty("listedOn")[0].GetString();
+            var line = ListingDetails.FirstLine(normalised);
+            List<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, Seen), .. TestGazetteer.Parser.Ranges(normalised, listedOn)];
+            var title = AdLine.Trim(line, parsed, TestGazetteer.Parser.NamesOnlyWorlds);
+            var at = line.IndexOf(title, StringComparison.Ordinal);
+            Assert.True(at >= 0, $"{id}: \"{title}\" isn't in \"{line}\"");
+            trimmed += title == line ? 0 : 1;
+            for (var i = 0; i < line.Length; i++)
+            {
+                if ((i < at || i >= at + title.Length) && char.IsLetterOrDigit(line[i]))
+                    Assert.True(parsed.Any(r => r.Start.Value <= i && i < r.End.Value) || InBracket(line, i), $"{id}: \"{title}\" leaves out '{line[i]}' at {i} of \"{line}\"");
+            }
+        }
+
+        Assert.True(trimmed > 100, $"only {trimmed} lines were trimmed");
+    }
+
+    private static bool InBracket(string line, int at) =>
+        line.LastIndexOfAny(['[', '(', '{', '<', '【'], at) is var open and >= 0 && line.IndexOfAny([']', ')', '}', '>', '】'], open) > at;
 
     /// <summary>Each labelled ad's title and score, in corpus order.</summary>
     private static List<Expected> Titles()
@@ -115,26 +144,26 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
             var label = name.GetProperty("normalised").GetString()!;
             var normalised = PartyFinderText.Normalise(root.GetProperty("text").GetString()!);
             var listedOn = root.GetProperty("listedOn")[0].GetString();
-            var title = ListingDetails.Title(normalised, TestGazetteer.Parser, listedOn, new DateOnly(2026, 11, 6));
-            var firstLine = ListingDetails.Shorten(ListingDetails.FirstLine(normalised));
-            titles.Add(new Expected(id, label, title, ScoreOf(title, firstLine, label).ToString().ToLowerInvariant()));
+            var title = ListingDetails.Title(normalised, TestGazetteer.Parser, listedOn, Seen);
+            var read = ListingDetails.SiteName(normalised, TestGazetteer.Parser) is not null;
+            titles.Add(new Expected(id, label, title, ScoreOf(title, read, ListingDetails.FirstLine(normalised), label).ToString().ToLowerInvariant()));
         }
 
         return titles;
     }
 
-    /// <summary>
-    /// No name was read when the title is the first-line fallback. A read name that happens to equal the
-    /// first line can't be told from the fallback, so it is scored as one.
-    /// </summary>
-    internal static Score ScoreOf(string title, string firstLine, string label)
+    /// <param name="read">Whether the title is a name read from the ad, rather than its line.</param>
+    /// <param name="line">The ad's first line, whole.</param>
+    internal static Score ScoreOf(string title, bool read, string line, string label)
     {
         var words = Normalised(title);
         if (words == label)
             return Score.Correct;
-        if (title != firstLine)
+        if (read)
             return Score.Corrupt;
-        return HoldsLabel(words, label) ? Score.Correct : Score.Fallback;
+        if (HoldsLabel(words, label))
+            return Score.Correct;
+        return HoldsLabel(Normalised(ListingDetails.Shorten(line)), label) ? Score.Corrupt : Score.Fallback;
     }
 
     private static bool LabelPlus(Expected ad) => HoldsLabel(Normalised(ad.Title), ad.Label);

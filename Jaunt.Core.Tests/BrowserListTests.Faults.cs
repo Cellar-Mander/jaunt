@@ -102,6 +102,7 @@ public partial class BrowserListTests
     [Fact]
     public void TitlesAnAdWhoseTitleFailsByItsFirstLineAndListsTheOthers()
     {
+        // revert-check: not revert-sensitive ('guards one failing ad among others, which stays; its other ad only changed to one that is trimmed')
         var titleFailures = 0;
         var titled = new ListingCache
         {
@@ -111,7 +112,7 @@ public partial class BrowserListTests
                 : ListingDetails.Title(text, parser, listedOn, seen),
             TextFailed = _ => titleFailures++,
         };
-        titled.SeenAd(ListingSource.InGamePartyFinder, "before", TavernAd, "Siren", Now.AddMinutes(-5));
+        titled.SeenAd(ListingSource.InGamePartyFinder, "before", "Tavern night | Siren Empyreum W16 P20", "Siren", Now.AddMinutes(-5));
         titled.SeenAd(ListingSource.InGamePartyFinder, "broken", BrokenAd + "\nAll welcome", "Siren", Now.AddMinutes(-5));
         titled.SeenAd(ListingSource.InGamePartyFinder, "after", "Lounge night Siren Empyreum W16 P22 come by", "Siren", Now.AddMinutes(-5));
         var list = Refreshed(new BrowserList(
@@ -119,9 +120,8 @@ public partial class BrowserListTests
             () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => parseFailures++, TimeZoneInfo.Utc));
 
         var titles = Rows(list).ToDictionary(r => r.Listing.Id, r => r.Title);
-        Assert.Equal(ListingDetails.Title(PartyFinderText.Normalise(TavernAd), TestGazetteer.Parser, "Siren", DateOnly.FromDateTime(Now.UtcDateTime)), titles["before"]);
-        Assert.NotEqual(TavernAd, titles["before"]);
-        // Its first line whole, as an ad with no name found in it
+        Assert.Equal("Tavern night", titles["before"]);
+        // Its first line whole
         Assert.Equal(BrokenAd, titles["broken"]);
         Assert.Equal(3, titles.Count);
         Assert.Equal(1, titleFailures);

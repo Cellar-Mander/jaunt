@@ -1,5 +1,4 @@
 using Jaunt.Core.Listings;
-using Jaunt.Core.Text;
 
 namespace Jaunt.Core.Tests;
 
@@ -9,14 +8,6 @@ namespace Jaunt.Core.Tests;
 /// </summary>
 public class AdNamesNumberTests
 {
-    [Fact]
-    public void AnEventNightNumberStaysInItsTitle()
-    {
-        const string ad = "Night 2 of our Weekend of Gift Giving on Crystal > Mateus > Emp > W9 > P42! Let us grant your wishes! starlight-initiative.carrd.co";
-        var title = ListingDetails.Title(PartyFinderText.Normalise(ad), TestGazetteer.Parser, "Mateus", new DateOnly(2026, 12, 13));
-        Assert.Equal("Night 2 of our Weekend of Gift Giving", title);
-    }
-
     [Theory]
     [InlineData("FACTORY 54 | Metal Venue Open TONIGHT 10p-1a ET | Full Bar", "FACTORY 54")]
     [InlineData("VOIDWAVE 82 || OPEN NOW ELECTRO SWING NIGHT || Light Odin Mist W7 P42", "VOIDWAVE 82")]
@@ -51,11 +42,4 @@ public class AdNamesNumberTests
         // revert-check: not revert-sensitive ('guards the ages and numbered names the bare-number rule must leave alone')
         Assert.Equal(expected, AdNames.Find(line));
     }
-
-    [Theory]
-    [InlineData("9-LIVES on Exo-Gob-W1-P60 OPEN NOW!", "Mateus", "9-LIVES")]
-    [InlineData("Truth or Dare at Mateus, Mist, Ward 7, Plot 4", "Mateus", "Truth or Dare")]
-    [InlineData("at | The Velvet Room | Mateus, Mist, Ward 7, Plot 4", "Mateus", "The Velvet Room")]
-    public void OnOrAtBeforeACutAwayPlaceIsNoPartOfTheName(string ad, string listedOn, string expected) =>
-        Assert.Equal(expected, ListingDetails.Title(PartyFinderText.Normalise(ad), TestGazetteer.Parser, listedOn, new DateOnly(2026, 12, 13)));
 }

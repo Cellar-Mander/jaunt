@@ -197,7 +197,7 @@ public static class PlaceMarks
 
     /// <summary>
     /// Whether the place still has the title one of the entry's ads had before ads were titled by
-    /// the name they lead with: its first line cut to 60 characters. Such a title is taken again.
+    /// their trimmed line or a site link: its first line cut to 60 characters. Such a title is taken again.
     /// </summary>
     private static bool TitledAsBefore(PlaceMark place, MarkEntry entry)
     {

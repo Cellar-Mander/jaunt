@@ -16,21 +16,19 @@ public class LinkNamesTests
         Assert.Equal("The Warden's Grace", ListingDetails.Title("The Warden's Grace Goldsmithing & Jewelry Shop is Open! 7-9 PM EST. Dia, Mist, Ward 26, Plot 53. thewardensgrace.carrd.co"));
 
     [Theory]
-    [InlineData("CARNIVORA: Venomous Femme Fatale @ THE VALE | 7-10p EST | thevale.carrd.co", "CARNIVORA")]
-    [InlineData("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garudakfc.carrd.co", "KFC")]
-    [InlineData("「Oasis Resort」is OPEN for dinner! ☆Ult|Gob|W8|P49☆ oasis.crd.co", "Oasis Resort")]
-    [InlineData("Elegant Courts | Live Music | Bar | THE EMPRESS | MONDAYS | 18+ RP | the-empress.crd.co", "Elegant Courts")]
-    public void ANameReadStaysThoughTheLinkSpellsAnother(string ad, string name)
-    {
-        // revert-check: not revert-sensitive (an event's own name is kept, as before the link fallback)
+    [InlineData("CARNIVORA: Venomous Femme Fatale @ THE VALE | 7-10p EST | thevale.carrd.co", "THE VALE")]
+    [InlineData("Elegant Courts | Live Music | Bar | THE EMPRESS | MONDAYS | 18+ RP | the-empress.crd.co", "THE EMPRESS")]
+    [InlineData("Ultros | 404 Bar opens at 9pm EST | Mist W5 P12 | 404bar.carrd.co", "404 Bar")]
+    public void TheVenueTheLinkSpellsTitlesTheAd(string ad, string name) =>
         Assert.Equal(name, ListingDetails.Title(ad));
-    }
 
     [Fact]
-    public void AWorldReadAsTheNameGivesWayToTheSites()
+    public void AWorldTheLinkSpellsIsNoVenue()
     {
-        var normalised = PartyFinderText.Normalise("Ultros | 404 Bar opens at 9pm EST | Mist W5 P12 | 404bar.carrd.co");
-        Assert.Equal("404 Bar", ListingDetails.Title(normalised, TestGazetteer.Parser, "Ultros", new DateOnly(2026, 11, 6)));
+        // The link spells the world, so the title is the line
+        var normalised = PartyFinderText.Normalise("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garuda.carrd.co");
+        Assert.Equal("Garuda", LinkNames.Find(normalised.Text, WebLinks.Find(normalised)));
+        Assert.Equal(ListingDetails.Shorten(normalised.Text), ListingDetails.Title(normalised, TestGazetteer.Parser, "Garuda", new DateOnly(2026, 11, 6)));
     }
 
     [Fact]
@@ -40,26 +38,19 @@ public class LinkNamesTests
     [Fact]
     public void ASlugNoWordsSpellLeavesTheTitleAsItWas()
     {
-        // revert-check: not revert-sensitive (no ad words spell the slug, so the title is as before)
-        Assert.Equal("Moonlit Garden", ListingDetails.Title("Moonlit Garden | open 9pm EST | Mist W5 P12 | mlgdn.carrd.co"));
+        const string ad = "Moonlit Garden | open 9pm EST | Mist W5 P12 | Goblet";
+        Assert.Equal(ad, ListingDetails.Title(ad + "\rmlgdn.carrd.co"));
         Assert.Null(Find("Open 9pm EST | Mist W5 P12 | mlgdn.carrd.co"));
     }
 
-    [Fact]
-    public void WordsSpellingTheStartOfTheSlugNameTheAd() =>
-        Assert.Equal("BLUSH", Find("<BLUSH> is an 18+ Heavy-RP lounge. Open tonight! blushvenue.carrd.co"));
-
-    [Fact]
-    public void WordsSpellingTheStartOfTheSlugThatGoOnUnspelledAreNoName()
-    {
-        // revert-check: not revert-sensitive (the run "Apollo Night Club" goes on past what the slug spells, so the title is the line as before)
-        Assert.Equal("Apollo Night Club and Casino", ListingDetails.Title("Apollo Night Club and Casino\rOpen 9pm EST apolloncc.org"));
-        Assert.Null(Find("Hearth & Honey bakery opens tonight! hearthnhoney.carrd.co"));
-    }
-
-    [Fact]
-    public void TheLongestStartSpelledWins() =>
-        Assert.Equal("Moonlit Trading", Find("Moonlit | the Moonlit Trading | hunters for hire moonlittradingco.carrd.co"));
+    [Theory]
+    // The world and half the slug, a part that is the venue's name, and one that isn't all of it
+    [InlineData("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garudakfc.carrd.co")]
+    [InlineData("<BLUSH> is an 18+ Heavy-RP lounge. Open tonight! blushvenue.carrd.co")]
+    [InlineData("Moonlit | the Moonlit Trading | hunters for hire moonlittradingco.carrd.co")]
+    [InlineData("Apollo Night Club and Casino | Open 9pm EST apolloncc.org")]
+    [InlineData("Hearth & Honey bakery opens tonight! hearthnhoney.carrd.co")]
+    public void WordsSpellingOnlyAPartOfTheSlugNameNothing(string ad) => Assert.Null(Find(ad));
 
     [Fact]
     public void AnApostropheSAfterTheSlugIsTheSentences() =>
@@ -87,21 +78,25 @@ public class LinkNamesTests
 
     [Fact]
     public void ARunNeverCrossesASeparator() =>
-        Assert.Equal("Ivywild Ale", Find("Ivywild Ale | house open now ivywildalehouse.carrd.co"));
+        Assert.Null(Find("Ivywild Ale | House open now ivywildalehouse.carrd.co"));
 
     [Fact]
     public void ANameTooLongForATitleIsNone() =>
         Assert.Null(Find("Averyveryverylongvenuenamethatgoesonandon Lounge averyveryverylongvenuenamethatgoesonandonlounge.com"));
 
     [Fact]
-    public void ARunTooLongForATitleLeavesTheSearchGoingOn() =>
-        Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("Thelongestvenuenameeverwrittendownhere Lounge | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownherelounge.com"));
+    public void ARunTooLongForATitleLeavesTheSearchGoingOn()
+    {
+        // revert-check: not revert-sensitive ('guards the search going on past a run too long, which stays; its ad changed to one that spells the whole slug')
+        Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("The longest venue name everwrittendownhere | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownhere.com"));
+    }
 
     [Fact]
     public void ANameOfExactlyTheLimitIsKept()
     {
         // revert-check: not revert-sensitive (kills a surviving mutant: pins the 40-character limit)
         Assert.Equal("Abcdefghijabcdefghijabcdefghijabcdefghij", Find("Abcdefghijabcdefghijabcdefghijabcdefghij | abcdefghijabcdefghijabcdefghijabcdefghij.carrd.co"));
+        Assert.Null(Find("Abcdefghijabcdefghijabcdefghijabcdefghijk | abcdefghijabcdefghijabcdefghijabcdefghijk.carrd.co"));
     }
 
     [Fact]
@@ -116,15 +111,15 @@ public class LinkNamesTests
         Assert.Equal("Club 9", Find("Club 9 | open now | club9.carrd.co"));
 
     [Theory]
-    [InlineData("Watch on Twitch tonight! twitch.tv/twitch", "Bar Night")]
-    [InlineData("Watch on Twitch tonight! www.twitch.tv/twitch", "Bar Night")]
-    [InlineData("Join our Discord! discord.gg/discord", "Bar Night")]
-    [InlineData("Book on PRTK prtk.gg/abc", "Bar Night")]
-    [InlineData("Menu at Bitly bit.ly/menu", "Bar Night")]
-    public void SharedSitesNeverNameTheAd(string tail, string name)
+    [InlineData("Watch on Twitch tonight! twitch.tv/twitch")]
+    [InlineData("Watch on Twitch tonight! www.twitch.tv/twitch")]
+    [InlineData("Join our Discord! discord.gg/discord")]
+    [InlineData("Book on PRTK prtk.gg/abc")]
+    [InlineData("Menu at Bitly bit.ly/menu")]
+    public void SharedSitesNeverNameTheAd(string tail)
     {
-        // revert-check: not revert-sensitive (the links are excluded, so the title is the name read as before)
-        Assert.Equal(name, ListingDetails.Title($"{name} | 9pm EST | {tail}"));
+        // revert-check: not revert-sensitive ('shared sites name nothing, as before; only how it is asserted changed')
+        Assert.Null(Find($"Bar Night | 9pm EST | {tail}"));
     }
 
     public static TheoryData<string> Shared() => [.. LinkNames.SharedHosts];
