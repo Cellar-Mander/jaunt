@@ -69,7 +69,7 @@ public sealed partial class ListingCache
 
     /// <summary>
     /// The cached events' and venues' names by address, which title the ads naming one at its address; null without
-    /// a <see cref="Parser"/> or any. Another object once they change, so an ad can tell its title is out of date.
+    /// a <see cref="Parser"/>. Another object once they change, so an ad can tell its title is out of date.
     /// </summary>
     internal KnownNames? KnownNames { get; private set; }
 
@@ -271,8 +271,6 @@ public sealed partial class ListingCache
     private int RemoveWhere(Func<CachedListing, bool> predicate)
     {
         var removed = 0;
-        var venuesRemoved = false;
-        var eventsRemoved = false;
         foreach (var (source, bySource) in listings)
         {
             var doomed = bySource.Values.Where(predicate).ToList();
@@ -287,18 +285,15 @@ public sealed partial class ListingCache
             {
                 changedSources.Add(source);
                 Changes++;
-                venuesRemoved |= source == ListingSource.FfxivVenues;
-                eventsRemoved |= source is ListingSource.Partake or ListingSource.RpEventCalendar;
             }
 
             removed += doomed.Count;
         }
 
-        if (venuesRemoved)
-            VenuesChanged();
-        if (eventsRemoved)
-            EventsChanged();
-        // Also drops codes left by links a fetch changed while lookups were off; this runs only at load and on Clear
+        // This runs only at load and on Clear, so it needn't check which sources lost a listing
+        VenuesChanged();
+        EventsChanged();
+        // Also drops codes left by links a fetch changed while lookups were off
         Forwards.Prune(Listings);
         return removed;
     }
@@ -343,11 +338,8 @@ public sealed partial class ListingCache
     internal void EventsChanged() =>
         Name((names, parser) => names.WithEvents(Of(ListingSource.Partake).Values.Concat(Of(ListingSource.RpEventCalendar).Values), parser, TextFailed));
 
-    private void Name(Func<KnownNames, AddressParser, KnownNames> change)
-    {
-        var names = parser is null ? KnownNames.Empty : change(KnownNames ?? KnownNames.Empty, parser);
-        KnownNames = names.IsEmpty ? null : names;
-    }
+    private void Name(Func<KnownNames, AddressParser, KnownNames> change) =>
+        KnownNames = parser is null ? null : change(KnownNames ?? KnownNames.Empty, parser);
 
     internal void MarksChanged()
     {

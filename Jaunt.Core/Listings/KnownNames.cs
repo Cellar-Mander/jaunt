@@ -37,8 +37,6 @@ internal sealed class KnownNames
 
     public static KnownNames Empty { get; } = new([], [], []);
 
-    public bool IsEmpty => venues.Count == 0 && events.Count == 0;
-
     /// <summary>These names with the venues' named again.</summary>
     /// <param name="listings">The cached FFXIV Venues listings.</param>
     /// <param name="failed">Told why a venue couldn't be read, which is then left out.</param>
@@ -59,7 +57,7 @@ internal sealed class KnownNames
             if (!eventTexts.TryGetValue(key, out var text) || !text.Reads(listing))
                 text = EventText.Of(listing, parser);
             texts.Add(key, text);
-            return text.At.Count == 0 ? null : (new Name(listing.ShownTitle, text.Words, Openings(listing)), text.At);
+            return (new Name(listing.ShownTitle, text.Words, Openings(listing)), text.At);
         }
     }
 
@@ -112,15 +110,18 @@ internal sealed class KnownNames
         public static EventText Of(CachedListing listing, AddressParser parser)
         {
             // The name whole, as the one shown may be cut, even inside a word
-            var partake = listing.Source == ListingSource.Partake;
-            var words = NameWords(partake ? listing.Title : RpEventCalendar.WithoutRatingTag(listing.Title).Name);
-            var location = listing.Location?.Trim() ?? "";
-            var world = listing.ListedOn?.Trim() ?? "";
+            var words = NameWords(RpEventCalendar.WithoutRatingTag(listing.Title).Name);
             // "Grand Opening" or "Party Night" tells no event from another. A name of symbols alone has no words at all
             IEnumerable<HousingAddress> at = words.Split(' ').All(w => w.Length == 0 || IsGeneric(w)) ? []
-                : partake ? Partake.Addresses(location, FfxivVenues.World(world, parser.Gazetteer), parser)
-                : RpEventCalendar.Address(location, world.Length == 0 ? null : world, parser) is { } address ? [address] : [];
+                : listing.Source == ListingSource.Partake ? PartakeAddresses()
+                : RpEventCalendar.Show(listing, parser).Address is { } address ? [address] : [];
             return new EventText(listing.Title, listing.Location, listing.ListedOn, words, Keys(at));
+
+            IReadOnlyList<HousingAddress> PartakeAddresses()
+            {
+                var shown = Partake.Show(listing, parser.Gazetteer);
+                return Partake.Addresses(shown.Location, shown.World, parser);
+            }
         }
     }
 
@@ -133,7 +134,11 @@ internal sealed class KnownNames
     /// <param name="seen">When the ad was put up, which an event must end after, and start within <see cref="Ahead"/> of.</param>
     public string? Find(IReadOnlyList<AddressKey> places, string text, DateTimeOffset seen)
     {
-        string? words = null;
+        // Most ads are at no known address, so their text needn't be read
+        if (!places.Any(p => venues.ContainsKey(p) || events.ContainsKey(p)))
+            return null;
+
+        var words = Words(text);
         // The one event with a name of its own, the one named as a venue there, and the venue
         var own = default(Found);
         var asVenue = default(Found);
@@ -143,7 +148,6 @@ internal sealed class KnownNames
             var hasVenues = venues.TryGetValue(place, out var venuesHere);
             if (events.TryGetValue(place, out var eventsHere))
             {
-                words ??= Words(text);
                 foreach (var name in eventsHere)
                 {
                     if (!name.On(seen) || !Holds(words, name.Words))
@@ -157,7 +161,6 @@ internal sealed class KnownNames
 
             if (!hasVenues)
                 continue;
-            words ??= Words(text);
             foreach (var name in venuesHere!)
             {
                 if (Holds(words, name.Words))
@@ -225,6 +228,7 @@ internal sealed class KnownNames
         return false;
     }
 
+    // Stryker disable once Equality : which side U+0250, a phonetic letter no name ends in, falls doesn't matter
     private static bool IsLatinOrDigit(char c) => char.IsDigit(c) || (char.IsLetter(c) && c < '\u0250');
 
     /// <summary>

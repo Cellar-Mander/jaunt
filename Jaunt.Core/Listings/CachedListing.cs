@@ -86,7 +86,8 @@ public sealed class CachedListing
         {
             if (known is not null)
             {
-                places ??= ad.Parser is null ? [] : [.. ad.Parser.Parse(Normalised, ad.ListedOn).Select(AddressKey.Of).OfType<AddressKey>().Distinct()];
+                // The cache has names only once it has a parser
+                places ??= [.. ad.Parser!.Parse(Normalised, ad.ListedOn).Select(AddressKey.Of).OfType<AddressKey>().Distinct()];
                 name = known.Find(places, Normalised.Text, seen ?? LastSeen);
             }
 
@@ -120,6 +121,7 @@ public sealed class CachedListing
         /// <summary>The title read from the text; null while a known name has made reading it unneeded.</summary>
         public string? Read { get; init; }
 
+        // Stryker disable once String : set before the title is ever read
         public string Title { get; init; } = "";
     }
 

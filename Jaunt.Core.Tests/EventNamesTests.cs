@@ -118,6 +118,9 @@ public class EventNamesTests
 
         Assert.Equal("The Inferno", Ad("INFERNO! Rocky Horror, open bingo | Siren Empyreum W16 P20").Title);
         Assert.Equal("Rocky Horror", Ad().Title);
+
+        Event("Harvest Ball", id: "c");
+        Assert.Equal("The Inferno", Ad("INFERNO! Rocky Horror, open bingo, Harvest Ball | Siren Empyreum W16 P20").Title);
     }
 
     [Fact]
@@ -180,6 +183,7 @@ public class EventNamesTests
     [Theory]
     [InlineData("Party 1999")]
     [InlineData("XO Party")]
+    [InlineData("K9 Party")]
     public void ALongerNumberOrAShortWordNamesAnEvent(string title)
     {
         Event(title);

@@ -1244,7 +1244,7 @@ Caps on user-configurable lists and text, and how input from other players or th
   1.6 MB) keeps `cache/FfxivVenues.json` under about 1.1 MB, of which descriptions are about 260 KB.
 - The cached venues and events are put in lookups by address once per change to them, on the game
   thread: about 2 ms for 844 venues and 1 ms for 422 events, as only an event whose title, location
-  or world changed is parsed again (about 10 to 20 ms for all of them, when the plugin loads). Each ad's
+  or world changed is parsed again (about 25 ms for all of them, when the plugin loads). Each ad's
   addresses are then looked up once, and its text is compared only with the names at its own
   addresses. The ad's addresses and the title read from its text are kept, so a fetch parses no ad
   again. Reading a title each frame is a few reference checks.

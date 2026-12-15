@@ -192,6 +192,74 @@ public class VenueNamesTests
         Assert.Equal(1, failures);
     }
 
+    // The ad's address is kept though reading its title failed
+    [Fact]
+    public void AnAdWhoseTitleFailsIsStillTitledByAVenueRenamedLater()
+    {
+        var failing = new ListingCache { Parser = TestGazetteer.Parser, TitleAd = (_, _, _, _) => throw new InvalidOperationException("planted") };
+        FfxivVenues.Record(failing, [Venue("Another Name")], Now);
+        var ad = failing.SeenAd(ListingSource.InGamePartyFinder, "ad", EventAd, "Siren", Now);
+        Assert.Equal(ListingDetails.Shorten(EventAd), ad.Title);
+
+        FfxivVenues.Record(failing, [Venue("The Vale")], Now);
+
+        Assert.Equal("The Vale", ad.Title);
+    }
+
+    // Text the normaliser fails on is read as sent, and half an emoji in it can't be compared with a name
+    [Fact]
+    public void AnAdWhoseTextCannotBeComparedKeepsTheTitleReadBefore()
+    {
+        var failures = 0;
+        var failing = new ListingCache
+        {
+            Parser = TestGazetteer.Parser,
+            NormaliseAd = _ => throw new InvalidOperationException("planted"),
+            TitleAd = (_, _, _, _) => EventTitle,
+            TextFailed = _ => failures++,
+        };
+        var ad = failing.SeenAd(ListingSource.InGamePartyFinder, "ad", EventAd + " \ud83d", "Siren", Now);
+        Assert.Equal(EventTitle, ad.Title);
+        var before = failures;
+
+        FfxivVenues.Record(failing, [Venue("The Vale")], Now);
+
+        Assert.Equal(EventTitle, ad.Title);
+        Assert.Equal(before + 1, failures);
+    }
+
+    // A fetch changes the venues for every cached ad at once
+    [Fact]
+    public void AnAdIsNotParsedAgainWhenVenuesChange()
+    {
+        Record(Venue("The Vale", plot: 1));
+        var ad = Ad(EventAd);
+        _ = ad.Title;
+        Record(Venue("The Vale", plot: 2));
+        _ = ad.Title; // first-call setup out of the way
+        Record(Venue("The Vale", plot: 3));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        _ = ad.Title;
+        var again = GC.GetAllocatedBytesForCurrentThread() - before;
+        _ = TestGazetteer.Parser.Parse(ad.Normalised, "Siren");
+        var parsing = GC.GetAllocatedBytesForCurrentThread() - before - again;
+
+        Assert.True(again * 2 < parsing, $"{again} bytes to title the ad again, {parsing} to parse it");
+    }
+
+    [Fact]
+    public void WithoutAParserVenuesAreLeftUnread()
+    {
+        var failures = 0;
+        var unparsed = new ListingCache { TextFailed = _ => failures++ };
+
+        FfxivVenues.Record(unparsed, [Venue("The Vale")], Now);
+
+        Assert.Equal(0, failures);
+        Assert.Null(unparsed.KnownNames);
+    }
+
     // The plugin loads the cache, then gives it the parser
     [Fact]
     public void VenuesLoadedBeforeTheParserTitleAds()
