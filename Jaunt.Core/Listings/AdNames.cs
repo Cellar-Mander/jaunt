@@ -25,6 +25,12 @@ public static class AdNames
         "art", "fc", "cwls",
     };
 
+    // Words that make "is" of a following 's, as "It's" or "that's": no possessive, so a sentence, not a name, goes on there
+    private static readonly HashSet<string> Contracted = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "it", "that", "let", "here", "there", "what", "who", "where", "how", "he", "she",
+    };
+
     // Words that make a tag of the opening after them, as "Soft Opening" or "GRAND REOPENING", though no tag alone: "The Grand Hotel"
     private static readonly HashSet<string> OpeningKinds = new(StringComparer.OrdinalIgnoreCase) { "grand", "soft" };
 
@@ -202,11 +208,16 @@ public static class AdNames
         var name = string.Join(' ', words, 0, end).Trim(Decoration).Trim();
         if (name.Length <= MaxLength)
             return name;
-        // Too long for a name: "Lucid Dream's sushi and bathhouse your favorite venue" is Lucid Dream's
+        // Too long for a name: "Lucid Dream's sushi and bathhouse your favorite venue" is Lucid Dream's.
+        // "It's" and the like start a sentence instead: "The Maid's Basin has been reborn. It's gone spicy" is The Maid's Basin has been reborn.
         for (var i = 0; i + 1 < end; i++)
         {
-            if ((words[i].EndsWith("'s", StringComparison.OrdinalIgnoreCase) || words[i].EndsWith("’s", StringComparison.OrdinalIgnoreCase))
-                && char.IsLower(words[i + 1][0]))
+            if (!words[i].EndsWith("'s", StringComparison.OrdinalIgnoreCase) && !words[i].EndsWith("’s", StringComparison.OrdinalIgnoreCase))
+                continue;
+            // Leading the span it leaves no name, and the span stays too long, so the title is the line, not a later part
+            if (Contracted.Contains(words[i][..^2]))
+                return i == 0 ? name : string.Join(' ', words, 0, i).Trim(Decoration).Trim();
+            if (char.IsLower(words[i + 1][0]))
                 return string.Join(' ', words, 0, i + 1).Trim(Decoration).Trim();
         }
 
