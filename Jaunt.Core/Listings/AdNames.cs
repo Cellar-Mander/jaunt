@@ -33,11 +33,8 @@ public static class AdNames
         "it", "that", "let", "here", "there", "what", "who", "where", "how", "he", "she",
     };
 
-    // What a number before them counts, which ends the name before the number: "RAVISH 3 Hours of TECHNO"
-    private static readonly HashSet<string> Counted = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "year", "years", "yr", "yrs", "hour", "hours", "hr", "hrs", "venue", "venues",
-    };
+    // What a number before them counts, which ends the name before the number: "RAVISH 3 Hours of TECHNO", "CELESTIAL 3 Year Anniversary"
+    private static readonly HashSet<string> Counted = new(StringComparer.OrdinalIgnoreCase) { "year", "hours", "venues" };
 
     // Words that make a tag of the opening after them, as "Soft Opening" or "GRAND REOPENING", though no tag alone: "The Grand Hotel"
     private static readonly HashSet<string> OpeningKinds = new(StringComparer.OrdinalIgnoreCase) { "grand", "soft" };
@@ -203,8 +200,9 @@ public static class AdNames
         var end = 0;
         while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words, end)) && !IsOpeningKind(words, end))
             end++;
-        // "on" or "at" left last goes on to a place cut away, as the address in "Night 2 of our Weekend of Gift Giving on Crystal > Mateus"
-        if (end > 1 && words[end - 1] is "on" or "at")
+        // "on" or "at" left last goes on to a place cut away, as the address in "Night 2 of our Weekend of Gift Giving on Crystal > Mateus";
+        // left alone it names nothing, so a later segment may
+        if (end > 0 && words[end - 1] is "on" or "at")
             end--;
         // "The DRUNKEN BARD Bards Choice Night", "A DEMON'S DEN Live DJs": the run in capitals may follow "The" or "A"
         var lead = end > 1 && (IsThe(words[0]) || words[0] == "A") && IsCapitals(words[1]) ? 1 : 0;

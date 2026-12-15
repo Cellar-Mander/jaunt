@@ -55,6 +55,7 @@ public class AdNamesNumberTests
     [Theory]
     [InlineData("9-LIVES on Exo-Gob-W1-P60 OPEN NOW!", "Mateus", "9-LIVES")]
     [InlineData("Truth or Dare at Mateus, Mist, Ward 7, Plot 4", "Mateus", "Truth or Dare")]
+    [InlineData("at | The Velvet Room | Mateus, Mist, Ward 7, Plot 4", "Mateus", "The Velvet Room")]
     public void OnOrAtBeforeACutAwayPlaceIsNoPartOfTheName(string ad, string listedOn, string expected) =>
         Assert.Equal(expected, ListingDetails.Title(PartyFinderText.Normalise(ad), TestGazetteer.Parser, listedOn, new DateOnly(2026, 12, 13)));
 }
