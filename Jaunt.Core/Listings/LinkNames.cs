@@ -105,7 +105,8 @@ public static class LinkNames
     /// The first run of up to <see cref="MaxWords"/> words outside the links whose letters spell the slug,
     /// else the longest that spells at least half of its start and ends where the words do, or null. Words
     /// in a run are joined only by spaces, dashes, dots, apostrophes or "&amp;", so a run never crosses a
-    /// separator such as "|"; no word in it is a lone letter but "a", as "P hox ie" splits a name.
+    /// separator such as "|"; no word in it is a lone letter but "a", as "P hox ie" splits a name,
+    /// and none spelling the whole slug is over <see cref="AdNames.MaxLength"/>.
     /// One word alone must start in a capital or digit and not run on into another capitalised word:
     /// "draw" in a sentence or "Vermillion" of "Vermillion Star Society" names nothing.
     /// </summary>
@@ -127,7 +128,7 @@ public static class LinkNames
             for (var at = start; words < MaxWords;)
             {
                 var wordEnd = WordEnd(text, at);
-                if (Spell(text, at, wordEnd, slug, matched) is not ({ } through, var spelledTo) || through - matched == 1 && text[at] is not ('a' or 'A'))
+                if (Spell(text, at, wordEnd, slug, matched) is not ({ } through, var spelledTo) || through - matched == 1 && char.IsLetter(text[at]) && text[at] is not ('a' or 'A'))
                     break;
                 (matched, end) = (through, spelledTo);
                 words++;
@@ -135,8 +136,9 @@ public static class LinkNames
                 ended = at < 0 || InLink(at, inLinks);
                 if (matched == slug.Length)
                 {
-                    if (words > 1 || Alone(text, start, at, ended))
-                        return Fits(text[start..end]);
+                    // One too long for a title leaves the search going on
+                    if ((words > 1 || Alone(text, start, at, ended)) && Fits(text[start..end]) is { } whole)
+                        return whole;
                     break;
                 }
 

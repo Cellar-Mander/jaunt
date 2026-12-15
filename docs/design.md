@@ -724,7 +724,8 @@ right, under a line of search and filters.
     sushi and bathhouse your favorite venue" is "Lucid Dream's"). "Event @ Venue" (or "at" before a
     capital) keeps both when they fit, else the venue; a side in lower case is the sentence going on,
     not a name, and is dropped.
-  - Ads with Japanese text take a name only from brackets, where they put it.
+  - Ads with Japanese text take a name only from brackets, where they put it (a site link, below,
+    can still give one).
   - Decoration around a name is dropped, matched or not ("›› PILLOWTALK ‹‹" is "PILLOWTALK"). A name
     must have a letter, not start in lower case, and be 2 to 40 characters long.
   - Names from site links (`LinkNames`): an ad's own site names the venue in its host, so the link
@@ -740,7 +741,8 @@ right, under a line of search and filters.
       `thewardensgrace.carrd.co`; an "'s" past the slug is the sentence's), else the longest run
       spelling at least half the slug's start that ends at a separator, a link or the end ("BLUSH"
       for `blushvenue.carrd.co`). Words in a run are joined only by spaces, dashes, dots,
-      apostrophes or "&"; none is a lone letter but "a". One word alone must start in a capital or
+      apostrophes or "&"; none is a lone letter but "a" (a lone digit is fine). One spelling the
+      whole slug but over 40 characters is passed over. One word alone must start in a capital or
       digit and not run on into a capitalised word ("Vermillion" of "Vermillion Star Society" is no
       name). No such run leaves the title as it was. The title is never built from the slug alone.
     - An event at a venue whose site it links is titled by the venue ("CARNIVORA … thevale.carrd.co"

@@ -87,6 +87,14 @@ public class LinkNamesTests
     public void ANameTooLongForATitleIsNone() =>
         Assert.Null(Find("Averyveryverylongvenuenamethatgoesonandon Lounge averyveryverylongvenuenamethatgoesonandonlounge.com"));
 
+    [Fact]
+    public void ARunTooLongForATitleLeavesTheSearchGoingOn() =>
+        Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("Thelongestvenuenameeverwrittendownhere Lounge | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownherelounge.com"));
+
+    [Fact]
+    public void ALoneDigitMaySpellTheSlug() =>
+        Assert.Equal("Club 9", Find("Club 9 | open now | club9.carrd.co"));
+
     [Theory]
     [InlineData("Watch on Twitch tonight! twitch.tv/twitch", "Bar Night")]
     [InlineData("Watch on Twitch tonight! www.twitch.tv/twitch", "Bar Night")]
