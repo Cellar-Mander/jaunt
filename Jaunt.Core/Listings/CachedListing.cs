@@ -28,7 +28,7 @@ public sealed class CachedListing
     /// the event or venue at its address that its text names (<see cref="KnownNames"/>), else from its text
     /// (<see cref="ListingDetails.Title"/>), worked out on first read after the text or the cached events or venues change, so
     /// loading the cache doesn't title every ad. An ad with no text, as one known only from its
-    /// mark, is titled from what is set, which is the title it was saved with.
+    /// mark, is titled by what is set, which is the line it was saved with.
     /// </summary>
     public string Title
     {
@@ -37,8 +37,8 @@ public sealed class CachedListing
     }
 
     /// <summary>
-    /// For a Party Finder ad, the line its title is taken from, whole, as the title may be only the
-    /// name the line leads with; otherwise <see cref="Title"/>.
+    /// For a Party Finder ad, its first line, whole, as the title may be only the venue's
+    /// name or a part of the line; otherwise <see cref="Title"/>.
     /// </summary>
     public string TitleLine => Source.IsAd() ? Titled().Line : title;
 
@@ -51,7 +51,7 @@ public sealed class CachedListing
         // Again once the cache has its parser, as marks are loaded before it
         if (titled is null || !ReferenceEquals(titled.From, from) || !ReferenceEquals(titled.Parser, parser) || !string.Equals(titled.ListedOn, ListedOn, StringComparison.Ordinal))
         {
-            // A saved title is already a first line, normalised, perhaps cut or only the name
+            // A saved title is already a first line, normalised, perhaps cut or only a name, so it is shown as it is
             var line = Description.Length > 0 ? ListingDetails.FirstLine(Normalised) : title;
             titled = new AdTitle(from, parser, ListedOn, line);
         }
@@ -65,7 +65,7 @@ public sealed class CachedListing
         {
             Known = known,
             Seen = (FirstSeen, LastSeen),
-            Title = AdNames.Find(titled.Line, null, parser is null ? null : parser.NamesOnlyWorlds) ?? titled.Line,
+            Title = titled.Line,
         };
         adTitle = titled;
         return titled;
@@ -81,7 +81,7 @@ public sealed class CachedListing
         var read = ad.Read;
         string? name = null;
         var seen = (First: FirstSeen, Last: LastSeen);
-        // One ad the parser fails on is titled by its first line, as one it finds no name in, rather than stopping every reader of its title
+        // One ad the parser fails on is titled by its whole first line, rather than stopping every reader of its title
         try
         {
             if (known is not null)

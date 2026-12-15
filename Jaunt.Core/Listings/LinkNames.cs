@@ -15,6 +15,9 @@ public static class LinkNames
     /// <summary>The most ad words a name spelling a slug may take.</summary>
     private const int MaxWords = 5;
 
+    /// <summary>The longest name taken, in characters; a longer one is more likely a sentence than a name.</summary>
+    private const int MaxLength = 40;
+
     /// <summary>The fewest letters of a slug a name must spell when it spells only the start of it.</summary>
     private const int MinPrefix = 4;
 
@@ -38,7 +41,7 @@ public static class LinkNames
 
     /// <summary>
     /// The name the ad's site links give it: the first run of ad words that spells a link's slug, or null.
-    /// For an ad <see cref="AdNames.Find"/> reads no name in, so an event's own name is never swapped for its venue's.
+    /// No other name is read from an ad, so one for an event at a venue is named for the venue.
     /// </summary>
     /// <param name="text">The ad's normalised text, all of it.</param>
     /// <param name="links">The ad's links (<see cref="WebLinks.Find(NormalisedText)"/>).</param>
@@ -99,7 +102,7 @@ public static class LinkNames
     /// else the longest that spells at least half of its start and ends where the words do, or null. Words
     /// in a run are joined only by spaces, dashes, dots, apostrophes or "&amp;", so a run never crosses a
     /// separator such as "|"; no word in it is a lone letter but "a", as "P hox ie" splits a name,
-    /// and none spelling the whole slug is over <see cref="AdNames.MaxLength"/>.
+    /// and none spelling the whole slug is over <see cref="MaxLength"/>.
     /// One word alone must start in a capital or digit and not run on into another capitalised word:
     /// "draw" in a sentence or "Vermillion" of "Vermillion Star Society" names nothing.
     /// </summary>
@@ -218,11 +221,11 @@ public static class LinkNames
         return false;
     }
 
-    /// <summary>The run trimmed of decoration, or null when too long for a name (<see cref="AdNames.MaxLength"/>).</summary>
+    /// <summary>The run trimmed of decoration, or null when too long for a name (<see cref="MaxLength"/>).</summary>
     private static string? Fits(string run)
     {
         var name = run.TrimEnd(' ', '-', '.', '&', '\'', '’');
-        return name.Length <= AdNames.MaxLength ? name : null;
+        return name.Length <= MaxLength ? name : null;
     }
 
     private static string Letters(string text) =>

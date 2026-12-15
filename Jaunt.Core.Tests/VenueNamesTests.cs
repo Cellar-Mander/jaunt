@@ -31,6 +31,10 @@ public class VenueNamesTests
 
     private CachedListing Ad(string text, ListingSource source = ListingSource.InGamePartyFinder) => cache.SeenAd(source, "ad", text, "Siren", Now);
 
+    /// <summary>The title an ad has when no known name fits it.</summary>
+    private static string Own(string text) =>
+        ListingDetails.Title(PartyFinderText.Normalise(text), TestGazetteer.Parser, "Siren", DateOnly.FromDateTime(Now.UtcDateTime));
+
     [Theory]
     [InlineData(ListingSource.InGamePartyFinder)]
     [InlineData(ListingSource.Xivpf)]
@@ -58,7 +62,7 @@ public class VenueNamesTests
         // revert-check: not revert-sensitive (these titles stay as they were; it guards against naming an ad by too little)
         Record(Venue("The Vale"));
 
-        Assert.Equal(EventTitle, Ad(text).Title);
+        Assert.Equal(Own(text), Ad(text).Title);
     }
 
     // A venue that gives only its ward isn't at every address in it, nor at an ad's ward alone
@@ -68,7 +72,7 @@ public class VenueNamesTests
         // revert-check: not revert-sensitive (these titles stay as they were; it guards against naming an ad by too little)
         Record(Venue("The Vale", plot: 0));
 
-        Assert.Equal(EventTitle, Ad("Love Bites! at THE VALE | Siren Empyreum W16").Title);
+        Assert.Equal(Own("Love Bites! at THE VALE | Siren Empyreum W16"), Ad("Love Bites! at THE VALE | Siren Empyreum W16").Title);
     }
 
     [Theory]
@@ -109,7 +113,7 @@ public class VenueNamesTests
 
         Assert.Equal("Florette Athenaeum", Ad("FLORETTE ATHENAEUM | Siren Empyreum W16 P20").Title);
         Assert.Equal("Florette Solarium", Ad("FLORETTE SOLARIUM | Siren Empyreum W16 P20").Title);
-        Assert.Equal("Gala", Ad("Gala! Florette Solarium and Florette Athenaeum | Siren Empyreum W16 P20").Title);
+        Assert.Equal("Gala! Florette Solarium and Florette Athenaeum", Ad("Gala! Florette Solarium and Florette Athenaeum | Siren Empyreum W16 P20").Title);
     }
 
     [Fact]
@@ -127,7 +131,7 @@ public class VenueNamesTests
         Record(Venue("The Vale"));
 
         Assert.Equal("The Vale", Ad("Love Bites! THE VALE | Siren Empyreum W16 P20 / Siren Mist W3 P4").Title);
-        Assert.Equal(EventTitle, Ad("Love Bites! THE VALE | Siren Mist W3 P4 / Siren Empyreum W16 P20").Title);
+        Assert.Equal(Own("Love Bites! THE VALE | Siren Mist W3 P4 / Siren Empyreum W16 P20"), Ad("Love Bites! THE VALE | Siren Mist W3 P4 / Siren Empyreum W16 P20").Title);
     }
 
     [Fact]
@@ -136,7 +140,7 @@ public class VenueNamesTests
         Record(Venue("The Vale", plot: 0, apartment: 12, subdivision: true));
 
         Assert.Equal("The Vale", Ad("Love Bites! THE VALE | Siren Empyreum W16 Subdivision Apartment 12").Title);
-        Assert.Equal(EventTitle, Ad("Love Bites! THE VALE | Siren Empyreum W16 Apartment 12").Title);
+        Assert.Equal(Own("Love Bites! THE VALE | Siren Empyreum W16 Apartment 12"), Ad("Love Bites! THE VALE | Siren Empyreum W16 Apartment 12").Title);
     }
 
     // Each change to the venues after the ad was titled; what was read from the ad's text is kept through them
@@ -144,7 +148,7 @@ public class VenueNamesTests
     public void AnAdAlreadyTitledFollowsTheVenues()
     {
         var ad = Ad(EventAd);
-        Assert.Equal(EventTitle, ad.Title);
+        Assert.Equal(Own(EventAd), ad.Title);
 
         Record(Venue("The Vale"));
         Assert.Equal("The Vale", ad.Title);
@@ -153,17 +157,17 @@ public class VenueNamesTests
         Assert.Equal("Vampires & Trivia", ad.Title);
 
         Record(Venue("Another Name"));
-        Assert.Equal(EventTitle, ad.Title);
+        Assert.Equal(Own(EventAd), ad.Title);
 
         Record(Venue("The Vale", plot: 21));
-        Assert.Equal(EventTitle, ad.Title);
+        Assert.Equal(Own(EventAd), ad.Title);
 
         Record(Venue("The Vale"));
         Assert.Equal("The Vale", ad.Title);
 
         ad.Favourite = true;
         cache.ClearUnmarked();
-        Assert.Equal(EventTitle, ad.Title);
+        Assert.Equal(Own(EventAd), ad.Title);
         Assert.Equal(1, read);
     }
 
@@ -174,9 +178,9 @@ public class VenueNamesTests
         Record(Venue("Velvet Room"));
         Assert.Equal("Velvet Room", Ad(text).Title);
 
-        Assert.Equal(EventTitle, cache.SeenAd(ListingSource.InGamePartyFinder, "ad", text, "Faerie", Now).Title);
+        Assert.Equal(Own(text), cache.SeenAd(ListingSource.InGamePartyFinder, "ad", text, "Faerie", Now).Title);
         Assert.Equal("Velvet Room", Ad(text).Title);
-        Assert.Equal(EventTitle, Ad("Love Bites! VELVET ROOM | Empyreum W16 P21").Title);
+        Assert.Equal(Own("Love Bites! VELVET ROOM | Empyreum W16 P21"), Ad("Love Bites! VELVET ROOM | Empyreum W16 P21").Title);
     }
 
     [Fact]
@@ -271,7 +275,7 @@ public class VenueNamesTests
         Ad(EventAd);
         var loaded = SavedFiles.Load(SavedFiles.All(cache));
         var ad = loaded.Find(ListingSource.InGamePartyFinder, "ad")!;
-        Assert.Equal("Love Bites", ad.Title);
+        Assert.NotEqual("The Vale", ad.Title);
 
         loaded.Parser = TestGazetteer.Parser;
 

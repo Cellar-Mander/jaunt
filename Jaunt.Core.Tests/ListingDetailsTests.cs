@@ -41,9 +41,11 @@ public class ListingDetailsTests
     }
 
     [Fact]
-    public void AnAdIsTitledByTheNameItLeadsWith()
+    public void AnAdIsTitledByItsLineWithoutTheTagsTimesAndAddressAtItsEnds()
     {
-        Assert.Equal("Tipsy Whispers", ListingDetails.Title("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line"));
+        // revert-check: not revert-sensitive ('a name between tags and a time reads the same trimmed as it did guessed')
+        var normalised = PartyFinderText.Normalise("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line");
+        Assert.Equal("Tipsy Whispers", ListingDetails.Title(normalised, TestGazetteer.Parser, "Halicarnassus", new DateOnly(2026, 11, 20)));
         Assert.Equal("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11", ListingDetails.FirstLine(PartyFinderText.Normalise("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line")));
     }
 
@@ -59,31 +61,32 @@ public class ListingDetailsTests
     {
         var ad = new CachedListing { Source = ListingSource.Xivpf, Id = "1", Description = "[SFW RP] Tipsy Whispers | Hali LB W21 P11\rMore" };
 
-        Assert.Equal("Tipsy Whispers", ad.Title);
+        Assert.Equal("Tipsy Whispers | Hali LB W21 P11", ad.Title);
         Assert.Equal("[SFW RP] Tipsy Whispers | Hali LB W21 P11", ad.TitleLine);
 
-        ad.Description = "Ruby Hearts | Hali LB W21 P11";
+        ad.Description = "Ruby Hearts | 9pm EST";
         Assert.Equal("Ruby Hearts", ad.Title);
-        Assert.Equal("Ruby Hearts | Hali LB W21 P11", ad.TitleLine);
+        Assert.Equal("Ruby Hearts | 9pm EST", ad.TitleLine);
     }
 
     [Fact]
     public void ACachedAdIsTitledAgainOnceItsCacheHasAParser()
     {
         var cache = new ListingCache();
-        var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Come see us @ primal famfrit Shirogane W13P48 until 00h", "Famfrit", DateTimeOffset.UnixEpoch);
-        Assert.Equal("Shirogane W13P48", ad.Title);
+        var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Lucid Dream's @ primal famfrit Shirogane W13P48", "Famfrit", DateTimeOffset.UnixEpoch);
+        Assert.Equal("Lucid Dream's @ primal famfrit Shirogane W13P48", ad.Title);
 
         cache.Parser = TestGazetteer.Parser;
 
-        Assert.Equal("Come see us @ primal famfrit Shirogane W13P48 until 00h", ad.Title);
+        Assert.Equal("Lucid Dream's", ad.Title);
     }
 
     [Fact]
     public void ACachedAdIsTitledAgainWhenItsWorldChanges()
     {
+        // revert-check: not revert-sensitive ('guards titling again when the world changes, which stays; only its ad changed')
         var cache = new ListingCache { Parser = TestGazetteer.Parser };
-        var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Starlit Hall Mist W3 P12 | Siren", "Siren", DateTimeOffset.UnixEpoch);
+        var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Starlit Hall | Mist W3 P12 | Siren", "Siren", DateTimeOffset.UnixEpoch);
         Assert.Equal("Starlit Hall", ad.Title);
 
         var first = ad.Title;
@@ -97,26 +100,15 @@ public class ListingDetailsTests
     }
 
     [Fact]
-    public void AnAdKnownOnlyFromItsMarkIsTitledFromTheSavedLine()
+    public void AnAdKnownOnlyFromItsMarkIsTitledByTheSavedLine()
     {
-        // As saved before ads were titled by their name, and as saved since: the whole first line
         var ad = new CachedListing { Source = ListingSource.Xivpf, Id = "1", Title = "[SFW RP] Tipsy Whispers | Hali LB W21 P11" };
 
-        Assert.Equal("Tipsy Whispers", ad.Title);
+        Assert.Equal("[SFW RP] Tipsy Whispers | Hali LB W21 P11", ad.Title);
         Assert.Equal("[SFW RP] Tipsy Whispers | Hali LB W21 P11", ad.TitleLine);
 
-        ad.Title = "Ruby Hearts | Hali LB W21 P11";
-        Assert.Equal("Ruby Hearts", ad.Title);
-    }
-
-    [Fact]
-    public void AnAdKnownOnlyFromItsMarkPassesOverTheWorldItIsListedOn()
-    {
-        // revert-check: not revert-sensitive ('guards passing over the world in a marked ad, which stays; only its ad changed shape')
-        var cache = new ListingCache { Parser = TestGazetteer.Parser };
-        var ad = new CachedListing { Source = ListingSource.Xivpf, Id = "1", Title = "[Cuchulainn] BLACK IVY | Bath House", Owner = cache };
-
-        Assert.Equal("BLACK IVY", ad.Title);
+        ad.Title = "Ruby Hearts | 9pm EST";
+        Assert.Equal("Ruby Hearts | 9pm EST", ad.Title);
     }
 
     [Fact]

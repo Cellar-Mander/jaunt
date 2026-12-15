@@ -239,7 +239,7 @@ public class ListingCacheTests
         Assert.Contains("[SFW RP] Tipsy Whispers | Hali LB W21 P11", marksOnly[ListingCache.MarksFile], StringComparison.Ordinal);
         var back = SavedFiles.Load(marksOnly).Find(ListingSource.Xivpf, "7")!;
         Assert.Equal("", back.Description);
-        Assert.Equal("Tipsy Whispers", back.Title);
+        Assert.Equal("[SFW RP] Tipsy Whispers | Hali LB W21 P11", back.Title);
     }
 
     [Fact]

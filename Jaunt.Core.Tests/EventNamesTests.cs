@@ -294,7 +294,7 @@ public class EventNamesTests
         Venue("Elsewhere");
         Event("Grand Opening");
 
-        Assert.Equal("Velvet Room", Ad("Velvet Room | Grand Opening | Siren Empyreum W16 P20").Title);
+        Assert.Equal("Velvet Room | Grand Opening", Ad("Velvet Room | Grand Opening | Siren Empyreum W16 P20").Title);
     }
 
     // Shown cut to 60 characters, but looked for whole
@@ -335,7 +335,7 @@ public class EventNamesTests
 
         ad.Favourite = true;
         cache.ClearUnmarked();
-        Assert.Equal("INFERNO", ad.Title);
+        Assert.Equal("INFERNO open NOW! Rocky Horror, DJs", ad.Title);
         Event("Rocky Horror");
         cache.Find(ListingSource.Partake, "e")!.Favourite = true;
         Assert.Equal("Rocky Horror", ad.Title);
@@ -352,7 +352,7 @@ public class EventNamesTests
 
         cache.ClearUnmarked();
 
-        Assert.Equal("INFERNO", ad.Title);
+        Assert.Equal("INFERNO open NOW! Rocky Horror, DJs", ad.Title);
     }
 
     [Fact]

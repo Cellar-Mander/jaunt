@@ -22,29 +22,31 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
         new(parser.Parse(normalised, listedOn), WebLinks.Find(normalised)) { Recruits = Recruitment.Recruits(normalised) };
 
     /// <summary>
-    /// A title for an ad, which has none of its own: the venue name or event title its first line
-    /// leads with (<see cref="AdNames.Find"/>), else one its own site link gives (<see cref="LinkNames.Find"/>),
-    /// else that line cut to <see cref="MaxTitleLength"/> characters with "…" at the end when longer. Empty for an empty ad.
+    /// A title for an ad, which has none of its own: the venue name its own site link gives
+    /// (<see cref="LinkNames.Find"/>), else its first line, less the worlds, tags, addresses and times at its ends
+    /// (<see cref="AdLine.Trim"/>), cut to <see cref="MaxTitleLength"/> characters with "…" at the end when longer.
+    /// Empty for an empty ad.
     /// </summary>
     public static string Title(string adText) => Title(PartyFinderText.Normalise(adText), null, null, DateOnly.FromDateTime(DateTime.UtcNow));
 
     /// <summary>
-    /// As <see cref="Title(string)"/>, from the ad's text already normalised. The opening times and
-    /// dates it gives, and its addresses when a parser is given, are never part of the name.
+    /// As <see cref="Title(string)"/>, from the ad's text already normalised. Worlds and addresses are
+    /// trimmed only when a parser is given.
     /// </summary>
     /// <param name="parser">Reads the ad's addresses, or null to leave them unread.</param>
     /// <param name="listedOn">The world the ad is listed on, for the parser.</param>
     /// <param name="seen">The date the ad was seen, for reading its dates (29 February only in a leap year).</param>
     public static string Title(NormalisedText normalised, AddressParser? parser, string? listedOn, DateOnly seen)
     {
-        var line = FirstLine(normalised);
+        if (SiteName(normalised, parser) is { } name)
+            return name;
         IReadOnlyList<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, seen), .. parser?.Ranges(normalised, listedOn) ?? []];
-        var name = AdNames.Find(line, parsed, parser is null ? null : parser.NamesOnlyWorlds);
-        // A name read stays, an event's included; only none, or a world's ("Mateus"), gives way to the site's
-        if (name is null || parser is not null && parser.NamesOnlyWorlds(name))
-            name = LinkNames.Find(normalised.Text, WebLinks.Find(normalised)) ?? name;
-        return name ?? Shorten(line);
+        return Shorten(AdLine.Trim(FirstLine(normalised), parsed, parser is null ? _ => false : parser.NamesOnlyWorlds));
     }
+
+    /// <summary>The venue name the ad's own site link gives, or null. A world's name is never a venue's: garudakfc.carrd.co isn't "Garuda".</summary>
+    internal static string? SiteName(NormalisedText normalised, AddressParser? parser) =>
+        LinkNames.Find(normalised.Text, WebLinks.Find(normalised)) is { } name && parser?.NamesOnlyWorlds(name) != true ? name : null;
 
     /// <summary>The first line of the ad's normalised text, which its title is taken from, whole.</summary>
     public static string FirstLine(NormalisedText normalised)
