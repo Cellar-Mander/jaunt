@@ -47,9 +47,9 @@ public class AdNamesCorpusTests(ITestOutputHelper output)
 
         output.WriteLine($"labelled {labelled}, same {same}, within {within}, wrong {wrong}, none {none}");
         Assert.Equal(319, labelled);
-        Assert.True(same >= 206, $"{same} names read as labelled, down from 206");
-        Assert.True(same + within >= 256, $"{same + within} names read as labelled or within the label, down from 256");
-        Assert.True(wrong <= 21, $"{wrong} names read that aren't the label, up from 21");
+        Assert.True(same >= 213, $"{same} names read as labelled, down from 213");
+        Assert.True(same + within >= 260, $"{same + within} names read as labelled or within the label, down from 260");
+        Assert.True(wrong <= 17, $"{wrong} names read that aren't the label, up from 17");
     }
 
     /// <summary>The title when it is a name read from the ad, null when it is the first line, as when none is read.</summary>
