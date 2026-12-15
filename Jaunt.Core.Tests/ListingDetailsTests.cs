@@ -32,6 +32,7 @@ public class ListingDetailsTests
     [Fact]
     public void AnAdIsTitledByItsLineWithoutTheTagsTimesAndAddressAtItsEnds()
     {
+        // revert-check: not revert-sensitive ('a name between tags and a time reads the same trimmed as it did guessed')
         var normalised = PartyFinderText.Normalise("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line");
         Assert.Equal("Tipsy Whispers", ListingDetails.Title(normalised, TestGazetteer.Parser, "Halicarnassus", new DateOnly(2026, 11, 20)));
         Assert.Equal("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11", ListingDetails.FirstLine(PartyFinderText.Normalise("[SFW RP] Tipsy Whispers | 8pm-12am EST | Hali LB W21 P11\rSecond line")));
@@ -72,6 +73,7 @@ public class ListingDetailsTests
     [Fact]
     public void ACachedAdIsTitledAgainWhenItsWorldChanges()
     {
+        // revert-check: not revert-sensitive ('guards titling again when the world changes, which stays; only its ad changed')
         var cache = new ListingCache { Parser = TestGazetteer.Parser };
         var ad = cache.SeenAd(ListingSource.Xivpf, "1", "Starlit Hall | Mist W3 P12 | Siren", "Siren", DateTimeOffset.UnixEpoch);
         Assert.Equal("Starlit Hall", ad.Title);

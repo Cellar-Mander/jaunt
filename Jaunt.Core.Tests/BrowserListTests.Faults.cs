@@ -102,6 +102,7 @@ public partial class BrowserListTests
     [Fact]
     public void TitlesAnAdWhoseTitleFailsByItsFirstLineAndListsTheOthers()
     {
+        // revert-check: not revert-sensitive ('guards one failing ad among others, which stays; its other ad only changed to one that is trimmed')
         var titleFailures = 0;
         var titled = new ListingCache
         {

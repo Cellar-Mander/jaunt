@@ -100,6 +100,7 @@ public class LinkNamesTests
     {
         // revert-check: not revert-sensitive (kills a surviving mutant: pins the 40-character limit)
         Assert.Equal("Abcdefghijabcdefghijabcdefghijabcdefghij", Find("Abcdefghijabcdefghijabcdefghijabcdefghij | abcdefghijabcdefghijabcdefghijabcdefghij.carrd.co"));
+        Assert.Null(Find("Abcdefghijabcdefghijabcdefghijabcdefghijk | abcdefghijabcdefghijabcdefghijabcdefghijk.carrd.co"));
     }
 
     [Fact]
@@ -119,7 +120,11 @@ public class LinkNamesTests
     [InlineData("Join our Discord! discord.gg/discord")]
     [InlineData("Book on PRTK prtk.gg/abc")]
     [InlineData("Menu at Bitly bit.ly/menu")]
-    public void SharedSitesNeverNameTheAd(string tail) => Assert.Null(Find($"Bar Night | 9pm EST | {tail}"));
+    public void SharedSitesNeverNameTheAd(string tail)
+    {
+        // revert-check: not revert-sensitive ('shared sites name nothing, as before; only how it is asserted changed')
+        Assert.Null(Find($"Bar Night | 9pm EST | {tail}"));
+    }
 
     public static TheoryData<string> Shared() => [.. LinkNames.SharedHosts];
 

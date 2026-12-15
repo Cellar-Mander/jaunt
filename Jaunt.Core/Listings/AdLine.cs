@@ -36,18 +36,18 @@ internal static class AdLine
         var parts = Parts(line, parsed, namesOnlyWorlds);
         // From each end inwards, over parts with no word between them, to the last that is set off from what stays
         var start = 0;
-        for (int i = 0, at = 0; i < parts.Count && Gap(line, at, 1) == parts[i].Start; i++)
+        for (int i = 0, at = 0; i < parts.Count && GapEnd(line, at) == parts[i].Start; i++)
         {
             at = parts[i].End;
-            if (parts[i].Bracket || IsSetOff(line[at..Gap(line, at, 1)], i + 1 < parts.Count && Gap(line, at, 1) == parts[i + 1].Start))
+            if (parts[i].Bracket || IsSetOff(line[at..GapEnd(line, at)], i + 1 < parts.Count && GapEnd(line, at) == parts[i + 1].Start))
                 start = at;
         }
 
         var end = line.Length;
-        for (int i = parts.Count - 1, at = end; i >= 0 && Gap(line, at, -1) == parts[i].End; i--)
+        for (int i = parts.Count - 1, at = end; i >= 0 && GapStart(line, at) == parts[i].End; i--)
         {
             at = parts[i].Start;
-            if (parts[i].Bracket || IsSetOff(line[Gap(line, at, -1)..at], i > 0 && Gap(line, at, -1) == parts[i - 1].End))
+            if (parts[i].Bracket || IsSetOff(line[GapStart(line, at)..at], i > 0 && GapStart(line, at) == parts[i - 1].End))
                 end = at;
         }
 
@@ -91,20 +91,19 @@ internal static class AdLine
         return parts;
     }
 
-    /// <summary>Where the marks and spaces from <paramref name="at"/> end, going forward or back: at a word, a bracket or a quote.</summary>
-    private static int Gap(string line, int at, int step)
+    /// <summary>Where the marks and spaces from <paramref name="at"/> on end: at a word, a bracket or a quote.</summary>
+    private static int GapEnd(string line, int at)
     {
-        if (step > 0)
-        {
-            while (at < line.Length && IsGap(line[at]))
-                at++;
-        }
-        else
-        {
-            while (at > 0 && IsGap(line[at - 1]))
-                at--;
-        }
+        while (at < line.Length && IsGap(line[at]))
+            at++;
+        return at;
+    }
 
+    /// <summary>Where the marks and spaces up to <paramref name="at"/> start: after a word, a bracket or a quote.</summary>
+    private static int GapStart(string line, int at)
+    {
+        while (at > 0 && IsGap(line[at - 1]))
+            at--;
         return at;
     }
 
