@@ -85,8 +85,11 @@ public class LinkNamesTests
         Assert.Null(Find("Averyveryverylongvenuenamethatgoesonandon Lounge averyveryverylongvenuenamethatgoesonandonlounge.com"));
 
     [Fact]
-    public void ARunTooLongForATitleLeavesTheSearchGoingOn() =>
+    public void ARunTooLongForATitleLeavesTheSearchGoingOn()
+    {
+        // revert-check: not revert-sensitive ('guards the search going on past a run too long, which stays; its ad changed to one that spells the whole slug')
         Assert.Equal("Thelongestvenuenameeverwrittendownhere", Find("The longest venue name everwrittendownhere | open | Thelongestvenuenameeverwrittendownhere | thelongestvenuenameeverwrittendownhere.com"));
+    }
 
     [Fact]
     public void ANameOfExactlyTheLimitIsKept()
