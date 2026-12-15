@@ -5,32 +5,37 @@ namespace Jaunt.Core.Tests;
 
 public class LinkNamesTests
 {
-    private static string? Find(string ad, string? name = null)
+    private static string? Find(string ad)
     {
         var normalised = PartyFinderText.Normalise(ad);
-        return LinkNames.Find(normalised.Text, name, WebLinks.Find(normalised));
+        return LinkNames.Find(normalised.Text, WebLinks.Find(normalised));
     }
 
     [Fact]
     public void ANameTooLongIsCutToTheWordsTheLinkSpells() =>
         Assert.Equal("The Warden's Grace", ListingDetails.Title("The Warden's Grace Goldsmithing & Jewelry Shop is Open! 7-9 PM EST. Dia, Mist, Ward 26, Plot 53. thewardensgrace.carrd.co"));
 
+    [Theory]
+    [InlineData("CARNIVORA: Venomous Femme Fatale @ THE VALE | 7-10p EST | thevale.carrd.co", "CARNIVORA")]
+    [InlineData("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garudakfc.carrd.co", "KFC")]
+    [InlineData("「Oasis Resort」is OPEN for dinner! ☆Ult|Gob|W8|P49☆ oasis.crd.co", "Oasis Resort")]
+    [InlineData("Elegant Courts | Live Music | Bar | THE EMPRESS | MONDAYS | 18+ RP | the-empress.crd.co", "Elegant Courts")]
+    public void ANameReadStaysThoughTheLinkSpellsAnother(string ad, string name)
+    {
+        // revert-check: not revert-sensitive (an event's own name is kept, as before the link fallback)
+        Assert.Equal(name, ListingDetails.Title(ad));
+    }
+
     [Fact]
-    public void ANameTheLinkDoesNotSpellGivesWayToOneItDoes() =>
-        Assert.Equal("THE EMPRESS", ListingDetails.Title("Elegant Courts | Live Music | Bar | THE EMPRESS | Dyn Raff Empy W5 P30 | MONDAYS | 18+ RP | the-empress.crd.co"));
+    public void AWorldReadAsTheNameGivesWayToTheSites()
+    {
+        var normalised = PartyFinderText.Normalise("Ultros | 404 Bar opens at 9pm EST | Mist W5 P12 | 404bar.carrd.co");
+        Assert.Equal("404 Bar", ListingDetails.Title(normalised, TestGazetteer.Parser, "Ultros", new DateOnly(2026, 11, 6)));
+    }
 
     [Fact]
     public void AnOwnDomainCounts() =>
         Assert.Equal("FLORETTE SOLARIUM", Find("FLORETTE SOLARIUM Immersive RP Lounge 11/05 ・ 4-8 PM EST florettesolarium.com"));
-
-    [Theory]
-    [InlineData("[KFC] Open now!!! Garuda, Mist Ward 27 Plot 44 garudakfc.carrd.co", "KFC")]
-    [InlineData("「Oasis Resort」is OPEN for dinner! ☆Ult|Gob|W8|P49☆ oasis.crd.co", "Oasis Resort")]
-    public void ANameTheSlugHoldsOrThatHoldsTheSlugIsKept(string ad, string name)
-    {
-        // revert-check: not revert-sensitive (the names read as before: the link agrees with them)
-        Assert.Equal(name, ListingDetails.Title(ad));
-    }
 
     [Fact]
     public void ASlugNoWordsSpellLeavesTheTitleAsItWas()
@@ -77,7 +82,7 @@ public class LinkNamesTests
 
     [Fact]
     public void AWordAloneEndingTheRunNamesTheAd() =>
-        Assert.Equal("Toast", Find("SEDIRA & THE GROWLERS are ON STAGE! /Toast is open! Goblin > LB > W14P8 toastffxiv.carrd.co", "SEDIRA"));
+        Assert.Equal("Toast", Find("SEDIRA & THE GROWLERS are ON STAGE! /Toast is open! Goblin > LB > W14P8 toastffxiv.carrd.co"));
 
     [Fact]
     public void ARunNeverCrossesASeparator() =>

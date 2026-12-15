@@ -23,9 +23,8 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
 
     /// <summary>
     /// A title for an ad, which has none of its own: the venue name or event title its first line
-    /// leads with (<see cref="AdNames.Find"/>) unless the ad's own site link names it otherwise
-    /// (<see cref="LinkNames.Find"/>), else that line cut to <see cref="MaxTitleLength"/>
-    /// characters with "…" at the end when longer. Empty for an empty ad.
+    /// leads with (<see cref="AdNames.Find"/>), else one its own site link gives (<see cref="LinkNames.Find"/>),
+    /// else that line cut to <see cref="MaxTitleLength"/> characters with "…" at the end when longer. Empty for an empty ad.
     /// </summary>
     public static string Title(string adText) => Title(PartyFinderText.Normalise(adText), null, null, DateOnly.FromDateTime(DateTime.UtcNow));
 
@@ -41,7 +40,10 @@ public sealed record ListingDetails(IReadOnlyList<HousingAddress> Addresses, IRe
         var line = FirstLine(normalised);
         IReadOnlyList<Range> parsed = [.. OpeningTimes.Ranges(normalised.Text, seen), .. parser?.Ranges(normalised, listedOn) ?? []];
         var name = AdNames.Find(line, parsed, parser is null ? null : parser.NamesOnlyWorlds);
-        return LinkNames.Find(normalised.Text, name, WebLinks.Find(normalised)) ?? Shorten(line);
+        // A name read stays, an event's included; only none, or a world's ("Mateus"), gives way to the site's
+        if (name is null || parser is not null && parser.NamesOnlyWorlds(name))
+            name = LinkNames.Find(normalised.Text, WebLinks.Find(normalised)) ?? name;
+        return name ?? Shorten(line);
     }
 
     /// <summary>The first line of the ad's normalised text, which its title is taken from, whole.</summary>

@@ -728,26 +728,25 @@ right, under a line of search and filters.
     can still give one).
   - Decoration around a name is dropped, matched or not ("›› PILLOWTALK ‹‹" is "PILLOWTALK"). A name
     must have a letter, not start in lower case, and be 2 to 40 characters long.
-  - Names from site links (`LinkNames`): an ad's own site names the venue in its host, so the link
-    checks the name. Only a carrd page (`venue.carrd.co`, `venue.crd.co`) or a two-label domain
-    (`florettesolarium.com`) counts; its slug is the subdomain or domain's letters and digits, in
-    lower case, without "ffxiv" or "xiv" at either end, and at least 4 long. Discord, Twitch,
-    Partake, short links (`bit.ly`, `x.gd`, `ffxiv.link`), social, video and game sites are never
-    read (`LinkNames.SharedHosts`), nor any other host of three or more labels.
-    - A name whose letters the slug holds, or that hold the slug, is kept ("KFC" with
-      `garudakfc.carrd.co`, "Oasis Resort" with `oasis.crd.co`).
-    - Otherwise, including when no name is read, the title is the first run of up to 5 ad words
-      outside the links whose letters spell the slug ("The Warden's Grace" for
-      `thewardensgrace.carrd.co`; an "'s" past the slug is the sentence's), else the longest run
-      spelling at least half the slug's start that ends at a separator, a link or the end ("BLUSH"
-      for `blushvenue.carrd.co`). Words in a run are joined only by spaces, dashes, dots,
-      apostrophes or "&"; none is a lone letter but "a" (a lone digit is fine). One spelling the
-      whole slug but over 40 characters is passed over. One word alone must start in a capital or
-      digit and not run on into a capitalised word ("Vermillion" of "Vermillion Star Society" is no
-      name). No such run leaves the title as it was. The title is never built from the slug alone.
-    - An event at a venue whose site it links is titled by the venue ("CARNIVORA … thevale.carrd.co"
-      is "THE VALE"). On 19,910 distinct captured ad texts this changed 144 titles; on the corpus,
-      3 more names read as labelled and none lost.
+  - Names from site links (`LinkNames`): when no name is read, or one that names only worlds
+    ("Mateus"), an ad's own site can name the venue in its host. Any other name read stays, so an
+    event's own name ("CARNIVORA … thevale.carrd.co") is never swapped for its venue's. Only a carrd
+    page (`venue.carrd.co`, `venue.crd.co`) or a two-label domain (`florettesolarium.com`) counts;
+    its slug is the subdomain or domain's letters and digits, in lower case, without "ffxiv" or
+    "xiv" at either end, and at least 4 long. Discord, Twitch, Partake, short links (`bit.ly`,
+    `x.gd`, `ffxiv.link`), social, video and game sites are never read (`LinkNames.SharedHosts`),
+    nor any other host of three or more labels.
+    - The name is the first run of up to 5 ad words outside the links whose letters spell the slug
+      ("The Warden's Grace" for `thewardensgrace.carrd.co`; an "'s" past the slug is the
+      sentence's), else the longest run spelling at least half the slug's start that ends at a
+      separator, a link or the end ("BLUSH" for `blushvenue.carrd.co`). Words in a run are joined
+      only by spaces, dashes, dots, apostrophes or "&"; none is a lone letter but "a" (a lone digit
+      is fine). One spelling the whole slug but over 40 characters is passed over. One word alone
+      must start in a capital or digit and not run on into a capitalised word ("Vermillion" of
+      "Vermillion Star Society" is no name). No such run leaves the title as it was. The title is
+      never built from the slug alone.
+    - On 19,910 distinct captured ad texts this changed 89 titles; on the corpus, 2 more names read
+      as labelled and none lost.
 
   Measured on 8,738 distinct xivpf ad texts with an address (2026-11-06 to 12-12), against the FFXIV
   Venues name at the same plot where the text contains it (2,549): the name exactly in 1,760 (69%),

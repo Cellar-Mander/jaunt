@@ -4,7 +4,7 @@ using Jaunt.Core.Text;
 namespace Jaunt.Core.Listings;
 
 /// <summary>
-/// A venue name an ad's own site link bears out: the run of the ad's words whose letters spell the
+/// A venue name an ad's own site link gives it: the run of the ad's words whose letters spell the
 /// link's host slug, as "The Warden's Grace" for <c>thewardensgrace.carrd.co</c>. Only a carrd page
 /// (<c>carrd.co</c>, <c>crd.co</c>) or a domain of the venue's own counts; chat, stream, short-link
 /// and other shared sites never name the venue (<see cref="SharedHosts"/>). The rules are in
@@ -37,29 +37,21 @@ public static class LinkNames
     ]);
 
     /// <summary>
-    /// The ad's name as its site links bear it out: <paramref name="name"/> when its letters and some
-    /// link's slug hold one another, else the first run of ad words that spells a slug, else
-    /// <paramref name="name"/>.
+    /// The name the ad's site links give it: the first run of ad words that spells a link's slug, or null.
+    /// For an ad <see cref="AdNames.Find"/> reads no name in, so an event's own name is never swapped for its venue's.
     /// </summary>
     /// <param name="text">The ad's normalised text, all of it.</param>
-    /// <param name="name">The name <see cref="AdNames.Find"/> read, or null.</param>
     /// <param name="links">The ad's links (<see cref="WebLinks.Find(NormalisedText)"/>).</param>
-    public static string? Find(string text, string? name, IReadOnlyList<WebLink> links)
+    public static string? Find(string text, IReadOnlyList<WebLink> links)
     {
-        string? spelled = null;
-        string? letters = null;
         List<(int, int)>? inLinks = null;
         foreach (var link in links)
         {
-            if (Slug(link.Uri) is not { } slug)
-                continue;
-            letters ??= name is null ? "" : Letters(name);
-            if (letters.Length > 0 && (slug.Contains(letters, StringComparison.Ordinal) || letters.Contains(slug, StringComparison.Ordinal)))
-                return name;
-            spelled ??= Spelled(text, slug, inLinks ??= LinkSpans(text, links));
+            if (Slug(link.Uri) is { } slug && Spelled(text, slug, inLinks ??= LinkSpans(text, links)) is { } spelled)
+                return spelled;
         }
 
-        return spelled ?? name;
+        return null;
     }
 
     /// <summary>
