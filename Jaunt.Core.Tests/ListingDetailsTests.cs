@@ -101,6 +101,7 @@ public class ListingDetailsTests
     [Fact]
     public void AnAdKnownOnlyFromItsMarkPassesOverTheWorldItIsListedOn()
     {
+        // revert-check: not revert-sensitive ('guards passing over the world in a marked ad, which stays; only its ad changed shape')
         var cache = new ListingCache { Parser = TestGazetteer.Parser };
         var ad = new CachedListing { Source = ListingSource.Xivpf, Id = "1", Title = "[Cuchulainn] BLACK IVY | Bath House", Owner = cache };
 

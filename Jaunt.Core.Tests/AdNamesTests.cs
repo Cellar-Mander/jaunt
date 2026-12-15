@@ -15,7 +15,7 @@ public class AdNamesTests
     [InlineData("[TWINKBUCKS CAFE ] RP Cafe Open Now 6pm-8:30pm EST Raff|Emp|w24|p46", "TWINKBUCKS CAFE")]
     [InlineData("【Nu Memoria】Ton Mist W13 P32 | Midnight Dive Bar", "Nu Memoria")]
     [InlineData("[Cafe RP] The Laughing Catte is OPEN! Mat | Shiro | W2 | P38", "The Laughing Catte")]
-    [InlineData("[9PM ST] | THE NIGHTBLOOM | Loui Mist W2P35 | 18+ bathhouse", "THE NIGHTBLOOM")]
+    [InlineData("[9PM ST] | THE NIGHTBLOOM | Loui Mist W2P35 | 18+ bathhouse", null)]
     // Only square and corner brackets hold a name; one in ( or <, tags or not, is passed over
     [InlineData("(Primal/Cafe/AFK) Tinctures and Teapots is now open! Come warm yourself", "Tinctures and Teapots")]
     [InlineData("<RP Venue> Ivywild Alehouse - Enjoy a drink beneath the Shroud!", "Ivywild Alehouse")]
@@ -24,9 +24,11 @@ public class AdNamesTests
     [InlineData("{Immerive RP/SFW} The Cozy Treehouse is open 8-11CST for books, warm drinks", "The Cozy Treehouse")]
     // A name doesn't start in lower case, as the middle of a sentence does
     [InlineData("(Cozy Corner) Open late | Drinks", null)]
-    // Segments of only tags are passed over
-    [InlineData("OPEN NOW! The Rainbow Rose cabaret, LGBTQ+ friendly", "The Rainbow Rose cabaret")]
-    [InlineData("18+ | Aurora Borealis Club | Open 8pm-1am CST | Ada Shiro w11p19", "Aurora Borealis Club")]
+    // A first segment of only tags gives no name, so the title is the whole line; tags before a name in it are passed over
+    [InlineData("OPEN NOW! The Rainbow Rose cabaret, LGBTQ+ friendly", null)]
+    [InlineData("18+ | Aurora Borealis Club | Open 8pm-1am CST | Ada Shiro w11p19", null)]
+    [InlineData("Soft Opening | Nova District | Staff Recruitment . Goblin.Goblet.W29P35 Just vibing in an empty building tonight", null)]
+    [InlineData("Grand Opening! Take-A-Rest Saloon is open for business!", null)]
     [InlineData("NOW MOONFLOWER | Bass Without Borders | Alpha-Mist-W6-P2", "MOONFLOWER")]
     [InlineData("18+ DEMON'S DEN | 6PM 9PM EST | 3 Floors themed Bars", "DEMON'S DEN")]
     [InlineData("18+ CLUB SKYFALL OPEN NOW DJ x BINGO", "CLUB SKYFALL")]
@@ -45,7 +47,7 @@ public class AdNamesTests
     // A bracket of venue types and tags labels the ad, as one of tags does
     [InlineData("[ BAR ] SAKURA CIRCUIT - OPEN NOW", "SAKURA CIRCUIT")]
     [InlineData("[ SPA ] SAPPHIC FOXHOLE - W18P34 OPEN NOW", "SAPPHIC FOXHOLE")]
-    [InlineData("[Bathhouse] || SNOW DRIFT || Snow Theme Sauna", "SNOW DRIFT")]
+    [InlineData("[Bathhouse] || SNOW DRIFT || Snow Theme Sauna", null)]
     [InlineData("[Café/AFK] Witch Hat Lo-fi is OPEN! | Whimsy vibes", "Witch Hat Lo-fi")]
     [InlineData("(Cafe/AFK) Tinctures and Teapots opens its doors once again", "Tinctures and Teapots")]
     [InlineData("(18+ RP Venue!) Dawnstar sports bar is open!", "Dawnstar sports bar")]
@@ -86,12 +88,13 @@ public class AdNamesTests
     [InlineData("Lucid Dream's sushi and bathhouse your favorite venue is now open. Come see us @ primal famfrit", null)]
     [InlineData("tonight only @ The Velvet Room", "The Velvet Room")]
     // Invitations before the name are passed over
-    [InlineData("|[18+]| RP | ] Come by the Honeysuckle Teahouse tonight for warm tea", "Honeysuckle Teahouse")]
+    [InlineData("|[18+]| RP | ] Come by the Honeysuckle Teahouse tonight for warm tea", null)]
     [InlineData("Follow the stars to MIDNIGHT ECHOES. Drinks | Live Music", "MIDNIGHT ECHOES")]
     [InlineData("Welcome To The Velvet Room | Drinks", "The Velvet Room")]
     [InlineData("Come check out my apt", null)]
-    // One that names nothing is passed over, as a segment of tags is
-    [InlineData("Come by | The Velvet Room", "The Velvet Room")]
+    [InlineData("Come by the Honeysuckle Teahouse tonight for warm tea", "Honeysuckle Teahouse")]
+    // One that names nothing leaves the ad without a name
+    [InlineData("Come by | The Velvet Room", null)]
     // One in capitals is the name's own word
     [InlineData("STEP UP | Drinks", "STEP UP")]
     // "is" ends a name, and a run in capitals may follow "The"
@@ -133,8 +136,6 @@ public class AdNamesTests
 
     [Theory]
     // "Grand" or "soft" before an opening is part of the tag, before the name or after it
-    [InlineData("Soft Opening | Nova District | Staff Recruitment . Goblin.Goblet.W29P35 Just vibing in an empty building tonight", "Nova District")]
-    [InlineData("Grand Opening! Take-A-Rest Saloon is open for business!", "Take-A-Rest Saloon")]
     [InlineData("GRAND OPENING OF ANTIQUE Cafe | Today 6-9 pm ST | Light Odin Empy W3 P17", "ANTIQUE Cafe")]
     [InlineData("TECH-X CLUB GRAND OPENING 8:30PM AEDT TONIGHT RAVANA MIST W15P4", "TECH-X CLUB")]
     [InlineData("The BACKSTREET Soft Opening! RP Bar, Cocktails, and Bass.", "The BACKSTREET")]
@@ -165,7 +166,7 @@ public class AdNamesTests
     [InlineData("The DRUNKEN BARD Bards Choice Night is from 6-10pm CST IN PRIMEL EXO GOB W10 P12", "The DRUNKEN BARD")]
     [InlineData("Come see us @ primal famfrit Shirogane W13P48 until 00h", null)]
     [InlineData("Lucid Dream's @ Primal Famfrit Shirogane W13P48 until 00h", "Lucid Dream's")]
-    [InlineData("TONIGHT at 9pm EST WIDOW'S WEAVE 18+ CEMETERY VENUE GOL | LB | W19, P58", "WIDOW'S WEAVE")]
+    [InlineData("TONIGHT at 9pm EST WIDOW'S WEAVE 18+ CEMETERY VENUE GOL | LB | W19, P58", null)]
     [InlineData("Starlit Hall 8:30 EST Golem LB P3 W3", "Starlit Hall")]
     [InlineData("Cozy Corner 21/11/26 7PM ST | Mist W10 P36", "Cozy Corner")]
     public void LeavesOutWhatTheParsersRead(string ad, string? expected)
@@ -177,7 +178,7 @@ public class AdNamesTests
 
     [Theory]
     // A leading bracket that names only worlds or data centres says where the ad is listed, not what it is called
-    [InlineData("[RP][COEURL] | KYOUKAI BATHHOUSE! Mortals & Otherworldly Welcome| OPEN NOW! | Mists W9 P59", "KYOUKAI BATHHOUSE")]
+    [InlineData("[RP][COEURL] KYOUKAI BATHHOUSE! Mortals & Otherworldly Welcome| OPEN NOW! | Mists W9 P59", "KYOUKAI BATHHOUSE")]
     [InlineData("[Crystal - Balmung] The Den | Open tonight 9pm EST | Mist W1 P1", "The Den")]
     [InlineData("「Typhon」フリーカンパニー「Encounter Unit」メンバー募集 初心者さん", "Encounter Unit")]
     [InlineData("【RP】【Typhon】フリーカンパニー「Encounter Unit」募集", "Encounter Unit")]
@@ -186,6 +187,7 @@ public class AdNamesTests
     [InlineData("[Balmung] <come on in> The Den | Mist W1 P1", "The Den")]
     public void PassesOverABracketNamingOnlyTheWorld(string ad, string expected)
     {
+        // revert-check: not revert-sensitive ('only lost rows for a removed rule: passing over the world bracket stays')
         var normalised = Text.PartyFinderText.Normalise(ad);
         Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
     }
@@ -258,6 +260,5 @@ public class AdNamesTests
     }
 
     [Fact]
-    public void AnUnclosedBracketIsReadAsText() =>
-        Assert.Equal("The Den", AdNames.Find("[The Den | Mist W1 P1"));
+    public void AnUnclosedBracketGivesNoName() => Assert.Null(AdNames.Find("[The Den | Mist W1 P1"));
 }

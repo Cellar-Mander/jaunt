@@ -712,11 +712,11 @@ right, under a line of search and filters.
     a rating, age, time or other tag (`[SFW RP]`, `(18+)`, `[9PM ST]`, `<RP Venue>`), of only a
     venue type (`[ BAR ]`) or of only worlds (`[Balmung]`), and any in `()`, `{}` or `<>` are passed over.
   - Otherwise the line is split at `|`, `/`, `!`, `:`, `,`, brackets, quotes and dashes beside a
-    space, and segments of only tags ("18+", "OPEN NOW", "NSFW18+") are passed over. Leading tags
-    are dropped from the first segment left, and an invitation ("Come by the", "Follow the stars to",
-    "Welcome To") up to the first word with a capital, unless it is in capitals itself ("STEP UP").
-    The name is cut before "is", "open", "now", "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an
-    amount (50M), or an age or rating, even with punctuation run on ("OPEN@"); and, when three words
+    space, and only the first segment can hold the name: one that is empty or only tags ("18+",
+    "OPEN NOW", "NSFW18+") gives none, so the title is the line. Leading tags are dropped from it, and
+    an invitation ("Come by the", "Follow the stars to", "Welcome To") up to the first word with a
+    capital, unless it is in capitals itself ("STEP UP"). The name is cut before "is", "open", "now",
+    "tonight", "until", "ft.", a day, a clock time or hours (9pm, 8-11), an amount (50M), or an age or rating, even with punctuation run on ("OPEN@"); and, when three words
     or more are left and the first (after "The") is in capitals, after the run in capitals
     ("VALKYRIE Primal Ultros" is "VALKYRIE", "The DRUNKEN BARD Bards Choice Night" is "The DRUNKEN
     BARD"). "Event @ Venue" (or "at" before a capital) gives the venue; a side in lower case is the

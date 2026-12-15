@@ -99,23 +99,18 @@ public static class AdNames
             at = close + 1;
         }
 
-        return FirstNamed(line[at..]);
+        return NamedFirst(line[at..]);
     }
 
-    /// <summary>The name in the first segment that gives one: one that is only tags or a time is passed over.</summary>
-    private static string? FirstNamed(string text)
+    /// <summary>
+    /// The name in the text's first segment. One that is only tags or a time gives none, so the title is
+    /// the whole line: a later segment is as often more about the ad as its name.
+    /// </summary>
+    private static string? NamedFirst(string text)
     {
-        foreach (var segment in Segments(text, 0))
-        {
-            // A segment of only tags names nothing, as Named passes over tags
-            if (Named(segment) is { Length: > 0 } named)
-            {
-                // A lone venue type or tag is no name: "Bathhouse Open 24/7 | [The Dead Of Night]" is named in its brackets
-                return VenueTypes.Contains(named) || IsTags(named) ? Bracketed(text, untagged: true) : Fit(named);
-            }
-        }
-
-        return null;
+        var named = Named(FirstSegment(text));
+        // A lone venue type or tag is no name: "Bathhouse Open 24/7 | [The Dead Of Night]" is named in its brackets
+        return named.Length > 0 && (VenueTypes.Contains(named) || IsTags(named)) ? Bracketed(text, untagged: true) : Fit(named);
     }
 
     /// <summary>The segment's name, or the venue's when it gives "event @ venue".</summary>
@@ -159,7 +154,7 @@ public static class AdNames
         while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])) && !IsOpeningKind(words, end))
             end++;
         // "on" or "at" left last goes on to a place cut away, as the address in "Night 2 of our Weekend of Gift Giving on Crystal > Mateus";
-        // left alone it names nothing, so a later segment may
+        // left alone it names nothing
         if (end > 0 && words[end - 1] is "on" or "at")
             end--;
         // "The DRUNKEN BARD Bards Choice Night", "A DEMON'S DEN Live DJs": the run in capitals may follow "The" or "A"
@@ -229,19 +224,13 @@ public static class AdNames
         return ClockSuffixes.Contains(rest[..letters]);
     }
 
-    /// <summary>The line from <paramref name="at"/> split at separators and at dashes beside a space.</summary>
-    private static IEnumerable<string> Segments(string line, int at)
+    /// <summary>The text up to its first separator or dash beside a space.</summary>
+    private static string FirstSegment(string text)
     {
-        var start = at;
-        for (var i = at; i < line.Length; i++)
-        {
-            if (!IsDash(line, i) && !Separators.Contains(line[i], StringComparison.Ordinal))
-                continue;
-            yield return line[start..i].Trim();
-            start = i + 1;
-        }
-
-        yield return line[start..].Trim();
+        var end = 0;
+        while (end < text.Length && !IsDash(text, end) && !Separators.Contains(text[end], StringComparison.Ordinal))
+            end++;
+        return text[..end].Trim();
     }
 
     private static bool IsDash(string line, int i) =>

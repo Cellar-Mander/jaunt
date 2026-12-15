@@ -139,6 +139,7 @@ public class AdNamesWordTests
     [Fact]
     public void AnInvitationKeepsTheBeforeANameButNotBeforeLowerCase()
     {
+        // revert-check: not revert-sensitive ('guards how an invitation in lower case or with one capital is read, which stays')
         Assert.Equal("The Velvet Room", AdNames.Find("Come over The Velvet Room"));
         Assert.Null(AdNames.Find("Come The velvet room"));
     }
@@ -174,7 +175,11 @@ public class AdNamesWordTests
     [InlineData("[Velvet (Room)] Bar", "Velvet (Room)")]
     [InlineData("[Velvet Rockin'] Bar", "Velvet Rockin'")]
     [InlineData("[Velvet Rockin’] Bar", "Velvet Rockin’")]
-    public void ReadsTheEdgesOfItsRules(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
+    public void ReadsTheEdgesOfItsRules(string line, string? expected)
+    {
+        // revert-check: not revert-sensitive ('only lost a row for the removed possessive cut: these edges stay')
+        Assert.Equal(expected, AdNames.Find(line));
+    }
 
     [Theory]
     // The venue alone, however short the two are
