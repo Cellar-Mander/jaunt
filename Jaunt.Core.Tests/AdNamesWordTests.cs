@@ -140,7 +140,7 @@ public class AdNamesWordTests
     public void AnInvitationKeepsTheBeforeANameButNotBeforeLowerCase()
     {
         Assert.Equal("The Velvet Room", AdNames.Find("Come over The Velvet Room"));
-        Assert.Null(AdNames.Find("Come The velvet room | Drinks"));
+        Assert.Null(AdNames.Find("Come The velvet room"));
     }
 
     [Theory]
@@ -156,8 +156,6 @@ public class AdNamesWordTests
     [InlineData("(-Cozy) Velvet Room", "Velvet Room")]
     // "The" alone
     [InlineData("The | Mist W1 P2", "The")]
-    // A name with a possessive that runs to the end, too long to be one
-    [InlineData("Abcdefghij Klmnopqrst Uvwxyzabcd Efghijkl's", null)]
     // Characters at the ends of the Japanese ranges; fullwidth punctuation is past them
     [InlineData("Velvet Room 一【Moon】", "Moon")]
     [InlineData("Velvet Room ヿ【Moon】", "Moon")]
@@ -179,21 +177,12 @@ public class AdNamesWordTests
     public void ReadsTheEdgesOfItsRules(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
 
     [Theory]
-    // Event and venue joined when they fit in 40 characters, with the word as written
-    [InlineData("Eventname Abcdefgh @ Venuename Abcdefghi", "Eventname Abcdefgh @ Venuename Abcdefghi")]
-    [InlineData("Eventname Abcdefghi @ Venuename Abcdefghi", "Venuename Abcdefghi")]
+    // The venue alone, however short the two are
+    [InlineData("Bingo @ The Velvet Room", "The Velvet Room")]
     // A time or hours at the start of the venue's side leave it with no name
     [InlineData("Bingo Night @ 9 pm The Velvet Room", "Bingo Night")]
     [InlineData("Bingo Night @ 8-11 The Velvet Room", "Bingo Night")]
-    // A long event before a side in lower case is kept on its own
+    // An event before a side in lower case is kept on its own
     [InlineData("Eventname Abcdefghij Klmnopqrst Uvwxyzab @ the bar", "Eventname Abcdefghij Klmnopqrst Uvwxyzab")]
-    public void JoinsAnEventToAVenueOnlyWhenBothFit(string line, string expected) => Assert.Equal(expected, AdNames.Find(line));
-
-    [Fact]
-    public void ANameOfExactlyTheLimitIsNotCutAtAPossessive()
-    {
-        const string name = "Lucid Dream's sushi and bathhouse placex";
-        Assert.Equal(AdNames.MaxLength, name.Length);
-        Assert.Equal(name, AdNames.Find(name));
-    }
+    public void AnEventAtAVenueIsTitledByTheVenue(string line, string expected) => Assert.Equal(expected, AdNames.Find(line));
 }

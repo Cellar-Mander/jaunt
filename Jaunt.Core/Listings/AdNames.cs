@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Jaunt.Core.Listings;
 
 /// <summary>
@@ -19,22 +17,6 @@ public static class AdNames
         "open", "now", "tonight", "today", "only", "immersive", "heavy", "opening", "venuead", "hiring", "recruiting", "non", "afk",
         "eu", "na", "oce", "jp",
     };
-
-    // What an ad is about, which labels it when a bracket holds only these, as "[ART] The Prancing Moogle's ...",
-    // though no tag in a name: "PRIMAL ART CLUB", "Zalera FC"
-    private static readonly HashSet<string> Topics = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "art", "fc", "cwls",
-    };
-
-    // Words that make "is" of a following 's, as "It's" or "that's": no possessive, so a sentence, not a name, goes on there
-    private static readonly HashSet<string> Contracted = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "it", "that", "let", "here", "there", "what", "who", "where", "how", "he", "she",
-    };
-
-    // What a number before them counts, which ends the name before the number: "RAVISH 3 Hours of TECHNO", "CELESTIAL 3 Year Anniversary"
-    private static readonly HashSet<string> Counted = new(StringComparer.OrdinalIgnoreCase) { "year", "hours", "venues" };
 
     // Words that make a tag of the opening after them, as "Soft Opening" or "GRAND REOPENING", though no tag alone: "The Grand Hotel"
     private static readonly HashSet<string> OpeningKinds = new(StringComparer.OrdinalIgnoreCase) { "grand", "soft" };
@@ -60,7 +42,7 @@ public static class AdNames
         "to", "the", "by", "us", "our", "in", "into", "for", "a", "an", "and", "my", "over", "on", "down", "out",
     };
 
-    // Kinds of venue an ad may put before its name as a label: "BAR A DEMON'S DEN"
+    // Kinds of venue, which label an ad when a bracket holds only these, as "[ BAR ]", and name nothing alone
     private static readonly HashSet<string> VenueTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "bar", "club", "nightclub", "cafe", "café", "tavern", "pub", "inn", "lounge", "bathhouse", "spa", "teahouse", "restaurant", "casino", "venue",
@@ -100,7 +82,6 @@ public static class AdNames
             return Bracketed(line[PastWorlds(line, worlds)..]);
 
         var at = 0;
-        var pastWorld = false;
         while (true)
         {
             at = SkipDecoration(line, at);
@@ -110,21 +91,11 @@ public static class AdNames
             if (close == -1)
                 break;
             var inner = line[(at + 1)..close];
-            if (worlds(inner))
-            {
-                pastWorld = true;
-                at = close + 1;
-                continue;
-            }
-            // A bracket with a rating, age or time in it labels the ad, as in [Cafe RP] or [9PM ST],
-            // unless only tags follow a separator in it: {Name - Open Tonight}. One in ( or < is an aside,
-            // but one in < in capitals after the world names the ad, as [Cuchulainn] <BLACK IVY>;
-            // without the world it is as often a free company's tag, as <UMBRA> Order Obscura.
-            // One with only a venue type in it labels the ad too, as [ BAR ] or (Cafe/AFK), as does one of only its topic, as [ART].
-            if (!HasTag(inner) && !IsLabel(inner) && !IsTopic(inner) && (NameOpeners.Contains(line[at], StringComparison.Ordinal) || pastWorld && line[at] == '<' && !inner.Any(char.IsLower)))
+            // A bracket of only worlds says where the ad is listed. One with a rating, age or time in it
+            // labels the ad, as in [Cafe RP] or [9PM ST], as does one of only a venue type, as [ BAR ].
+            // One in ( or < is an aside, or a free company's tag, as <UMBRA> Order Obscura.
+            if (NameOpeners.Contains(line[at], StringComparison.Ordinal) && !worlds(inner) && !HasTag(inner) && !IsLabel(inner))
                 return Fit(inner);
-            if (!LeadsToSlash(inner) && Segments(inner, 0).ToList() is [var lead, _, ..] parts && !IsLabel(lead) && !worlds(lead) && parts.Skip(1).All(IsTags) && FirstNamed(inner) is { } named)
-                return named;
             at = close + 1;
         }
 
@@ -142,34 +113,29 @@ public static class AdNames
                 // A lone venue type or tag is no name: "Bathhouse Open 24/7 | [The Dead Of Night]" is named in its brackets
                 return VenueTypes.Contains(named) || IsTags(named) ? Bracketed(text, untagged: true) : Fit(named);
             }
-            // An invitation that names nothing is prose; what follows it is no name either
-            if (segment.Split(' ', StringSplitOptions.RemoveEmptyEntries).SkipWhile(IsTags).FirstOrDefault() is { } first && Invitations.Contains(first))
-                return null;
         }
 
         return null;
     }
 
-    /// <summary>The segment's name, or "event @ venue" when it gives both and they are short.</summary>
+    /// <summary>The segment's name, or the venue's when it gives "event @ venue".</summary>
     private static string Named(string segment)
     {
         var words = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         // Tags and a time before the name, as in "18+ OPEN tonight at 9pm EST Name"
         var skip = 0;
-        while (skip < words.Length && (IsTags(words[skip]) || Stops(words, skip) || ClockSuffixes.Contains(words[skip]) || IsOpeningKind(words, skip) || IsOpeningOf(words, skip)))
+        while (skip < words.Length && (IsTags(words[skip]) || ClockSuffixes.Contains(words[skip]) || IsOpeningKind(words, skip) || IsOpeningOf(words, skip)))
             skip++;
         // "Come by the Honeysuckle Teahouse", "Follow the stars to MIDNIGHT ECHOES": the name starts at
-        // the first word with a capital after the invitation and the small words that join it on
-        if (skip < words.Length && Invitations.Contains(words[skip]))
+        // the first word with a capital after the invitation and the small words that join it on.
+        // One in capitals is the name's own, as "STEP UP".
+        if (skip < words.Length && Invitations.Contains(words[skip]) && !IsCapitals(words[skip]))
         {
             var name = skip + 1;
             while (name < words.Length && (Linking.Contains(words[name]) && !(IsThe(words[name]) && StartsUpper(words, name + 1)) || !StartsUpper(words, name)))
                 name++;
             skip = name;
         }
-        // A number before a venue type is the name's own: "404 Bar", "226 CLUB". One or two digits are an age or an hour.
-        else if (skip > 0 && skip < words.Length && VenueTypes.Contains(words[skip].Trim(Decoration)) && words[skip - 1] is { Length: > 2 } number && number.All(char.IsAsciiDigit))
-            skip--;
 
         for (var i = skip; i < words.Length; i++)
         {
@@ -177,12 +143,8 @@ public static class AdNames
             if (words[i] == "@" || string.Equals(words[i], "at", StringComparison.OrdinalIgnoreCase) && !StartsWithDigit(words, i + 1) && StartsUpper(words, i + 1))
             {
                 // A part in lower case is the sentence going on, not a name: "Come see us @ primal ..."
-                var before = Capitalised(Cut(words[skip..i]));
                 var after = Capitalised(Cut(words[(i + 1)..]));
-                if (before.Length == 0 || after.Length == 0)
-                    return before.Length == 0 ? after : before;
-                // Joined by the word as written, so a name with "at" in it reads as before
-                return before.Length + after.Length + words[i].Length + 2 <= MaxLength ? $"{before} {words[i]} {after}" : after;
+                return after.Length > 0 ? after : Capitalised(Cut(words[skip..i]));
             }
         }
 
@@ -192,13 +154,9 @@ public static class AdNames
     /// <summary>The words up to the first that says the ad has moved on from the name, then the leading run in capitals.</summary>
     private static string Cut(string[] words)
     {
-        // A venue type before an article and a name in capitals labels it: "BAR A DEMON'S DEN" is A DEMON'S DEN.
-        // Without the article the type is the name's own word, as in "CLUB SKYFALL".
-        if (words.Length > 2 && VenueTypes.Contains(words[0].Trim(Decoration)) && IsCapitals(words[0]) && words[1] is "A" or "AN" or "THE" && IsCapitals(words[2]))
-            words = words[1..];
         // A rating or age after the name ends it, as in "Name 18+ NSFW"
         var end = 0;
-        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words, end)) && !IsOpeningKind(words, end))
+        while (end < words.Length && !Stops(words, end) && (end == 0 || !IsTag(words[end])) && !IsOpeningKind(words, end))
             end++;
         // "on" or "at" left last goes on to a place cut away, as the address in "Night 2 of our Weekend of Gift Giving on Crystal > Mateus";
         // left alone it names nothing, so a later segment may
@@ -214,23 +172,7 @@ public static class AdNames
             end = caps;
         }
 
-        var name = string.Join(' ', words, 0, end).Trim(Decoration).Trim();
-        if (name.Length <= MaxLength)
-            return name;
-        // Too long for a name: "Lucid Dream's sushi and bathhouse your favorite venue" is Lucid Dream's.
-        // "It's" and the like start a sentence instead: "The Maid's Basin has been reborn. It's gone spicy" is The Maid's Basin has been reborn.
-        for (var i = 0; i + 1 < end; i++)
-        {
-            if (!words[i].EndsWith("'s", StringComparison.OrdinalIgnoreCase) && !words[i].EndsWith("’s", StringComparison.OrdinalIgnoreCase))
-                continue;
-            // Leading the span it leaves no name, and the span stays too long, so the title is the line, not a later part
-            if (Contracted.Contains(words[i][..^2]))
-                return i == 0 ? name : string.Join(' ', words, 0, i).Trim(Decoration).Trim();
-            if (char.IsLower(words[i + 1][0]))
-                return string.Join(' ', words, 0, i + 1).Trim(Decoration).Trim();
-        }
-
-        return name;
+        return string.Join(' ', words, 0, end).Trim(Decoration).Trim();
     }
 
     /// <summary>
@@ -305,18 +247,6 @@ public static class AdNames
     private static bool IsDash(string line, int i) =>
         line[i] is '-' or '–' or '—' or '~' && (i > 0 && line[i - 1] == ' ' || i + 1 < line.Length && line[i + 1] == ' ');
 
-    /// <summary>
-    /// Whether the text's first segment ends at a slash, which joins it to the next as one more of a kind,
-    /// as "Relax/AFK" or "Immersive RP/SFW": the text before it is a tag too, though no tag word.
-    /// </summary>
-    private static bool LeadsToSlash(string text)
-    {
-        var i = 0;
-        while (i < text.Length && !IsDash(text, i) && !Separators.Contains(text[i], StringComparison.Ordinal))
-            i++;
-        return i < text.Length && text[i] == '/';
-    }
-
     /// <summary>Whether the text is only tags: ratings, ages, "open now" and the like, or nothing.</summary>
     private static bool IsTags(string text)
     {
@@ -342,28 +272,16 @@ public static class AdNames
         return words.All(w => VenueTypes.Contains(w) || TagWords.Contains(w) || w.Length <= 2 && w.All(char.IsAsciiDigit));
     }
 
-    /// <summary>Whether the text is only what the ad is about, as "ART" or "FC": with a venue type it is a name, as "Art Cafe".</summary>
-    private static bool IsTopic(string text) => Words(text).All(Topics.Contains);
-
     /// <summary>Whether any word of the text is a tag, an age or a time, or the text has no words.</summary>
     private static bool HasTag(string text) =>
         !Words(text).Any() || Words(text).Any(w => TagWords.Contains(w) || w.Length <= 2 && char.IsAsciiDigit(w[0]) || IsTime([w], 0));
 
     /// <summary>
     /// Whether the word is a tag or an age, as "18+" or "NSFW"; a word of only punctuation, as "&amp;", is not.
-    /// A bare number goes on in a name, as "Night 2 of our Weekend" or "FACTORY 54", unless it is an age,
-    /// counts what follows, or is an hour left last where a separator cut its minutes or range away:
-    /// "Simple Pleasures 18 Bath Lounge", "CELESTIAL 3 Year Anniversary", "Starlit Hall 8:30 EST".
+    /// A bare number goes on in a name, as "Night 2 of our Weekend" or "FACTORY 54", unless it is an age: "Simple Pleasures 18 Bath Lounge".
     /// </summary>
-    private static bool IsTag(string[] words, int i)
-    {
-        var word = words[i];
-        if (!Words(word).Any() || !IsTags(word))
-            return false;
-        if (!word.All(char.IsAsciiDigit) || word is "18" or "21")
-            return true;
-        return i + 1 < words.Length ? Counted.Contains(words[i + 1].TrimEnd(Trailing)) : word.Length <= 2 && int.Parse(word, CultureInfo.InvariantCulture) <= 12;
-    }
+    private static bool IsTag(string word) =>
+        Words(word).Any() && IsTags(word) && (!word.All(char.IsAsciiDigit) || word is "18" or "21");
 
     private static IEnumerable<string> Words(string text)
     {

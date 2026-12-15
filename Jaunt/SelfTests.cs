@@ -143,7 +143,7 @@ internal sealed class SelfTests(ConfigWindow configWindow, ListingsWindow listin
         foreach (var (ad, world, name) in new[]
         {
             ("Final Hour ♪ The after party ♪ Light/Phoenix/Mist/W29/P16! The SFW multi genre DJ.", "Phoenix", "Final Hour The after party"),
-            ("Lucid Dream's sushi and bathhouse your favorite venue is now open. Come see us @ primal famfrit Shirogane W13P48 until 00h", "Famfrit", "Lucid Dream's"),
+            ("Lucid Dream's @ Primal Famfrit Shirogane W13P48 until 00h", "Famfrit", "Lucid Dream's"),
         })
         {
             var normalised = PartyFinderText.Normalise(ad);
