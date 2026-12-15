@@ -232,11 +232,10 @@ public class AdNamesTests
     [InlineData("[Zalera FC] [21+] Old FC seeking New Friends MSQ - Lore - Music Casual Sprouts Welcome Empy W8 P22", "Zalera FC")]
     [InlineData("[WTB] 1x Wibbly-Wobbly Jibanyan. Siren only. Offering 500k.", "WTB")]
     [InlineData("[Art Club] Live music tonight | Mist W1 P1", "Art Club")]
-    [InlineData("【FC】Chocobo メンバー募集中です!", "FC")]
     public void KeepsABracketedNameBesideATopic(string ad, string expected)
     {
         // revert-check: not revert-sensitive ('guards one-word and topic-worded names that read the same before topics were passed over')
-        // A one-word name in capitals is still a name, as is one with a topic word among others; a bracket of trade is no topic here
+        // A one-word name in capitals is still a name, as is one with a topic word among others
         var normalised = Text.PartyFinderText.Normalise(ad);
         Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
     }
