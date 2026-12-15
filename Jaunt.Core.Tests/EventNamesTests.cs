@@ -146,6 +146,47 @@ public class EventNamesTests
         Assert.Equal("The Inferno", Ad($"Tonight: {title}! INFERNO | Siren Empyreum W16 P20").Title);
     }
 
+    [Theory]
+    [InlineData("event")]
+    [InlineData("events")]
+    [InlineData("party")]
+    [InlineData("night")]
+    [InlineData("nights")]
+    [InlineData("day")]
+    [InlineData("evening")]
+    [InlineData("weekly")]
+    [InlineData("monthly")]
+    [InlineData("reopening")]
+    [InlineData("live")]
+    [InlineData("music")]
+    [InlineData("dj")]
+    [InlineData("djs")]
+    [InlineData("stage")]
+    [InlineData("test")]
+    [InlineData("testing")]
+    [InlineData("at")]
+    [InlineData("of")]
+    [InlineData("with")]
+    [InlineData("9")]
+    [InlineData("24")]
+    public void EachGenericWordSaysNothingOfTheEvent(string word)
+    {
+        // revert-check: not revert-sensitive (the title stays as it was; it guards against taking an event on too little)
+        Event($"Grand {word}");
+
+        Assert.Equal("The Inferno", Ad($"INFERNO! Grand {word} | Siren Empyreum W16 P20").Title);
+    }
+
+    [Theory]
+    [InlineData("Party 1999")]
+    [InlineData("XO Party")]
+    public void ALongerNumberOrAShortWordNamesAnEvent(string title)
+    {
+        Event(title);
+
+        Assert.Equal(title, Ad($"INFERNO! {title} | Siren Empyreum W16 P20").Title);
+    }
+
     [Fact]
     public void AnEventNamedAsTheVenueIsNoSecondEvent()
     {
