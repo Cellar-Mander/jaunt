@@ -266,6 +266,36 @@ public class AdNamesTests
         Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
     }
 
+    [Theory]
+    [InlineData("[ART] The Prancing Moogle's weekly Art Party returns? Let us cheer on your comission work! Brynhildr Goblet W8P6 5PM PST", "The Prancing Moogle's")]
+    [InlineData("[FC] Starlit Cactuars recruiting | Mount farms | Discord events | Playful members", "Starlit Cactuars")]
+    [InlineData("[CWLS] :- Azem_Legacy -: Dungeons Daily Roulettes Treasure maps, light RP", "Azem_Legacy")]
+    [InlineData("[Ultros][FC] Odds & Ends <Misc.> is a Social-PvE group looking for friends to join us!", "Odds & Ends")]
+    [InlineData("[fc] Bookwyrm Treasure Trove is recruiting treasure hunters", "Bookwyrm Treasure Trove")]
+    public void PassesOverABracketOfOnlyTheAdsTopic(string ad, string expected)
+    {
+        // A bracket of only what the ad is about, as art or a free company, labels it rather than naming it
+        var normalised = Text.PartyFinderText.Normalise(ad);
+        Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
+    }
+
+    [Theory]
+    [InlineData("[SYNTRYX] 18+ NSFW Cyberpunk Nightclub! OPEN 11pm EST | Live DJ | Siren | Empyreum W11 P45 | syntryx.carrd.co", "SYNTRYX")]
+    [InlineData("[KFC] Open now!!! It's Finger Lickin' Good! Garuda, Mist Ward 27 Plot 44 garudakfc.carrd.co", "KFC")]
+    [InlineData("[NEPENTHE] | a darker mhachian fight club. | raff - empy - w17 - p30 | 10pm EST - 2am EST", "NEPENTHE")]
+    [InlineData("[Art Jam] 29 Nov, 13:00 ST: Cosy Colours - Meet and Greet for Warriors of Art! Goblet (Twin), W7 P20", "Art Jam")]
+    [InlineData("[Zalera FC] [21+] Old FC seeking New Friends MSQ - Lore - Music Casual Sprouts Welcome Empy W8 P22", "Zalera FC")]
+    [InlineData("[WTB] 1x Wibbly-Wobbly Jibanyan. Siren only. Offering 500k.", "WTB")]
+    [InlineData("[Art Club] Live music tonight | Mist W1 P1", "Art Club")]
+    [InlineData("【FC】Chocobo メンバー募集中です!", "FC")]
+    public void KeepsABracketedNameBesideATopic(string ad, string expected)
+    {
+        // revert-check: not revert-sensitive ('guards one-word and topic-worded names that read the same before topics were passed over')
+        // A one-word name in capitals is still a name, as is one with a topic word among others; a bracket of trade is no topic here
+        var normalised = Text.PartyFinderText.Normalise(ad);
+        Assert.Equal(expected, ListingDetails.Title(normalised, TestGazetteer.Parser, "Siren", new DateOnly(2026, 12, 13)));
+    }
+
     [Fact]
     public void WithoutTheWorldsABracketNamingOneIsTheName()
     {
