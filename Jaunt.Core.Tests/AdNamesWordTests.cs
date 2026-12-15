@@ -182,7 +182,10 @@ public class AdNamesWordTests
     // A time or hours at the start of the venue's side leave it with no name
     [InlineData("Bingo Night @ 9 pm The Velvet Room", "Bingo Night")]
     [InlineData("Bingo Night @ 8-11 The Velvet Room", "Bingo Night")]
+    // A venue that starts with a tag word keeps it, and one of a letter is still the venue, so no name
+    [InlineData("Bingo @ Open House", "Open House")]
+    [InlineData("Bingo @ X", null)]
     // An event before a side in lower case is kept on its own
     [InlineData("Eventname Abcdefghij Klmnopqrst Uvwxyzab @ the bar", "Eventname Abcdefghij Klmnopqrst Uvwxyzab")]
-    public void AnEventAtAVenueIsTitledByTheVenue(string line, string expected) => Assert.Equal(expected, AdNames.Find(line));
+    public void AnEventAtAVenueIsTitledByTheVenue(string line, string? expected) => Assert.Equal(expected, AdNames.Find(line));
 }
