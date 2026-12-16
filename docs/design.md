@@ -1100,10 +1100,10 @@ right, under a line of search and filters.
   Of several ads, it opens the one listed longest (`Schedules.ListedUntil`). It is plain text, as
   before, when that ad is no longer listed, or is listed on a world outside the region the
   character is in (that of `IPlayerState.CurrentWorld`), as the game's Party Finder shows every data
-  centre in that region and no other; an unknown world or region counts as any. An entry with only an xivpf ad gets
-  "Party Finder" before "xivpf" while it can open it ("Sources: Party Finder, xivpf"), and not
-  otherwise. If the game won't open it, a notification says so; if the listing is gone after all,
-  the game says so itself.
+  centre in that region and no other; an unknown world or region counts as any. An entry with only
+  an xivpf ad gets "Party Finder" before "xivpf" while it can open it ("Sources: Party Finder,
+  xivpf"), and not otherwise. If the game won't open it, a notification says so; if the listing is
+  gone after all, the game says so itself.
 - **Open page** opens the first link's URI in the browser. `WebLinks` only ever returns http or https URIs,
   so another player's ad can't make it open anything else; the button's tooltip shows the full URI.
 
