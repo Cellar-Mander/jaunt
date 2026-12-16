@@ -140,7 +140,7 @@ public partial class BrowserListTests
         Event(ListingSource.Partake, "e", "Rocky Horror", "Empyreum W16 P20");
         var list = Refreshed(List());
 
-        var view = list.DetailOf(Assert.Single(Rows(list)), Now, CultureInfo.InvariantCulture, "Aether");
+        var view = list.DetailOf(Assert.Single(Rows(list)), Now, CultureInfo.InvariantCulture, region);
 
         Assert.Equal("Rocky Horror", view.Calendar!.Title);
     }

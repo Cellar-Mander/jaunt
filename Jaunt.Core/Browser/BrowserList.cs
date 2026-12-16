@@ -1093,8 +1093,8 @@ public sealed class BrowserList
     private static IReadOnlyList<WebLink> WebLinks(IEnumerable<Uri> links) => [.. links.Select(uri => new WebLink(uri.OriginalString, uri))];
 
     /// <summary>Works out <see cref="DetailView"/> for the entry; the status line is of the opening listed first.</summary>
-    /// <param name="dataCentre">The data centre the character is on, for which Party Finder ads the game can open.</param>
-    public DetailView DetailOf(BrowserRow row, DateTimeOffset now, CultureInfo locale, string? dataCentre)
+    /// <param name="current">The region the character is in, travelled or not, for which Party Finder ads the game can open.</param>
+    public DetailView DetailOf(BrowserRow row, DateTimeOffset now, CultureInfo locale, TravelRegion? current)
     {
         string? status = null;
         var open = false;
@@ -1113,7 +1113,7 @@ public sealed class BrowserList
         var (found, locationPlaced) = PlacesOf(row);
         var members = row.Members.Count > 0 ? row.Members : [row];
         var ad = PartyFinderAds.Openable(
-            members.Select(m => m.Listing), now, configuration.RefreshCooldownMinutes, gazetteer, dataCentre);
+            members.Select(m => m.Listing), now, configuration.RefreshCooldownMinutes, gazetteer, current);
         var sources = members.Select(m => m.Listing.Source).Distinct().ToList();
         var exported = CalendarExport.Exportable(row.Listed, row.Schedule.AlwaysOpen);
         // An ad xivpf collected is in the game's Party Finder too, which the footer opens from there while it can
