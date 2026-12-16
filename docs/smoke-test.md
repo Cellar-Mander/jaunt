@@ -250,7 +250,8 @@ Checks the fetch, the cooldown and the list; the reading rules are covered by `F
    sources is a link that opens the ad's details in the game's Party Finder, with Join Party and the
    host's name; an xivpf-only ad shows "Sources: Party Finder, xivpf". On an in-game ad last seen
    over an hour ago it is plain text, and an xivpf-only ad last seen over an hour and a half ago, or
-   listed on another data centre in the region, shows only "xivpf".
+   in another region picked from the region chip, shows only "xivpf". An ad listed on another data
+   centre in your region is a link too, and opens.
    Copy link on a venue with a website copies that website; on one without, it copies
    `https://ffxivvenues.com/venue/<id>`, which opens the venue's page.
 6. **Scrolling**: scroll quickly through the whole list: rows don't jump or overlap, and the scrollbar

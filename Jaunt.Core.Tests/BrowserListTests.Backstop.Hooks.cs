@@ -36,7 +36,7 @@ public partial class BrowserListTests
             () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => parseFailures++, TimeZoneInfo.Utc)
         { PlacesInAd = (_, _, _) => throw new InvalidOperationException("planted") });
 
-        var view = list.DetailOf(Assert.Single(Rows(list)), Now, Locale, "Aether");
+        var view = list.DetailOf(Assert.Single(Rows(list)), Now, Locale, region);
 
         var line = Assert.Single(view.Addresses);
         Assert.NotNull(line.Address);

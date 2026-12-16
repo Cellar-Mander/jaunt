@@ -874,7 +874,7 @@ internal sealed class ListingsWindow : Window
         if (!ReferenceEquals(detail?.Row, row))
         {
             AllocationWatch.Filled();
-            detail = browserList.DetailOf(row, now, CultureInfo.CurrentCulture, partyFinder.CurrentDataCentre);
+            detail = browserList.DetailOf(row, now, CultureInfo.CurrentCulture, partyFinder.CurrentRegion);
             detailSpots = [.. detail.Addresses.Select(a => a.Address is { } address ? housingMap.SpotOf(address) : null)];
         }
 

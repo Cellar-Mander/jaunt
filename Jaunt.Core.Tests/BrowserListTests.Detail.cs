@@ -10,10 +10,10 @@ public partial class BrowserListTests
 {
     private static readonly CultureInfo Locale = CultureInfo.InvariantCulture;
 
-    private DetailView Detail(string? dataCentre = "Aether")
+    private DetailView Detail(string? currentWorld = "Siren")
     {
         var list = Refreshed(List());
-        return list.DetailOf(Assert.Single(Rows(list)), Now, Locale, dataCentre);
+        return list.DetailOf(Assert.Single(Rows(list)), Now, Locale, TestGazetteer.Instance.TravelRegion(currentWorld));
     }
 
     [Fact]
@@ -42,7 +42,8 @@ public partial class BrowserListTests
         Ad("77", TavernAd, source: ListingSource.Xivpf);
 
         Assert.Equal([ListingSource.FfxivVenues, ListingSource.InGamePartyFinder, ListingSource.Xivpf], Detail().Sources);
-        Assert.Equal([ListingSource.FfxivVenues, ListingSource.Xivpf], Detail("Chaos").Sources);
+        Assert.Equal([ListingSource.FfxivVenues, ListingSource.InGamePartyFinder, ListingSource.Xivpf], Detail("Balmung").Sources); // on Crystal, the ad on Aether
+        Assert.Equal([ListingSource.FfxivVenues, ListingSource.Xivpf], Detail("Moogle").Sources);
     }
 
     [Fact]

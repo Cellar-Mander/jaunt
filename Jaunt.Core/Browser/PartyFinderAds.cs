@@ -16,13 +16,13 @@ public static class PartyFinderAds
     /// <summary>
     /// The listing ID, which the game and xivpf share, of the in-game or xivpf Party Finder ad among an
     /// entry's listings that the game's Party Finder can open: the one listed longest
-    /// (<see cref="Schedules.ListedUntil"/>, the first on a tie), if it is still listed and not on a world of
-    /// another data centre than <paramref name="currentDataCentre"/>, whose ads the game doesn't show.
-    /// Null otherwise, or when none is such an ad with a numeric ID. An unknown world counts as any data centre.
+    /// (<see cref="Schedules.ListedUntil"/>, the first on a tie), if it is still listed and not on a world
+    /// outside <paramref name="current"/>, whose ads the game doesn't show and whose IDs may be another ad's there.
+    /// Null otherwise, or when none is such an ad with a numeric ID. An unknown world counts as in any region.
     /// </summary>
-    /// <param name="currentDataCentre">The data centre the character is on, or null when unknown, which counts as any.</param>
+    /// <param name="current">The region the character is in, every data centre of which the game's Party Finder shows, or null when unknown, which counts as any.</param>
     public static ulong? Openable(
-        IEnumerable<CachedListing> listings, DateTimeOffset now, int cooldownMinutes, Gazetteer gazetteer, string? currentDataCentre)
+        IEnumerable<CachedListing> listings, DateTimeOffset now, int cooldownMinutes, Gazetteer gazetteer, TravelRegion? current)
     {
         CachedListing? best = null;
         ulong bestId = 0;
@@ -44,9 +44,8 @@ public static class PartyFinderAds
         if (best is null || now >= bestUntil)
             return null;
 
-        var dataCentre = gazetteer.FindWorld(best.ListedOn?.Trim())?.DataCenter;
-        var elsewhere = dataCentre is not null && currentDataCentre is not null
-            && !string.Equals(dataCentre, currentDataCentre.Trim(), StringComparison.OrdinalIgnoreCase);
+        var region = gazetteer.TravelRegion(best.ListedOn);
+        var elsewhere = region is not null && current is not null && !ReferenceEquals(region, current);
         return elsewhere ? null : bestId;
     }
 
