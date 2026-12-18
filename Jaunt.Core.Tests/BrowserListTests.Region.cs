@@ -53,6 +53,56 @@ public partial class BrowserListTests
         Assert.Equal(["on-siren"], Ids(list));
     }
 
+    [Theory]
+    [InlineData("Siren", true)]
+    [InlineData("Moogle", false)]
+    public void OnlyAdsWithAnAddressInTheRegionChangeItsListWhenNoLongerListed(string world, bool changes)
+    {
+        Ad("a", $"Tavern night {world} Empyreum W16 P20 come by");
+        var list = Refreshed(List());
+        var unlisted = Schedules.ListedUntil(ListingSource.InGamePartyFinder, Now.AddMinutes(-5), configuration.RefreshCooldownMinutes);
+        Assert.Equal(changes, list.Stale(unlisted));
+
+        // Worked out again, from the address parsed before
+        list.Invalidate();
+        list.Refresh(Now);
+        Assert.Equal(changes, list.Stale(unlisted));
+    }
+
+    [Fact]
+    public void ParsesAdsPutUpInAnotherRegionApartOnceTheRegionIsWarm()
+    {
+        var list = List();
+        WarmUp(list);
+        list.Refresh(Now);
+
+        Ad("on-moogle", TavernAd, world: "Moogle");
+        Assert.True(list.Refresh(Now));
+        Assert.Empty(Ids(list));
+
+        Assert.True(SpinWait.SpinUntil(() => list.Refresh(Now), TimeSpan.FromMinutes(1)));
+        Assert.Equal(["on-moogle"], Ids(list));
+        Assert.False(list.Refresh(Now));
+    }
+
+    [Fact]
+    public void ParsesAnAdFromAnotherRegionThatFailedApartAsTheListIsWorkedOut()
+    {
+        var list = new BrowserList(
+            cache, TestGazetteer.Instance, TestGamePlaces.Create(), configuration, regions,
+            () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => parseFailures++, TimeZoneInfo.Utc)
+        { ParseDetails = DetailsFailingOnBroken };
+        WarmUp(list);
+        list.Refresh(Now);
+
+        Ad("broken", "Broken " + TavernAd, world: "Moogle");
+        list.Refresh(Now);
+        Assert.True(SpinWait.SpinUntil(() => list.Refresh(Now), TimeSpan.FromMinutes(1)));
+
+        Assert.Equal(1, parseFailures);
+        Assert.False(list.Refresh(Now));
+    }
+
     [Fact]
     public void KeepsTheSelectionOfAnAdWhoseAddressIsInAnotherRegion()
     {

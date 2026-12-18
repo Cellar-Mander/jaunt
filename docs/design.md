@@ -1202,7 +1202,10 @@ Caps on user-configurable lists and text, and how input from other players or th
   list's first rebuild, as before. Keeping every region's listings from xivpf, Partake and the RP
   calendar about trebles what those files hold; only the region listed is worked out, apart from ads,
   whose region is told by their address, so every region's are read. Each ad's times and address are
-  parsed once per text, so after the first list another region's cost only a memo lookup. On a pick that
+  parsed once per text; once its address is known to be in another region, a rebuild passes it by, and
+  only ads this region lists, or not yet parsed, bring its next rebuild forward. Once a region is warm,
+  ads put up in another that a rebuild meets unparsed, such as a fetch's new ones, are parsed off the
+  game thread and listed a rebuild later; one the parse leaves out is parsed as usual then. On a pick that
   region is parsed off the game thread and then worked out a few milliseconds a frame, like the first list.
 - Finding duplicates groups listings by address with one dictionary pass per rebuild, then sorts each
   address's openings by start and joins those that overlap in one sweep. A listing naming only its

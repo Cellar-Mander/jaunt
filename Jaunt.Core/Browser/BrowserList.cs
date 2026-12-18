@@ -152,6 +152,13 @@ public sealed class BrowserList
     private TravelRegion? warmingFor;
     private readonly HashSet<TravelRegion> warm = [];
     private TravelRegion? visiting;
+    // Ads put up in another region that a warm region's rebuild met unparsed, parsed off the caller's thread,
+    // as one fetch brings every region's; and those whose parse came back, by their text, which the next
+    // rebuild parses as usual if the parse left them out
+    private Task? foreignParse;
+    private volatile IReadOnlyList<AdParses.Parse>? foreignParses;
+    private IReadOnlyList<AdParses.Ad> foreignBatch = [];
+    private readonly Dictionary<(ListingSource, string), string> foreignTried = [];
     // Ads that list nothing, until when they go on doing so, by the fields that would change were they
     // seen again; for the cooldown in quietFor. An ad's region is its world's, so it never changes. Most cached ads are such, so a rebuild passes them by
     private readonly Dictionary<(ListingSource, string), (string Text, DateTimeOffset LastSeen, DateTimeOffset? FirstSeen, DateTimeOffset Until)> quietAds = [];
@@ -336,7 +343,7 @@ public sealed class BrowserList
     /// <summary>Works the list out again if it is out of date (<see cref="Stale"/>); returns whether it did.</summary>
     public bool Refresh(DateTimeOffset now)
     {
-        if (!Stale(now))
+        if (!ForeignParsed() && !Stale(now))
             return false;
         Rebuild(now);
         return true;
@@ -421,6 +428,7 @@ public sealed class BrowserList
         var adRegion = AdRegion(travel);
         QuietFor(configuration.RefreshCooldownMinutes);
         var rows = new List<(BrowserRow Row, AddressKey? Address)>();
+        var foreign = new List<AdParses.Ad>();
         var replaced = PartyFinderAds.Replaced(cache.Listings, configuration.RefreshCooldownMinutes);
         foreach (var listing in cache.Listings)
         {
@@ -436,6 +444,13 @@ public sealed class BrowserList
             if (listing.Poster is { } poster && blacklisted.Contains(poster))
                 continue;
 
+            if (warm.Contains(travel) && listing.Source.IsAd() && !travel.Includes(listing) && !ReadAhead(listing, now)
+                && !Xivpf.ShownInGame(cache, listing) && !Xivpf.ShownFromXivpf(cache, listing))
+            {
+                foreign.Add(AdParses.Ad.Of(listing));
+                continue;
+            }
+
             // A backstop behind the finer guards in the reads: a listing whose row throws is left out rather than stopping the list
             try
             {
@@ -446,6 +461,13 @@ public sealed class BrowserList
             {
                 Failed(entries, listing, e);
             }
+        }
+
+        if (foreign.Count > 0 && foreignParse is null)
+        {
+            var cooldown = configuration.RefreshCooldownMinutes;
+            foreignBatch = foreign;
+            foreignParse = Task.Run(() => foreignParses = AdParses.Run(foreign, parser, adRegion, cooldown, now, ParseTimes, ParseDetails));
         }
 
         var candidates = new List<MergeCandidate<BrowserRow>>(rows.Count);
@@ -581,6 +603,40 @@ public sealed class BrowserList
         (warmingFor, warming) = (null, null);
         warm.Add(travel);
         return Warmed;
+    }
+
+    /// <summary>
+    /// Whether ads put up in another region, met unparsed by a rebuild, have been parsed since, so the list
+    /// must be worked out again to show those whose address is in its region.
+    /// </summary>
+    private bool ForeignParsed()
+    {
+        if (foreignParse is not { IsCompleted: true } done)
+            return false;
+        if (foreignParses is { } parses)
+            Remember(parses);
+        else
+            parseFailed(done.Exception?.GetBaseException());
+        foreach (var ad in foreignBatch)
+            foreignTried[(ad.Source, ad.Id)] = ad.Description;
+        (foreignParse, foreignParses, foreignBatch) = (null, null, []);
+        // Stryker disable once Statement,Initializer : the region the player is in only shows such ads a rebuild later
+        visited.NextRebuild = DateTimeOffset.MinValue;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether an ad's row can be worked out without parsing it: its times are, and its address too unless it
+    /// lists nothing for now; or a parse off the caller's thread left it out, so it is parsed as usual.
+    /// </summary>
+    private bool ReadAhead(CachedListing listing, DateTimeOffset now)
+    {
+        var key = (listing.Source, listing.Id);
+        if (foreignTried.TryGetValue(key, out var tried) && string.Equals(tried, listing.Description, StringComparison.Ordinal))
+            return true;
+        return adTimes.TryGetValue(key, out var times) && times.Seen == DateOnly.FromDateTime(listing.LastSeen.UtcDateTime)
+            && string.Equals(times.Text, listing.Description, StringComparison.Ordinal)
+            && (QuietUntil(listing, now) is not null || KnownParse(listing) is not null);
     }
 
     /// <summary>Puts what <see cref="AdParses.Run"/> parsed in the memos <see cref="RowFor"/> reads.</summary>
@@ -922,6 +978,9 @@ public sealed class BrowserList
                 {
                     if (Xivpf.ShownInGame(cache, listing) || Xivpf.ShownFromXivpf(cache, listing))
                         return null;
+                    // An ad whose address is already read lists in no other region, whatever the time, so it never changes this list
+                    if (KnownParse(listing) is { } known && !travel.IncludesWorld(AdWorld(listing, known)))
+                        return null;
                     if (QuietUntil(listing, now) is { } quiet)
                     {
                         ChangesAt(quiet, now);
@@ -931,13 +990,11 @@ public sealed class BrowserList
                     var times = AdTimes(listing);
                     var stillListed = Schedules.StillListed(listing.Source, listing.LastSeen, now, configuration.RefreshCooldownMinutes);
                     var schedule = AdSchedule(listing, ref times, adRegion, stillListed, now, null);
-                    // It changes when it stops counting as listed, and one listing nothing now may list a time once it comes within range
-                    ChangesAt(Schedules.ListedUntil(listing.Source, listing.LastSeen, configuration.RefreshCooldownMinutes), now);
-                    // Stryker disable once Statement : no input found where the ad is then dropped and this comes before the list's next change
-                    ChangesAt(ListChanges.Next(schedule, now), now);
-                    // Most cached ads are no longer listed, so this spares parsing their addresses
+                    // Most cached ads are no longer listed, so this spares parsing their addresses; their region
+                    // isn't known, so they count as this one's until it is
                     if (Duplicates.ListsNothingAnywhere(times, schedule, now))
                     {
+                        AdChangesAt(listing, schedule, now);
                         quietAds[(listing.Source, listing.Id)] = (listing.Description, listing.LastSeen, listing.FirstSeen,
                             AdParses.QuietUntil(listing.Source, listing.LastSeen, configuration.RefreshCooldownMinutes, schedule, now));
                         return null;
@@ -947,6 +1004,7 @@ public sealed class BrowserList
                     // An ad lists in the region of the address it names, whichever world it was put up on
                     if (AdWorld(listing, adDetails) is not { } world || !travel.IncludesWorld(world))
                         return null;
+                    AdChangesAt(listing, schedule, now);
                     if (Recruitment.OnlyRecruits(adDetails, times))
                         return null;
                     return new BrowserRow(listing, listing.Title, adDetails, world, schedule, About(listing))
@@ -959,6 +1017,24 @@ public sealed class BrowserList
                 return null;
         }
     }
+
+    /// <summary>
+    /// Brings the list's next change forward to when the ad stops counting as listed, and to when one
+    /// listing nothing now may list a time once it comes within range.
+    /// </summary>
+    private void AdChangesAt(CachedListing listing, ListingSchedule schedule, DateTimeOffset now)
+    {
+        ChangesAt(Schedules.ListedUntil(listing.Source, listing.LastSeen, configuration.RefreshCooldownMinutes), now);
+        // Stryker disable once Statement : no input found where the ad is then dropped and this comes before the list's next change
+        ChangesAt(ListChanges.Next(schedule, now), now);
+    }
+
+    /// <summary>The ad's addresses and links as last parsed, or null when its text or world has changed since or it never was.</summary>
+    private ListingDetails? KnownParse(CachedListing listing) =>
+        parsed.TryGetValue((listing.Source, listing.Id), out var entry)
+        && string.Equals(entry.Text, listing.Description, StringComparison.Ordinal) && string.Equals(entry.ListedOn, listing.ListedOn, StringComparison.Ordinal)
+            ? entry.Details
+            : null;
 
     /// <summary>The venue's title, address and links as shown, derived once per change to its fields.</summary>
     private FfxivVenues.Shown ShownVenue(CachedListing listing)
@@ -995,6 +1071,7 @@ public sealed class BrowserList
         ForgetMissing(adTimes);
         ForgetMissing(quietAds);
         ForgetMissing(taggings);
+        ForgetMissing(foreignTried);
         if (shownVenues.Count > cache.Count)
         {
             foreach (var key in shownVenues.Keys.Where(k => cache.Find(ListingSource.FfxivVenues, k) is null).ToList())
