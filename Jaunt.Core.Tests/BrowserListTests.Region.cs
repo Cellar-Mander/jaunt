@@ -160,6 +160,7 @@ public partial class BrowserListTests
     [Fact]
     public void ForgetsASelectionOnAWorldInNoRegion()
     {
+        // revert-check: not revert-sensitive (its ad names no world, so its address is in no region by either rule)
         Ad("nowhere", "Tavern night Empyreum W16 P20 come by", world: "Nowhere");
         (configuration.SelectedSource, configuration.SelectedId) = (ListingSource.InGamePartyFinder, "nowhere");
 
