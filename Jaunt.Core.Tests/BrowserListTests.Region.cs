@@ -202,12 +202,16 @@ public partial class BrowserListTests
     [Fact]
     public void LoggingOutAndInListsAnotherRegion()
     {
+        // revert-check: not revert-sensitive (kills a surviving mutant: pins existing behaviour)
+        Ad("siren", TavernAd);
+        (configuration.SelectedSource, configuration.SelectedId) = (ListingSource.InGamePartyFinder, "siren");
         var list = Refreshed(List());
         Assert.True(list.ListedAnotherRegion);
 
         region = null;
         Assert.True(list.Refresh(Now));
         Assert.True(list.ListedAnotherRegion);
+        Assert.Equal((ListingSource.InGamePartyFinder, "siren"), list.SelectedKey);
 
         region = Of("Moogle");
         Assert.True(list.Refresh(Now));
