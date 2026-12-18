@@ -36,6 +36,34 @@ public partial class BrowserListTests
         Assert.Equal(0, configurationSaves);
     }
 
+    [Theory]
+    [InlineData(ListingSource.InGamePartyFinder)]
+    [InlineData(ListingSource.Xivpf)]
+    [InlineData(ListingSource.Shout)]
+    public void ListsAnAdInTheRegionOfItsAddressNotTheWorldItIsListedOn(ListingSource source)
+    {
+        Ad("on-moogle", TavernAd, world: "Moogle", source: source);
+        Ad("on-siren", LoungeAd, source: source);
+        var list = Refreshed(List());
+        Assert.Equal(["on-moogle"], Ids(list));
+        Assert.Equal("Siren", Assert.Single(Rows(list)).World);
+
+        regions.Pick(Of("Moogle"));
+        list.Refresh(Now);
+        Assert.Equal(["on-siren"], Ids(list));
+    }
+
+    [Fact]
+    public void KeepsTheSelectionOfAnAdWhoseAddressIsInAnotherRegion()
+    {
+        Ad("on-siren", LoungeAd);
+        (configuration.SelectedSource, configuration.SelectedId) = (ListingSource.InGamePartyFinder, "on-siren");
+        var list = Refreshed(List());
+
+        Assert.Equal((ListingSource.InGamePartyFinder, "on-siren"), list.SelectedKey);
+        Assert.False(list.Lists((ListingSource.InGamePartyFinder, "on-siren")));
+    }
+
     [Fact]
     public void SaysWhichRebuildsListAnotherRegion()
     {
@@ -132,7 +160,7 @@ public partial class BrowserListTests
     [Fact]
     public void ForgetsASelectionOnAWorldInNoRegion()
     {
-        Ad("nowhere", TavernAd, world: "Nowhere");
+        Ad("nowhere", "Tavern night Empyreum W16 P20 come by", world: "Nowhere");
         (configuration.SelectedSource, configuration.SelectedId) = (ListingSource.InGamePartyFinder, "nowhere");
 
         Assert.Null(Refreshed(List()).SelectedKey);

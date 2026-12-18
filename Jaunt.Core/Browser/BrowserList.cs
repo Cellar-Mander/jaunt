@@ -375,9 +375,25 @@ public sealed class BrowserList
     private bool InAnotherRegion((ListingSource Source, string Id) key, TravelRegion travel) =>
         cache.Find(key.Source, key.Id) is { } listing && !Includes(travel, listing) && regions.Regions.Any(r => Includes(r.Region, listing));
 
-    /// <summary>Whether the region lists the listing: a venue by its world as shown, as that corrects misspellings.</summary>
+    /// <summary>
+    /// Whether the region lists the listing: a venue by its world as shown, as that corrects misspellings,
+    /// and an ad by its first address's world (<see cref="AdWorld"/>).
+    /// </summary>
     private bool Includes(TravelRegion travel, CachedListing listing) =>
-        listing.Source == ListingSource.FfxivVenues ? travel.Includes(ShownVenue(listing)) : travel.Includes(listing);
+        listing.Source == ListingSource.FfxivVenues ? travel.Includes(ShownVenue(listing))
+        : listing.Source.IsAd() ? travel.IncludesWorld(AdWorld(listing, Parsed(listing, listing.Description, listing.ListedOn)))
+        : travel.Includes(listing);
+
+    /// <summary>
+    /// Whether a listing's region is told by its address, read as its row is worked out (<see cref="RowFor"/>),
+    /// rather than by the world it is listed on: a venue's, and an ad's, as ads are put up on any world in reach.
+    /// </summary>
+    private static bool InRegionByAddress(ListingSource source) => source == ListingSource.FfxivVenues || source.IsAd();
+
+    /// <summary>The world of an ad's first address, the one its row shows, or null when it has none.</summary>
+    // Stryker disable once NullCoalescing : the parser gives an address the ad's world when its text names none
+    private static string? AdWorld(CachedListing listing, ListingDetails details) =>
+        details.Addresses.Count > 0 ? details.Addresses[0].World ?? listing.ListedOn : null;
 
     /// <summary>
     /// Works out a region's entries, parsing only ad text, locations and venue and event fields that
@@ -411,9 +427,10 @@ public sealed class BrowserList
             if (replaced.Contains(listing))
                 continue;
 
-            // A venue's world is checked once it is shown, as that corrects misspellings. Hidden
-            // listings and places are merged too, so hiding a venue also hides the ads listed as it
-            if (listing.Source != ListingSource.FfxivVenues && !travel.Includes(listing))
+            // A venue's world is checked once it is shown, as that corrects misspellings, and an ad's once
+            // its address is read. Hidden listings and places are merged too, so hiding a venue also hides
+            // the ads listed as it
+            if (!InRegionByAddress(listing.Source) && !travel.Includes(listing))
                 continue;
 
             if (listing.Poster is { } poster && blacklisted.Contains(poster))
@@ -518,7 +535,7 @@ public sealed class BrowserList
                 // Stryker disable once Block,Logical,Boolean,Statement : which ads are parsed ahead only warms memos; the list parses any it misses
                 foreach (var listing in cache.Listings)
                 {
-                    if (listing.Source.IsAd() && travel.Includes(listing) && !adTimes.ContainsKey((listing.Source, listing.Id))
+                    if (listing.Source.IsAd() && !adTimes.ContainsKey((listing.Source, listing.Id))
                         && !Xivpf.ShownInGame(cache, listing) && !Xivpf.ShownFromXivpf(cache, listing))
                         ads.Add(AdParses.Ad.Of(listing));
                 }
@@ -550,7 +567,7 @@ public sealed class BrowserList
             // Stryker disable once Logical,Boolean,Equality,Statement,Block : rows here only warm memos; the list works each out again, and tells of a throw
             try
             {
-                if ((listing.Source == ListingSource.FfxivVenues || travel.Includes(listing)) && RowFor(listing, travel, adRegion, now) is not null)
+                if ((InRegionByAddress(listing.Source) || travel.Includes(listing)) && RowFor(listing, travel, adRegion, now) is not null)
                     TaggingOf(listing);
             }
             catch (Exception)
@@ -927,12 +944,12 @@ public sealed class BrowserList
                     }
 
                     var adDetails = Parsed(listing, listing.Description, listing.ListedOn);
-                    if (adDetails.Addresses.Count == 0)
+                    // An ad lists in the region of the address it names, whichever world it was put up on
+                    if (AdWorld(listing, adDetails) is not { } world || !travel.IncludesWorld(world))
                         return null;
                     if (Recruitment.OnlyRecruits(adDetails, times))
                         return null;
-                    // Stryker disable once NullCoalescing : the parser gives an address the ad's world when its text names none
-                    return new BrowserRow(listing, listing.Title, adDetails, adDetails.Addresses[0].World ?? listing.ListedOn, schedule, About(listing))
+                    return new BrowserRow(listing, listing.Title, adDetails, world, schedule, About(listing))
                     {
                         TitleLine = string.Equals(listing.TitleLine, listing.Title, StringComparison.Ordinal) ? null : listing.TitleLine,
                     };

@@ -39,6 +39,7 @@ public sealed class TravelRegion
     /// Whether a cached listing is in the region, by the world it is listed on, or for Partake
     /// that world or its data centre. An FFXIV
     /// Venues venue is matched by its shown address instead; see <see cref="Includes(FfxivVenues.Shown)"/>.
+    /// The listing browser matches an ad by its address's world too (<see cref="IncludesWorld"/>).
     /// </summary>
     /// <exception cref="ArgumentException">The listing is an FFXIV Venues venue.</exception>
     public bool Includes(CachedListing listing) => listing.Source switch
