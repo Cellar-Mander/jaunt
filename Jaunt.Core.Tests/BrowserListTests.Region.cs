@@ -137,6 +137,7 @@ public partial class BrowserListTests
     [Fact]
     public void AnAdFromAnotherRegionListingNothingIsNotParsedApart()
     {
+        // revert-check: not revert-sensitive (kills a surviving mutant: before the change nothing was parsed apart at all)
         cache.SeenAd(ListingSource.InGamePartyFinder, "quiet", TavernAd, "Moogle", Now.AddDays(-2));
         var list = List();
         WarmUp(list);
@@ -234,6 +235,7 @@ public partial class BrowserListTests
     [InlineData(ListingSource.RpEventCalendar, "e")]
     public void KeepsTheSelectionWhileAnotherRegionIsListed(ListingSource source, string id)
     {
+        // revert-check: not revert-sensitive (kills a surviving mutant: pins existing behaviour)
         Ad("siren", TavernAd);
         Venue("v", "The Tavern", plot: 21);
         Event(ListingSource.RpEventCalendar, "e", "Gala", "Siren Empyreum W16 P30");
