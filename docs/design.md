@@ -1034,7 +1034,9 @@ right, under a line of search and filters.
   counts a region other than the character's as a filter that is on.
   - A listing is in a region (`TravelRegion.Includes`) by the world it is listed on, or for a Partake
     event that world or its data centre; an FFXIV Venues venue by its address's world as shown,
-    misspellings corrected. Times with no zone are read in the region's default zone, and shown in
+    misspellings corrected; an ad (in-game, xivpf or shout) by the world of its first address, the one
+    its entry shows, as ads are put up on any world in reach: one posted in Europe for a venue on an
+    American world lists in North America. Times with no zone are read in the region's default zone, and shown in
     local time as ever.
   - After a pick the last list stays up for the few frames it takes to parse the new region's listings
     (see "Limits").
@@ -1198,7 +1200,12 @@ Caps on user-configurable lists and text, and how input from other players or th
   ads, 0.5 ms for 1,400 venues) and serialises them off it. Loading every file takes about 20 ms for
   2,700 listings; working out every listing's address and schedule once takes about 130–280 ms, on the
   list's first rebuild, as before. Keeping every region's listings from xivpf, Partake and the RP
-  calendar about trebles what those files hold; only the region listed is worked out. On a pick that
+  calendar about trebles what those files hold; only the region listed is worked out, apart from ads,
+  whose region is told by their address, so every region's are read. Each ad's times and address are
+  parsed once per text; once its address is known to be in another region, a rebuild passes it by, and
+  only ads this region lists, or not yet parsed, bring its next rebuild forward. Once a region is warm,
+  ads put up in another that a rebuild meets unparsed, such as a fetch's new ones, are parsed off the
+  game thread and listed a rebuild later; one the parse leaves out is parsed as usual then. On a pick that
   region is parsed off the game thread and then worked out a few milliseconds a frame, like the first list.
 - Finding duplicates groups listings by address with one dictionary pass per rebuild, then sorts each
   address's openings by start and joins those that overlap in one sweep. A listing naming only its
