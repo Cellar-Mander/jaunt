@@ -70,19 +70,82 @@ public partial class BrowserListTests
     }
 
     [Fact]
+    public void ListsAnAdPutUpAgainWithAnAddressInAnotherRegionThere()
+    {
+        Ad("a", LoungeAd);
+        var list = Refreshed(List());
+        Assert.Empty(Ids(list));
+
+        Ad("a", TavernAd);
+        list.Refresh(Now);
+        Assert.Equal(["a"], Ids(list));
+    }
+
+    [Fact]
     public void ParsesAdsPutUpInAnotherRegionApartOnceTheRegionIsWarm()
     {
+        var thread = Environment.CurrentManagedThreadId;
+        var parsedHere = 0;
+        void Count()
+        {
+            if (Environment.CurrentManagedThreadId == thread)
+                parsedHere++;
+        }
+
+        var list = new BrowserList(
+            cache, TestGazetteer.Instance, TestGamePlaces.Create(), configuration, regions,
+            () => blacklist.Players, () => cacheSaves++, () => configurationSaves++, text => text, _ => parseFailures++, TimeZoneInfo.Utc)
+        {
+            ParseTimes = (text, seen) =>
+            {
+                Count();
+                return Schedules.ParseAd(text, seen);
+            },
+            ParseDetails = (parser, text, listedOn) =>
+            {
+                Count();
+                return ListingDetails.Parse(parser, text, listedOn);
+            },
+        };
+
+        // One there as the region was warmed lists straight away
+        Ad("warm", TavernAd, world: "Moogle");
+        WarmUp(list);
+        list.Refresh(Now);
+        Assert.Equal(["warm"], Ids(list));
+
+        // A new one lists a rebuild later, parsed apart
+        Ad("new", "Lounge night Siren Empyreum W16 P22 come by", world: "Moogle");
+        Assert.True(list.Refresh(Now));
+        Assert.Equal(["warm"], Ids(list));
+        Assert.True(SpinWait.SpinUntil(() => list.Refresh(Now), TimeSpan.FromMinutes(1)));
+        Assert.Equal(["new", "warm"], Ids(list));
+        Assert.False(list.Refresh(Now));
+
+        // As does one put up again with other text, or seen again on another day
+        Ad("new", "Tavern night Siren Empyreum W16 P21 come by", world: "Moogle");
+        list.Refresh(Now);
+        Assert.True(SpinWait.SpinUntil(() => list.Refresh(Now), TimeSpan.FromMinutes(1)));
+        var tomorrow = Now.AddDays(1);
+        cache.SeenAd(ListingSource.InGamePartyFinder, "warm", TavernAd, "Moogle", tomorrow.AddMinutes(-5));
+        list.Refresh(tomorrow);
+        Assert.True(SpinWait.SpinUntil(() => list.Refresh(tomorrow), TimeSpan.FromMinutes(1)));
+
+        Assert.Equal(0, parsedHere);
+    }
+
+    [Fact]
+    public void AnAdFromAnotherRegionListingNothingIsNotParsedApart()
+    {
+        cache.SeenAd(ListingSource.InGamePartyFinder, "quiet", TavernAd, "Moogle", Now.AddDays(-2));
         var list = List();
         WarmUp(list);
         list.Refresh(Now);
 
-        Ad("on-moogle", TavernAd, world: "Moogle");
-        Assert.True(list.Refresh(Now));
-        Assert.Empty(Ids(list));
+        list.Invalidate();
+        list.Refresh(Now);
 
-        Assert.True(SpinWait.SpinUntil(() => list.Refresh(Now), TimeSpan.FromMinutes(1)));
-        Assert.Equal(["on-moogle"], Ids(list));
-        Assert.False(list.Refresh(Now));
+        Assert.False(SpinWait.SpinUntil(() => list.Refresh(Now), TimeSpan.FromSeconds(1)));
     }
 
     [Fact]
@@ -168,10 +231,12 @@ public partial class BrowserListTests
     [Theory]
     [InlineData(ListingSource.InGamePartyFinder, "siren")]
     [InlineData(ListingSource.FfxivVenues, "v")]
+    [InlineData(ListingSource.RpEventCalendar, "e")]
     public void KeepsTheSelectionWhileAnotherRegionIsListed(ListingSource source, string id)
     {
         Ad("siren", TavernAd);
         Venue("v", "The Tavern", plot: 21);
+        Event(ListingSource.RpEventCalendar, "e", "Gala", "Siren Empyreum W16 P30");
         (configuration.SelectedSource, configuration.SelectedId) = (source, id);
         var list = Refreshed(List());
 

@@ -634,8 +634,8 @@ public sealed class BrowserList
         var key = (listing.Source, listing.Id);
         if (foreignTried.TryGetValue(key, out var tried) && string.Equals(tried, listing.Description, StringComparison.Ordinal))
             return true;
+        // The quiet and address memos are of the text the times were read from, as the times are read first
         return adTimes.TryGetValue(key, out var times) && times.Seen == DateOnly.FromDateTime(listing.LastSeen.UtcDateTime)
-            && string.Equals(times.Text, listing.Description, StringComparison.Ordinal)
             && (QuietUntil(listing, now) is not null || KnownParse(listing) is not null);
     }
 
