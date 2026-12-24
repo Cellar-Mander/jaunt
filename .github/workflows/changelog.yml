@@ -14,7 +14,7 @@ permissions:
 jobs:
 
   changelog:
-    uses: Cellar-Mander/buildingway-ci/.github/workflows/changelog.yml@37dc3f08962c0976babeb8f80c04d3254c60e3da # v0.11.0
+    uses: Cellar-Mander/buildingway-ci/.github/workflows/changelog.yml@a9b98a47be25c42d2bbd8b2fc2c5b0b13a3f98e9 # v0.12.0
     with:
       # The trailing slashes keep Jaunt.Core.Tests out
       paths: Jaunt/ Jaunt.Core/

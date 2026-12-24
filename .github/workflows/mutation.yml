@@ -1,7 +1,8 @@
 name: Mutation
 
 # Would the Core tests catch plausible faults? Stryker.NET mutates Jaunt.Core and reruns them.
-# Informs only: no score threshold, and keep this workflow out of required checks.
+# Advisory: no score threshold, and keep this workflow out of required checks. Its mutation-check job
+# still shows red when a mutant on a PR's changed lines survived or no test reaches one.
 on:
   workflow_dispatch:
   # PRs only test mutants in the code they change. The "mutation" label asks for a full run instead,
@@ -29,6 +30,6 @@ jobs:
 
   # Settings live in Jaunt.Core.Tests/stryker-config.json
   mutation:
-    uses: Cellar-Mander/buildingway-ci/.github/workflows/mutation.yml@37dc3f08962c0976babeb8f80c04d3254c60e3da # v0.11.0
+    uses: Cellar-Mander/buildingway-ci/.github/workflows/mutation.yml@a9b98a47be25c42d2bbd8b2fc2c5b0b13a3f98e9 # v0.12.0
     with:
       test-project: Jaunt.Core.Tests
