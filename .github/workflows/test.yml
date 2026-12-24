@@ -17,6 +17,6 @@ jobs:
   # Only the game-independent projects; the plugin itself needs a Dalamud install to build.
   # Its revert-check job informs only: keep it out of required checks.
   test:
-    uses: Cellar-Mander/buildingway-ci/.github/workflows/test.yml@37dc3f08962c0976babeb8f80c04d3254c60e3da # v0.11.0
+    uses: Cellar-Mander/buildingway-ci/.github/workflows/test.yml@a9b98a47be25c42d2bbd8b2fc2c5b0b13a3f98e9 # v0.12.0
     with:
       test-project: Jaunt.Core.Tests

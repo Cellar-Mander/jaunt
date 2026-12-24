@@ -44,7 +44,7 @@ dotnet test Jaunt.Core.Tests
 
 CI runs these tests on Linux for pushes and PRs to `main`.
 
-Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in the code the PR changed; label the PR `mutation` for a full run, e.g. when it deletes or weakens tests. It is advisory only, with no score threshold. To run it locally (about a minute and a half), through `dotnet buildingway stryker`, which caps Stryker's concurrency and memory to fit the machine:
+Mutation testing checks whether those tests would catch plausible faults: [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) makes small changes to `Jaunt.Core` and reruns the tests against each one. It runs in full on demand. It also runs on every PR that touches `Jaunt.Core` or its tests, but only on mutants in the code the PR changed; label the PR `mutation` for a full run, e.g. when it deletes or weakens tests. It is advisory, with no score threshold. On a PR, the check `mutation / mutation-check` shows red when a mutant on the changed lines survives or no test reaches it. That doesn't block the merge, and a maintainer can let the survivors through with the label `mutation-followup` and a re-run of that job. To run it locally (about a minute and a half), through `dotnet buildingway stryker`, which caps Stryker's concurrency and memory to fit the machine:
 
 ```bash
 dotnet tool restore
@@ -226,8 +226,8 @@ Once, after creating the repository from the template. GitHub settings aren't fi
 2. Fill in `<Description>` and `<Tags>` in `Jaunt/Jaunt.csproj`, and add `Jaunt/images/icon.png` (square, at least 64x64) before the first release.
 3. Give the repository read access to each Buildingway package, or CI can't restore it: on GitHub, for each of the `Buildingway.Build` and `Buildingway.Tools` packages, open the package's settings → Manage Actions access → Add repository → this repository, role Read.
 4. Settings → Actions → General → Workflow permissions: read, and tick "Allow GitHub Actions to create and approve pull requests", for the `repo.json` PR.
-5. Create the labels the workflows read: `no-changelog` and `mutation`.
-6. Add a ruleset on `main`: require a pull request, block deletion and force pushes, and require the status checks `test / test`, `pr-build / build`, `pr-size / size`, `lint / actionlint` and `lint / zizmor`. Leave `test / revert-check`, Changelog and Mutation out: they only inform.
+5. Create the labels the workflows read: `no-changelog`, `mutation` and `mutation-followup`.
+6. Add a ruleset on `main`: require a pull request, block deletion and force pushes, and require the status checks `test / test`, `pr-build / build`, `pr-size / size`, `lint / actionlint` and `lint / zizmor`. Leave `test / revert-check`, Changelog and Mutation out: they are advisory, also when `mutation / mutation-check` shows red.
 7. Move the Dalamud pin in `.github/dalamud.env` to the Dalamud you test with, as its comment describes.
 
 ## License
