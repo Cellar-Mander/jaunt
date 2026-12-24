@@ -139,6 +139,8 @@ dotnet buildingway dev-plugin status              # who holds the folder, on whi
 dotnet buildingway dev-plugin release             # done testing: free the folder for other checkouts
 ```
 
+`deploy` refuses code that hasn't been tested. Code that isn't pushed, or that CI hasn't run on, needs `--tested "<what you ran>"`; pushed code whose CI build or tests are still running or didn't pass needs `--without-ci`. Documentation-only changes need neither.
+
 The checkout holding the claim can redeploy as often as it likes. A claim left behind by an abandoned session is cleared with `release --force`, which only you can run: a project hook blocks agents from it.
 
 One-time setup:
