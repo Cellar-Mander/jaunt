@@ -65,7 +65,7 @@ dotnet buildingway mutant-triage diff before after
 dotnet buildingway mutant-triage summary before after   # outcome table for the PR description
 ```
 
-It reads its commands from `.claude/checks` (key=value), and refuses a Stryker command that doesn't go through `dotnet buildingway stryker` or `stryker-guard`:
+`run` and `rerun` read their commands from `.claude/checks` (key=value), which isn't in the repo, so create it first. They refuse a Stryker command that doesn't go through `dotnet buildingway stryker`:
 
 ```
 mutation_run=cd Jaunt.Core.Tests && dotnet buildingway stryker
