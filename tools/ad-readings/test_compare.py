@@ -50,6 +50,13 @@ class ReadCapture(unittest.TestCase):
                             + '{"category":"None","descrip')
             self.assertEqual([("Cafe", "Lich", "t2")], compare.read_capture(path))
 
+    def test_skips_a_line_cut_off_inside_a_character(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "listings.jsonl"
+            whole = json.dumps({"category": "None", "description": "Cafe", "worldName": "Lich", "capturedAt": "t2"}) + "\n"
+            path.write_bytes(whole.encode() + '{"category":"None","description":"ミ'.encode()[:-1])
+            self.assertEqual([("Cafe", "Lich", "t2")], compare.read_capture(path))
+
 
 class Merge(unittest.TestCase):
     def test_one_ad_per_text_and_world_seen_where_first_captured(self):

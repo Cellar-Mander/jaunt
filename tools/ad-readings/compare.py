@@ -61,7 +61,8 @@ def read_capture(path: Path) -> list[tuple[str, str | None, str]]:
                 world = (listing.get("created_world") or {}).get("name")
                 ads.append((listing["description"]["en"], world, entry["created_at"]))
     else:
-        with open(path, encoding="utf-8") as f:
+        # errors="replace": a line cut mid-character then fails to parse, and is skipped below
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 if not line.strip():
                     continue
