@@ -43,6 +43,13 @@ class ReadCapture(unittest.TestCase):
             self.assertEqual([("Club Noir", "Siren", "t1")], compare.read_capture(root / "a.json.gz"))
             self.assertEqual([("Cafe", "Lich", "t2")], compare.read_capture(root / "b.jsonl"))
 
+    def test_skips_the_line_the_plugin_is_still_writing(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "listings.jsonl"
+            path.write_text(json.dumps({"category": "None", "description": "Cafe", "worldName": "Lich", "capturedAt": "t2"}) + "\n"
+                            + '{"category":"None","descrip')
+            self.assertEqual([("Cafe", "Lich", "t2")], compare.read_capture(path))
+
 
 class Merge(unittest.TestCase):
     def test_one_ad_per_text_and_world_seen_where_first_captured(self):

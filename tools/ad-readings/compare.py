@@ -65,7 +65,11 @@ def read_capture(path: Path) -> list[tuple[str, str | None, str]]:
             for line in f:
                 if not line.strip():
                     continue
-                o = json.loads(line)
+                try:
+                    o = json.loads(line)
+                except json.JSONDecodeError:
+                    # The line the plugin is still writing, when it captures while this runs
+                    continue
                 if o.get("category") == "None":
                     ads.append((o["description"], o.get("worldName"), o["capturedAt"]))
     return ads
