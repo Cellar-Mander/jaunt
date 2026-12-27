@@ -2,6 +2,8 @@
 
 import gzip
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,6 +32,17 @@ class CaptureFiles(unittest.TestCase):
             (root / "listings-2.jsonl").write_text("{}\n")
             names = [p.name for p in compare.capture_files([root, root / "missing"])]
         self.assertEqual(["20261201T000000Z.json.gz", "listings-2.jsonl"], names)
+
+
+class NoCaptures(unittest.TestCase):
+    def test_names_the_folders_it_searched_and_fails(self):
+        with tempfile.TemporaryDirectory() as empty:
+            run = subprocess.run([sys.executable, str(Path(compare.__file__)), "--captures", empty, "--captures", f"{empty}/missing"],
+                                 cwd=Path(compare.__file__).parent, capture_output=True, text=True, check=False)
+        self.assertEqual(1, run.returncode)
+        self.assertIn("No captured ads found", run.stderr)
+        self.assertIn(empty, run.stderr)
+        self.assertIn(f"{empty}/missing", run.stderr)
 
 
 class ReadCapture(unittest.TestCase):
@@ -88,13 +101,22 @@ class Differences(unittest.TestCase):
         diffs = compare.differences(self.ads, base, branch)
         self.assertEqual([["Siren"], ["Lich"]], [d["worlds"] for d in diffs["addresses"]])
 
-    def test_counts_texts_not_worlds_in_the_report(self):
+    def test_counts_texts_not_worlds_or_changes_in_the_report(self):
         base = {k: reading(k) for k in "123"}
-        branch = {"1": reading("1", tags="Nsfw"), "2": reading("2", tags="Nsfw"), "3": reading("3", tags="Nsfw")}
+        branch = {"1": reading("1", tags="Nsfw"), "2": reading("2", tags="Cafe"), "3": reading("3", tags="Bar")}
         text = compare.report(compare.differences(self.ads, base, branch), texts=2, limit=1)
         self.assertIn("tags 2 of 2", text)
+        self.assertIn("## tags (2 texts)", text)
         self.assertIn("title 0 of 2", text)
-        self.assertIn("… and 1 more", text)
+
+    def test_prints_only_the_limit_and_counts_the_rest(self):
+        base = {k: reading(k) for k in "123"}
+        branch = {"1": reading("1", tags="Nsfw"), "2": reading("2", tags="Cafe"), "3": reading("3", tags="Bar")}
+        text = compare.report(compare.differences(self.ads, base, branch), texts=2, limit=1)
+        self.assertIn("branch: Nsfw", text)
+        self.assertNotIn("branch: Cafe", text)
+        self.assertNotIn("branch: Bar", text)
+        self.assertIn("… and 2 more", text)
 
 
 if __name__ == "__main__":

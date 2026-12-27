@@ -112,7 +112,7 @@ python3 tools/ad-readings/compare.py
 
 It reads every captured ad with the parsers as they are at the merge-base with `origin/main` (`--base REF` for another commit) and as they are in this checkout, uncommitted edits included. Then it lists, for each parser, the ads it reads differently, with the old and new readings. It prints the first 20 per parser (`--limit N`) and writes them all to a JSON file. Check each change: is it one the PR means to make, and is the new reading right? Each run takes a few minutes. Both builds go through `run-guard` when it is installed.
 
-The captures are not in the repository: they are the xivpf snapshots from the spike poller (`spikes/pf-vs-venues/captures/pf` in the main checkout, git-ignored) and the plugin's dev-build capture (`~/.xlcore/pluginConfigs/Jaunt/pf-capture`). Pass `--captures DIR` for others. Without any, it says where it looked and stops. They are read once into one frozen list before either side runs, so snapshots that arrive during a run are in neither side. `python3 -m unittest discover -s tools/ad-readings` tests its freezing and diffing.
+The captures are not in the repository: they are the xivpf snapshots from the spike poller (`spikes/pf-vs-venues/captures/pf` in the main checkout, git-ignored) and the plugin's dev-build capture (`~/.xlcore/pluginConfigs/Jaunt/pf-capture`). `--captures DIR` (repeatable) reads those folders in their place. Without any, it says where it looked and stops. They are read once into one frozen list before either side runs, so snapshots that arrive during a run are in neither side. `python3 -m unittest discover -s tools/ad-readings` tests its freezing and diffing.
 
 ## Per-frame code
 
