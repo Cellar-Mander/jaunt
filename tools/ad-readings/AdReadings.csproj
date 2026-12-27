@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <Sdk Name="Buildingway.Build" />
+
+  <!-- Reads captured ads with Jaunt.Core's parsers, for compare.py. JauntCore picks the Jaunt.Core it is
+       built against, so the same harness reads them as main and as the branch; it uses only public API,
+       which both have. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <JauntCore Condition="'$(JauntCore)' == ''">..\..\Jaunt.Core\Jaunt.Core.csproj</JauntCore>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(JauntCore)" />
+    <!-- The 7.3 worlds and district names the tests read addresses with -->
+    <Compile Include="..\..\Jaunt.Core.Tests\TestGazetteer.cs" Link="TestGazetteer.cs" />
+  </ItemGroup>
+
+</Project>
