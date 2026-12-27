@@ -102,6 +102,18 @@ Every test should catch a fault no other test catches, or pin behaviour that [th
 - **Prefer a row** in an existing theory to a new method.
 - **Drop** a test when it kills no mutant that another test doesn't also kill, and another test already pins the behaviour it checks. Find these with `dotnet buildingway mutant-triage redundant`, which reads the per-test kill data (each mutant's `killedBy`) in a full run's JSON report. A test that kills nothing is not chaff yet: its mutants may not compile, so check them first. Label a PR that drops tests `mutation`, so its run covers everything the dropped tests killed.
 
+### Comparing readings of captured ads
+
+When a change touches how ads are read (titles, addresses, opening times or tags), check it on the captured ads before opening the PR. Those ads hold far more shapes than the labelled corpus, and comparisons on them have caught faults the tests missed:
+
+```bash
+python3 tools/ad-readings/compare.py
+```
+
+It reads every captured ad with the parsers as they are at the merge-base with `origin/main` (`--base REF` for another commit) and as they are in this checkout, uncommitted edits included. Then it lists, for each parser, the ads it reads differently, with the old and new readings. It prints the first 20 per parser (`--limit N`) and writes them all to a JSON file. Check each change: is it one the PR means to make, and is the new reading right? Each run takes a few minutes. Both builds go through `run-guard` when it is installed.
+
+The captures are not in the repository: they are the xivpf snapshots from the spike poller (`spikes/pf-vs-venues/captures/pf` in the main checkout, git-ignored) and the plugin's dev-build capture (`~/.xlcore/pluginConfigs/Jaunt/pf-capture`). Pass `--captures DIR` for others. Without any, it says where it looked and stops. They are read once into one frozen list before either side runs, so snapshots that arrive during a run are in neither side. `python3 -m unittest discover -s tools/ad-readings` tests its freezing and diffing.
+
 ## Per-frame code
 
 Code that runs on every frame, such as a window's `Draw` or a framework update handler, must not allocate: the garbage collector pauses to clean up after it, and the pauses show up as hitches in the game. LINQ, string interpolation into a `string`, lambdas that capture variables, boxing, `foreach` over an `IReadOnlyList` or `IEnumerable` (its enumerator is boxed) and `new` of a class all allocate. Dalamud's ImGui calls take `ImU8String`, so interpolating straight into one, as in `ImGui.SetTooltip($"…")` or `Scoped.Id($"…")`, doesn't. A `string` of 511 UTF-8 bytes or more is the exception: the bindings copy it into a buffer rented from `ArrayPool`, which can allocate, so keep a long fixed text, such as a help marker's, as a `Utf8Text` and pass its `Span`, and pass a long text that changes now and then, such as a listing's About, through a `Utf8Slot`, and cut text that only needs a glimpse, such as a link's address in its tooltip (`WebLinks.ShownAddress`). Some Dalamud helpers allocate on every call: `ImRaii.PushId`, `PushStyle`, `PushColor`, `Disabled` and `PushIndent` (use `Scoped` instead), `IFontHandle.Push` (use `HeldFont`), and `ImGuiComponents.HelpMarker` (use `ConfigWindow.HelpMarker`). `ImRaii.Child` and `Popup` don't.
