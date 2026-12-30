@@ -11,6 +11,11 @@ on:
   # The release workflow dispatches this for its repo.json PR, which can't trigger it otherwise
   workflow_dispatch:
 
+# A newer push to a PR cancels its older run. Any other run gets a group of its own, so nothing cancels it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
